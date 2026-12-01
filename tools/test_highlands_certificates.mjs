@@ -14,16 +14,11 @@ const parcels = await readData('parcels.geojson');
 const runtime = await read('assets/mapper-ui/patches/raster-note/runtime-b254b05a9cd490cf.js');
 const style = runtime.match(/function getNsiStructureImpactStyle\([^]*?(?=\n    function formatNsiImpactStatus)/)[0];
 assert.deepEqual(JSON.parse(embedded), catalog);
+assert.doesNotMatch(html, /highlandsCertificateInventoryLink/);
 
 const datasets = new Map([['structures', structures], ['parcels', parcels]]);
-const labels = [{}, {}];
-const heading = {};
-const help = {};
-const elements = {
-  'shorelysafe-verified-first-floors': { textContent: embedded },
-  'floodHistoryBody': { querySelectorAll: () => labels, querySelector: () => heading },
-  'floodHistoryHelpText': help,
-};
+const historyPane = async () => {};
+const elements = { 'shorelysafe-verified-first-floors': { textContent: embedded } };
 let rendered;
 const context = vm.createContext({
   document: { getElementById: id => elements[id] },
@@ -35,8 +30,11 @@ const context = vm.createContext({
   renderFloodHistoryProjection: (feature, data) => {
     rendered = { feature, index: context.findProjectionElevationIndex(feature, data) };
   },
-  openFloodHistoryPane: async () => { help.textContent = 'Estimated floor'; },
-  buildNsiStructurePopup: feature => '<span>Occupied First-Floor Elevation</span>' +
+  openFloodHistoryPane: historyPane,
+  buildNsiStructurePopup: feature => '<summary aria-label="About the first-floor estimate">?</summary>' +
+    '<p>This compares the selected water level with the estimated occupied floor.</p>' +
+    '<span class="house-alert-kicker">Estimated First-Floor Flooding</span>' +
+    '<span>Occupied First-Floor Elevation</span>' +
     `<strong>${context.getNsiFirstOccupiedFloorNavd88(feature.properties)} ft NAVD88</strong>` +
     '<div class="house-alert-note">Estimate</div>',
 });
@@ -61,14 +59,21 @@ const structure = structures.features.find(f => f.properties.footprintId === bay
 const parcel = parcels.features.find(f => f.properties.footprintId === bayId);
 assert.equal(context.getNsiStructureImpactStyle(structure.properties, 15).fillColor, '#fbbf24');
 assert.equal(context.getNsiStructureImpactStyle(structure.properties, 16).fillColor, '#fb7185');
-assert.match(context.buildNsiStructurePopup(structure), /Verified First Floor Elevation/);
-assert.match(context.buildNsiStructurePopup(structure), /view-file\/6fe28014-69f8-4496-b961-5535cd522082/);
-await context.openFloodHistoryPane(parcel, 'building');
-assert.match(help.textContent, /surveyed occupied floor/);
+const originalPopup = context.buildNsiStructurePopup(structure);
+assert.match(originalPopup, /Verified First Floor Elevation/);
+assert.match(originalPopup, /Estimated First-Floor Flooding/);
+assert.match(originalPopup, /class="house-alert-note">Estimate/);
+assert.doesNotMatch(originalPopup, /<a\s/);
+const previouslyCertified = structures.features.find(f => f.properties.footprintId === '34025_103288');
+const sharedCertifiedPopup = context.buildNsiStructurePopup(previouslyCertified);
+assert.match(sharedCertifiedPopup, /Certified First-Floor Elevation/);
+assert.match(sharedCertifiedPopup, /certified first-floor elevation/);
+assert.match(sharedCertifiedPopup, /class="house-alert-note">Elevation certificate/);
+assert.doesNotMatch(sharedCertifiedPopup, /<a\s/);
+assert.equal(context.openFloodHistoryPane, historyPane);
 context.renderFloodHistoryProjection(parcel, projections);
 assert.equal(projections.elevationGridFtNavd88[rendered.index], 15.3);
 assert.equal(rendered.feature.properties.nsi2026HistoricFirstFloorExceedanceCount, 0);
-assert.equal(labels[1].textContent, 'Certified occupied floor');
 
 // A newer archive cannot reuse the old exact count for an off-grid elevation.
 const north = parcels.features.find(f => f.properties.footprintId === '34025_159294');

@@ -25,7 +25,8 @@
       "certificateId": "6fe28014-69f8-4496-b961-5535cd522082",
       "firstFloorField": "C2.b",
       "certificateDate": "2019-06-24",
-      "historicFloodEventCount": 0
+      "historicFloodEventCount": 0,
+      "popupLabelOnly": true
     },
     "34025_103411": {
       "parcelId": "1319_76_8",
