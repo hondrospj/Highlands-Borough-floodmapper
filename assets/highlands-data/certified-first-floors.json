@@ -15,6 +15,18 @@
       "firstFloorField": "C2.b",
       "historicFloodEventCount": 0
     },
+    "34025_103292": {
+      "parcelId": "1319_59_11.01",
+      "firstFloorNavd88Ft": 15.3,
+      "structurePoint": [
+        -73.987593,
+        40.401766
+      ],
+      "certificateId": "6fe28014-69f8-4496-b961-5535cd522082",
+      "firstFloorField": "C2.b",
+      "certificateDate": "2019-06-24",
+      "historicFloodEventCount": 0
+    },
     "34025_103411": {
       "parcelId": "1319_76_8",
       "structurePoint": [
