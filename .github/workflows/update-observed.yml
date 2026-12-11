@@ -611,11 +611,15 @@ jobs:
       - name: Validate measured source times and record input digests
         run: python3 tools/refresh_contract.py --profile mapper --part observed
 
+      - name: Index daily archive for fast flood replays
+        run: python3 tools/build_daily_archive_index.py
+
       - name: Commit updated observed archive
         shell: bash
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/observed-range-index.json
           git add observed.json observedoverflow.json toptides.json 2>/dev/null || git add observed.json toptides.json
           git add data/refresh_status.json
           git diff --staged --quiet || git commit -m "Update Highlands Borough observed"
