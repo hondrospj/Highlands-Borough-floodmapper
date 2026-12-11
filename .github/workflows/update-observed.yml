@@ -614,6 +614,10 @@ jobs:
       - name: Index daily archive for fast flood replays
         run: python3 tools/build_daily_archive_index.py
 
+      - name: Cache last month's measured gauge history for Past replay
+        continue-on-error: true
+        run: python3 tools/archive_gauge_month.py --if-missing
+
       - name: Commit updated observed archive
         shell: bash
         run: |
@@ -622,6 +626,7 @@ jobs:
           git add data/observed-range-index.json
           git add observed.json observedoverflow.json toptides.json 2>/dev/null || git add observed.json toptides.json
           git add data/refresh_status.json
+          git add -- data/gauge-history/
           git diff --staged --quiet || git commit -m "Update Highlands Borough observed"
           for attempt in 1 2 3 4 5; do
             git pull --rebase --autostash origin main
