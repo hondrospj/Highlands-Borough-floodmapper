@@ -1,0 +1,57 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Highlands Flood Mapper · Hydraulic Review</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.45 "Inter","Helvetica Neue",Arial,sans-serif;margin:0;background:#f4f4ed;color:#172f35}header{padding:20px clamp(16px,4vw,72px);border-bottom:1px solid #c2cdc7;background:#fff}h1{font-size:clamp(23px,3vw,35px);margin:0;font-weight:650;letter-spacing:-.045em}header p{margin:3px 0;color:#526663}main{display:grid;grid-template-columns:minmax(280px,355px) minmax(300px,680px);gap:clamp(18px,4vw,56px);max-width:1160px;margin:24px auto;padding:0 20px}section{margin:0 0 20px}h2{font-size:17px;margin:0 0 10px}fieldset{border:0;padding:0;margin:0}legend{font-weight:650;margin-bottom:8px}label{display:block;margin:5px 0}input,select{accent-color:#1d6661;font:inherit}select{padding:8px;width:100%;border:1px solid #9caeaa;border-radius:5px;background:white;color:inherit}input[type=range]{width:100%;margin:6px 0}.value{font-variant-numeric:tabular-nums;float:right;font-weight:650}.datum,p.note{font-size:13px;color:#4e6464;margin:6px 0}.mapbox{align-self:start;position:relative;background:#bfdadf;border:1px solid #a8b8b3}.mapbox canvas{display:block;width:100%;height:auto;cursor:crosshair}.place{pointer-events:none;position:absolute;left:63%;top:13%;color:#45656d;font:italic 14px Georgia,serif;transform:rotate(-20deg)}.scalebar{position:absolute;bottom:9px;left:12px;width:13.55%;border-bottom:3px solid #1c3336;text-align:center;font-size:12px;background:#ffffffdc}.legend{display:flex;flex-wrap:wrap;gap:7px 14px;margin-top:8px;font-size:13px}.sw{display:inline-block;width:12px;height:12px;margin-right:4px;vertical-align:-1px;border-radius:2px}.legendline{display:inline-block;border-top:2px solid #83463f;width:16px;vertical-align:4px;margin-right:4px}output{display:block;border-left:3px solid #287069;padding:8px 12px;background:#e6eee8;font-size:14px;min-height:40px}details{border-top:1px solid #bbc8c3;padding-top:12px;font-size:13px}summary{cursor:pointer;font-weight:650}details p{margin:6px 0}h2#mapcap{margin-bottom:8px}input:focus-visible,select:focus-visible,summary:focus-visible,canvas:focus-visible{outline:3px solid #096d92}a{color:#155b6b}.nowrap{white-space:nowrap}@media(max-width:760px){main{display:flex;flex-direction:column;margin:16px auto;gap:8px}main>div{width:100%}section{margin-bottom:13px}.place{font-size:12px}}
+</style>
+<header><h1>Highlands Flood Mapper</h1><p>Bulkheads, storm drains and tidal ponding · Local model review</p></header>
+<main><div>
+<section><fieldset><legend>Test tide</legend><label><input type="radio" name="limb" value="rising"> Rising from dry ground</label><label><input type="radio" name="limb" value="falling" checked> Falling after a peak</label></fieldset>
+<label for="stage">Current water level <span class="value" id="stageOut"></span></label><input id="stage" type="range" min="0" max="12" step=".1" value="4">
+<div id="peakRow"><label for="peak">Preceding peak <span class="value" id="peakOut"></span></label><input id="peak" type="range" min="0" max="12" step=".1" value="5.5"></div><p class="datum">Elevations in feet NAVD88. These are hypothetical tides.</p></section>
+<section><label for="scenario"><strong>Water pathways</strong></label><select id="scenario"><option value="model">Surface flow over terrain and bulkheads</option><option value="possible">Surface flow and possible pipe flow</option><option value="gateOpen">Possible pipe flow with Jones Creek gate open</option><option value="uncertain">Where the scenarios differ</option></select>
+<label><input id="wall" type="checkbox" checked> Show mapped bulkheads and seawalls</label></section>
+<section><h2>Depth at a point</h2><output id="readout">Select a location on the map to compare depths.</output></section>
+<details open><summary>How to read the map</summary><p>Bulkhead lines show mapped locations. Crest elevations come from a reported state-wall height and nearby terrain where the shoreline alignment supports an estimate. Other reaches have unresolved heights or condition.</p><p>Pipe scenarios test possible flow through traced routes. The open-gate case tests a documented failure mode at Jones Creek. Pipe capacity, pump operation and time to drain remain unknown. Water can remain in a depression after the tide falls.</p></details>
+</div><div><h2 id="mapcap">Modeled flooding on land</h2><div class="mapbox"><canvas id="map" width="1476" height="1638" tabindex="0" aria-label="Tidal flood depth map. Click to inspect a point. Arrow keys move the sample."></canvas><span class="place">Shrewsbury River</span><span class="scalebar">1,000 ft</span></div>
+<div class="legend"><span><i class="sw" style="background:#9ccfda"></i>&gt;0–0.5 ft</span><span><i class="sw" style="background:#479bc1"></i>0.5–1 ft</span><span><i class="sw" style="background:#226da6"></i>1–2 ft</span><span><i class="sw" style="background:#403d89"></i>2+ ft</span><span><i class="sw" style="background:#258448"></i>Scenario difference</span><span><i class="legendline" style="border-color:#183437"></i>Reported wall crest</span><span><i class="legendline" style="border-color:#703a5c"></i>Estimated crest</span><span><i class="legendline" style="border-color:#aa6921"></i>Unresolved crest</span></div>
+<p class="note" id="status" role="status">Loading embedded terrain…</p></div></main>
+<script>const module={exports:{}};__EVALUATOR__</script>
+<script>
+(async()=>{
+const width=1476,height=1638, $=id=>document.getElementById(id), api=module.exports;
+const readImage=async(data)=>{const im=new Image();im.src='data:image/png;base64,'+data;await im.decode();return im};
+const raster=Uint8Array.from(atob('__CONTROL__'),c=>c.charCodeAt(0));
+const [fields,base,landImg,walls]=await Promise.all([api.decodeGrid(new Response(raster),width*height),readImage('__BASE__'),readImage('__LAND__'),readImage('__WALLIMG__')]);
+const map=$('map'),ctx=map.getContext('2d',{willReadFrequently:true});
+ctx.drawImage(landImg,0,0);const mask=ctx.getImageData(0,0,width,height).data;
+ctx.drawImage(base,0,0);const back=ctx.getImageData(0,0,width,height);
+let cell=null,history,queued=false;
+const wetColors=[[156,207,218],[71,155,193],[34,109,166],[64,61,137]],green=[37,132,72];
+function draw(){
+ queued=false;const stage=Math.round(10*+$('stage').value);
+ const falling=document.querySelector('[name=limb]:checked').value==='falling';
+ $('peakRow').hidden=!falling;$('peak').min=stage/10;
+ if(+$('peak').value<stage/10)$('peak').value=stage/10;
+ const peak=Math.max(stage, Math.round(10*+$('peak').value));
+ $('stageOut').textContent=(stage/10).toFixed(1)+' ft';$('peakOut').textContent=(peak/10).toFixed(1)+' ft';
+ history=api.storageHistory(falling?[0,peak,stage]:[0,stage]);const key=$('scenario').value;
+ const frame=new ImageData(new Uint8ClampedArray(back.data),width,height);let count=0;
+ for(let n=0;n<width*height;n++){
+  if(!mask[n*4]) continue;
+  const v=api.evaluate(fields,n*7,history);if(!v)continue;
+  let color;if(key==='uncertain'){if(v.uncertain)color=green;}else{const ft=v[key];if(ft>0)color=wetColors[ft<.5?0:ft<1?1:ft<2?2:3];}
+  if(color){count++;for(let j=0;j<3;j++)frame.data[n*4+j]=Math.round(color[j]*.86+back.data[n*4+j]*.14);}
+ }
+ ctx.putImageData(frame,0,0);
+ if($('wall').checked)ctx.drawImage(walls,0,0);
+ for(const [name,x,y,angle] of __STREET_LABELS__){ctx.save();ctx.translate(x,y);ctx.rotate(angle*Math.PI/180);ctx.font='500 20px Arial';ctx.textAlign='center';ctx.strokeStyle='#fffffff2';ctx.lineWidth=4;ctx.strokeText(name,0,-3);ctx.fillStyle='#445353';ctx.fillText(name,0,-3);ctx.restore();}
+ if(cell){const [x,y]=cell;ctx.beginPath();ctx.arc(x,y,9,0,Math.PI*2);ctx.lineWidth=6;ctx.strokeStyle='white';ctx.stroke();ctx.lineWidth=3;ctx.strokeStyle='#172f35';ctx.stroke();const v=mask[(y*width+x)*4]&&api.evaluate(fields,(y*width+x)*7,history);$('readout').textContent=v?'Surface '+v.model.toFixed(1)+' ft · Possible pipes '+v.possible.toFixed(1)+' ft · Gate open '+v.gateOpen.toFixed(1)+' ft':'Choose a point inside the modeled land area.';}
+ $('status').textContent=(25*count/43560).toFixed(1)+' mapped land acres '+(key==='uncertain'?'with a depth difference across scenarios.':'with modeled water above ground.');
+}
+function update(){if(!queued){queued=true;requestAnimationFrame(draw);}}
+document.querySelectorAll('input,select').forEach(el=>el.addEventListener('input',update));
+map.addEventListener('click',ev=>{const r=map.getBoundingClientRect();cell=[Math.min(width-1,Math.floor((ev.clientX-r.left)*width/r.width)),Math.min(height-1,Math.floor((ev.clientY-r.top)*height/r.height))];update();});
+map.addEventListener('keydown',e=>{const d={ArrowLeft:[-2,0],ArrowRight:[2,0],ArrowUp:[0,-2],ArrowDown:[0,2]}[e.key];if(!d)return;e.preventDefault();cell=cell||[width>>1,height>>1];cell=[Math.min(width-1,Math.max(0,cell[0]+d[0])),Math.min(height-1,Math.max(0,cell[1]+d[1]))];update();});
+draw();
+})().catch(e=>{document.getElementById('status').textContent='Unable to load the local review. '+e.message;});
+</script></html>

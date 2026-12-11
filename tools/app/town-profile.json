@@ -64,76 +64,6 @@
     "overlays": {
       "depthPngPrefix": "HighlandsBoroughDepth",
       "stagePngPrefix": "HighlandsBoroughStage",
-      "depthRoots": [
-        "./assets/hydraulic-connectivity-v1/DepthPNGs/Highlands%20Borough/"
-      ],
-      "dynamicRoots": [
-        "./assets/hydraulic-connectivity-v1/StagePNGs/Highlands%20Borough/"
-      ],
-      "phaseRoots": {
-        "depth": {
-          "filling": [
-            "./assets/hydraulic-connectivity-v1/DepthPNGs/Highlands%20Borough/filling/"
-          ],
-          "slack": [
-            "./assets/hydraulic-connectivity-v1/DepthPNGs/Highlands%20Borough/"
-          ],
-          "draining-release-15": [
-            "./assets/hydraulic-connectivity-v1/DepthPNGs/Highlands%20Borough/draining-release-15/"
-          ],
-          "draining-release-30": [
-            "./assets/hydraulic-connectivity-v1/DepthPNGs/Highlands%20Borough/draining-release-30/"
-          ],
-          "draining": [
-            "./assets/hydraulic-connectivity-v1/DepthPNGs/Highlands%20Borough/draining/"
-          ]
-        },
-        "dynamic": {
-          "filling": [
-            "./assets/hydraulic-connectivity-v1/StagePNGs/Highlands%20Borough/filling/"
-          ],
-          "slack": [
-            "./assets/hydraulic-connectivity-v1/StagePNGs/Highlands%20Borough/"
-          ],
-          "draining-release-15": [
-            "./assets/hydraulic-connectivity-v1/StagePNGs/Highlands%20Borough/draining-release-15/"
-          ],
-          "draining-release-30": [
-            "./assets/hydraulic-connectivity-v1/StagePNGs/Highlands%20Borough/draining-release-30/"
-          ],
-          "draining": [
-            "./assets/hydraulic-connectivity-v1/StagePNGs/Highlands%20Borough/draining/"
-          ]
-        }
-      },
-      "depthQueryPngPath": "./assets/hydraulic-connectivity-v1/queries/HighlandsHydraulicQuery5ft.png",
-      "developedQueryPngPath": "./assets/hydraulic-connectivity-v1/queries/HighlandsDevelopedMask5ft.png",
-      "legacyExactQuery": {
-        "id": "highlands-borough",
-        "width": 1476,
-        "height": 1638,
-        "bounds": [
-          [
-            40.3889009,
-            -74.0052046
-          ],
-          [
-            40.4114995,
-            -73.9785369
-          ]
-        ],
-        "noDataValue": -9999,
-        "geoTransform": [
-          629944.9999999895,
-          5,
-          0,
-          575194.9999999992,
-          0,
-          -5
-        ],
-        "cogUrl": "https://floodmapperv1.b-cdn.net/MasterRasters/cog-cors/highlands-borough.png"
-      },
-      "legacyQueryGrid": "displayed-boundary",
       "catalogPalette": {
         "depth": [
           [
@@ -236,7 +166,8 @@
       "worldFileRasterSize": {
         "width": 1476,
         "height": 1638
-      }
+      },
+      "hydraulicControlsPath": "./assets/highlands-hydraulics/controls.i16.gz"
     },
     "addressLookup": {
       "title": "Find a Highlands Address",
@@ -322,13 +253,11 @@
     },
     "structures": {
       "nsi2026GeojsonPath": "assets/highlands-data/structures.geojson",
-      "certifiedFirstFloorsPath": "assets/highlands-data/certified-first-floors.json",
-      "firstFloorAssetSchema": "highlands-structure-floor-v1",
-      "certifiedFloorSchema": "highlands-certified-first-floors-v1"
+      "firstFloorAssetSchema": "highlands-structure-floor-v1"
     },
     "staticSiteBase": "https://hondrospj.github.io/Highlands-Borough-floodmapper/",
     "compatibility": {
-      "hydraulicCatalog": "phase-v1",
+      "hydraulicCatalog": "highlands-controls-v1",
       "buildingsCoverage": "municipality-only"
     }
   },

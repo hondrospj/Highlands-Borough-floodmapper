@@ -1,0 +1,193 @@
+{
+  "outfalls": [
+    {
+      "id": "NJG0147885O0063581",
+      "coordinates": [
+        -73.9828147,
+        40.4014367
+      ],
+      "backflowDevice": null,
+      "outfallStructure": "Bulkhead "
+    },
+    {
+      "id": "NJG0147885O0063582",
+      "coordinates": [
+        -73.98266764,
+        40.39953115
+      ],
+      "backflowDevice": null,
+      "outfallStructure": "End Pipe"
+    },
+    {
+      "id": "NJG0147885O0063584",
+      "coordinates": [
+        -73.99175342,
+        40.40559902
+      ],
+      "backflowDevice": "Backflow Preventor",
+      "outfallStructure": "Bulkhead"
+    },
+    {
+      "id": "NJG0147885O0063585",
+      "coordinates": [
+        -73.99126504,
+        40.40626169
+      ],
+      "backflowDevice": "Backflow preventer",
+      "outfallStructure": "Bulkhead"
+    },
+    {
+      "id": "NJG0147885O0063588",
+      "coordinates": [
+        -73.99386673,
+        40.40611784
+      ],
+      "backflowDevice": null,
+      "outfallStructure": null
+    },
+    {
+      "id": "NJG0147885O0063589",
+      "coordinates": [
+        -73.99347728,
+        40.40664657
+      ],
+      "backflowDevice": "Backflow Preventor",
+      "outfallStructure": null
+    },
+    {
+      "id": "NJG0147885O0063591",
+      "coordinates": [
+        -73.99314211,
+        40.40712302
+      ],
+      "backflowDevice": "Backflow Preventor",
+      "outfallStructure": null
+    },
+    {
+      "id": "NJG0147885O0063596",
+      "coordinates": [
+        -73.99313209,
+        40.40725124
+      ],
+      "backflowDevice": "Backflow Preventor",
+      "outfallStructure": null
+    },
+    {
+      "id": "NJG0147885O0063600",
+      "coordinates": [
+        -73.99445202,
+        40.4052931
+      ],
+      "backflowDevice": null,
+      "outfallStructure": null
+    },
+    {
+      "id": "NJG0147885O0063601",
+      "coordinates": [
+        -73.99449655,
+        40.40529849
+      ],
+      "backflowDevice": "Backflow Preventor",
+      "outfallStructure": null
+    },
+    {
+      "id": "NJG0147885O0063685",
+      "coordinates": [
+        -73.99863247,
+        40.40902091
+      ],
+      "backflowDevice": null,
+      "outfallStructure": "Bulkhead"
+    },
+    {
+      "id": "NJG0147885O0063687",
+      "coordinates": [
+        -73.99758167,
+        40.40884186
+      ],
+      "backflowDevice": null,
+      "outfallStructure": "Exposed pipe"
+    },
+    {
+      "id": "NJG0147885O0063689",
+      "coordinates": [
+        -73.99809237,
+        40.40892363
+      ],
+      "backflowDevice": null,
+      "outfallStructure": "Exposed pipe"
+    },
+    {
+      "id": "NJG0147885O0063691",
+      "coordinates": [
+        -73.98103922,
+        40.39592162
+      ],
+      "backflowDevice": null,
+      "outfallStructure": "Exposed pipe "
+    },
+    {
+      "id": "NJG0147885O0063692",
+      "coordinates": [
+        -73.98077294,
+        40.39544148
+      ],
+      "backflowDevice": null,
+      "outfallStructure": null
+    },
+    {
+      "id": "NJG0147885O0063695",
+      "coordinates": [
+        -73.98106135,
+        40.39623887
+      ],
+      "backflowDevice": null,
+      "outfallStructure": null
+    },
+    {
+      "id": "NJG0147885O0063696",
+      "coordinates": [
+        -73.99146075,
+        40.40642357
+      ],
+      "backflowDevice": "Backflow Preventor",
+      "outfallStructure": null
+    },
+    {
+      "id": "NJG0147885O0063697",
+      "coordinates": [
+        -73.99399115,
+        40.40604561
+      ],
+      "backflowDevice": "Backflow Preventor",
+      "outfallStructure": null
+    },
+    {
+      "id": "NJG0147885O0063706",
+      "coordinates": [
+        -74.000167,
+        40.40983341
+      ],
+      "backflowDevice": "Backflow Preventor",
+      "outfallStructure": null
+    },
+    {
+      "id": "NJG0147885O0063708",
+      "coordinates": [
+        -73.98848951,
+        40.40554312
+      ],
+      "backflowDevice": "Backflow Preventor",
+      "outfallStructure": null
+    },
+    {
+      "id": "NJG0147885O0063709",
+      "coordinates": [
+        -73.9878996,
+        40.40508121
+      ],
+      "backflowDevice": "Backflow Preventor",
+      "outfallStructure": null
+    }
+  ]
+}

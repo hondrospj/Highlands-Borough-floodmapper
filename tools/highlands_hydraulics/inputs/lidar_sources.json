@@ -1,0 +1,68 @@
+[
+  {
+    "file": "USGS_one_meter_x58y448_NJ_SdL5_2014.tif",
+    "originalFilename": "USGS_one_meter_x58y448_NJ_SdL5_2014.tif",
+    "downloadUrl": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/NJ_SdL5_2014/TIFF/USGS_one_meter_x58y448_NJ_SdL5_2014.tif",
+    "sha256": "657e562b26b5351115d63459bd7376818078eb022f47e5f957f5944e8a263869",
+    "nativeCellSizeMeters": 1,
+    "surveyYear": 2014,
+    "horizontalSourceCrs": "NAD83 / UTM zone 18N",
+    "verticalDatum": "NAVD88",
+    "verticalUnits": "meters"
+  },
+  {
+    "file": "2022_8572.tif",
+    "originalFilename": "2022_USGS_NJ_18TWK8572_BareEarth_1mGrid.tif",
+    "downloadUrl": "https://noaa-nos-coastal-lidar-pds.s3.amazonaws.com/dem/USACE_NJ_NY_DEM_2022_9851/nj/2022_USGS_NJ_18TWK8572_BareEarth_1mGrid.tif",
+    "sha256": "04f12c2b888eb6c7ffc3b40293b44a160c008655d66079e818d94771596fb3a8",
+    "nativeCellSizeMeters": 1,
+    "surveyYear": 2022,
+    "horizontalSourceCrs": "NAD83(2011) / UTM zone 18N",
+    "verticalDatum": "NAVD88",
+    "verticalUnits": "meters"
+  },
+  {
+    "file": "2022_8573.tif",
+    "originalFilename": "2022_USGS_NJ_18TWK8573_BareEarth_1mGrid.tif",
+    "downloadUrl": "https://noaa-nos-coastal-lidar-pds.s3.amazonaws.com/dem/USACE_NJ_NY_DEM_2022_9851/nj/2022_USGS_NJ_18TWK8573_BareEarth_1mGrid.tif",
+    "sha256": "b9bf223aae918812b2993ba284cb4a01ab793cff7d795138b5455866c2dea67b",
+    "nativeCellSizeMeters": 1,
+    "surveyYear": 2022,
+    "horizontalSourceCrs": "NAD83(2011) / UTM zone 18N",
+    "verticalDatum": "NAVD88",
+    "verticalUnits": "meters"
+  },
+  {
+    "file": "2022_8671.tif",
+    "originalFilename": "2022_USGS_NJ_18TWK8671_BareEarth_1mGrid.tif",
+    "downloadUrl": "https://noaa-nos-coastal-lidar-pds.s3.amazonaws.com/dem/USACE_NJ_NY_DEM_2022_9851/nj/2022_USGS_NJ_18TWK8671_BareEarth_1mGrid.tif",
+    "sha256": "1237c2aa7346477c946016668d5ca6040f9d0d7a9fc21482f55d290349918e08",
+    "nativeCellSizeMeters": 1,
+    "surveyYear": 2022,
+    "horizontalSourceCrs": "NAD83(2011) / UTM zone 18N",
+    "verticalDatum": "NAVD88",
+    "verticalUnits": "meters"
+  },
+  {
+    "file": "2022_8672.tif",
+    "originalFilename": "2022_USGS_NJ_18TWK8672_BareEarth_1mGrid.tif",
+    "downloadUrl": "https://noaa-nos-coastal-lidar-pds.s3.amazonaws.com/dem/USACE_NJ_NY_DEM_2022_9851/nj/2022_USGS_NJ_18TWK8672_BareEarth_1mGrid.tif",
+    "sha256": "bca839bc0c1ca381ed354b9bafc4f9dac050a4bb439ace8e39e3bbe59c92b046",
+    "nativeCellSizeMeters": 1,
+    "surveyYear": 2022,
+    "horizontalSourceCrs": "NAD83(2011) / UTM zone 18N",
+    "verticalDatum": "NAVD88",
+    "verticalUnits": "meters"
+  },
+  {
+    "file": "2022_8673.tif",
+    "originalFilename": "2022_USGS_NJ_18TWK8673_BareEarth_1mGrid.tif",
+    "downloadUrl": "https://noaa-nos-coastal-lidar-pds.s3.amazonaws.com/dem/USACE_NJ_NY_DEM_2022_9851/nj/2022_USGS_NJ_18TWK8673_BareEarth_1mGrid.tif",
+    "sha256": "d52d6e077b5d4e5bfb0b3158266b672f14b16171ee8d71496bbeb95296f8da7f",
+    "nativeCellSizeMeters": 1,
+    "surveyYear": 2022,
+    "horizontalSourceCrs": "NAD83(2011) / UTM zone 18N",
+    "verticalDatum": "NAVD88",
+    "verticalUnits": "meters"
+  }
+]

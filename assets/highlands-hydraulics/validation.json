@@ -1,0 +1,128 @@
+{
+  "checkedRisingStages": 201,
+  "landDisplayPixels": 788424,
+  "unitOfAreaSqFt": 25,
+  "comparisons": [
+    {
+      "stageFt": 3.0,
+      "legacyWetLandPixels": 6012,
+      "revisedSurfaceWetLandPixels": 3617,
+      "additionalPossibleBackflowPixels": 0,
+      "incrementalOpenGateWetLandPixels": 623,
+      "landPixelsLosingFlooding": 2767,
+      "landPixelsGainingFlooding": 372
+    },
+    {
+      "stageFt": 4.0,
+      "legacyWetLandPixels": 16027,
+      "revisedSurfaceWetLandPixels": 12662,
+      "additionalPossibleBackflowPixels": 318,
+      "incrementalOpenGateWetLandPixels": 130,
+      "landPixelsLosingFlooding": 4043,
+      "landPixelsGainingFlooding": 678
+    },
+    {
+      "stageFt": 5.0,
+      "legacyWetLandPixels": 124050,
+      "revisedSurfaceWetLandPixels": 104624,
+      "additionalPossibleBackflowPixels": 0,
+      "incrementalOpenGateWetLandPixels": 0,
+      "landPixelsLosingFlooding": 22513,
+      "landPixelsGainingFlooding": 3087
+    },
+    {
+      "stageFt": 6.0,
+      "legacyWetLandPixels": 186420,
+      "revisedSurfaceWetLandPixels": 179685,
+      "additionalPossibleBackflowPixels": 477,
+      "incrementalOpenGateWetLandPixels": 0,
+      "landPixelsLosingFlooding": 8988,
+      "landPixelsGainingFlooding": 2253
+    },
+    {
+      "stageFt": 8.0,
+      "legacyWetLandPixels": 276908,
+      "revisedSurfaceWetLandPixels": 272347,
+      "additionalPossibleBackflowPixels": 0,
+      "incrementalOpenGateWetLandPixels": 0,
+      "landPixelsLosingFlooding": 6392,
+      "landPixelsGainingFlooding": 1831
+    },
+    {
+      "stageFt": 9.6,
+      "legacyWetLandPixels": 320566,
+      "revisedSurfaceWetLandPixels": 319685,
+      "additionalPossibleBackflowPixels": 0,
+      "incrementalOpenGateWetLandPixels": 0,
+      "landPixelsLosingFlooding": 1608,
+      "landPixelsGainingFlooding": 727
+    }
+  ],
+  "illustrativeTide": {
+    "risingStageFt": 4.0,
+    "precedingPeakFt": 5.5,
+    "fallingStageFt": 4.0,
+    "wetLandPixelsOnRise": 12662,
+    "wetLandPixelsOnEbb": 80751,
+    "wetLandPixelsOnEbbWithPossiblePipes": 62136,
+    "wetLandPixelsOnEbbWithOpenGate": 62136,
+    "landPixelsWetOnlyOnEbb": 68089
+  },
+  "sandyMarks": [
+    {
+      "id": 6143,
+      "site": "NJMON07330",
+      "observedWaterFt": 11.0,
+      "groundFt": 5.5,
+      "fillFt": 5.5,
+      "wetAtSeaBrightSandyGaugePeak": true,
+      "wetAtLocalHighWaterMark": true
+    },
+    {
+      "id": 6144,
+      "site": "NJMON07331",
+      "observedWaterFt": 10.9,
+      "groundFt": 5.6,
+      "fillFt": 5.6,
+      "wetAtSeaBrightSandyGaugePeak": true,
+      "wetAtLocalHighWaterMark": true
+    },
+    {
+      "id": 6145,
+      "site": "NJMON07331",
+      "observedWaterFt": 11.1,
+      "groundFt": 4.0,
+      "fillFt": 4.6,
+      "wetAtSeaBrightSandyGaugePeak": true,
+      "wetAtLocalHighWaterMark": true
+    },
+    {
+      "id": 6146,
+      "site": "NJMON07331",
+      "observedWaterFt": 11.0,
+      "groundFt": 5.3,
+      "fillFt": 5.3,
+      "wetAtSeaBrightSandyGaugePeak": true,
+      "wetAtLocalHighWaterMark": true
+    },
+    {
+      "id": 6147,
+      "site": "NJMON07331",
+      "observedWaterFt": 10.6,
+      "groundFt": 4.4,
+      "fillFt": 4.6,
+      "wetAtSeaBrightSandyGaugePeak": true,
+      "wetAtLocalHighWaterMark": true
+    }
+  ],
+  "distinctSandySites": 2,
+  "sandyEvent": "Sea Bright gauge peak 9.56 ft NAVD88 vs local surveyed marks at two sites; checks wet locations, not fitted depths or timing.",
+  "sandyGaugeSource": "https://pubs.usgs.gov/sir/2016/5085/sir20165085.pdf",
+  "limitations": "No contemporaneous ebb time series or operation log was supplied for individual pipes, pumps or protected basins.",
+  "oneFootCellsWithRaisedSurfaceSpill": 40364,
+  "jonesCreekPoolFillNavd88Ft": {
+    "surface": 3.6,
+    "possiblePipes": 3.6,
+    "gateOpen": 2.1
+  }
+}

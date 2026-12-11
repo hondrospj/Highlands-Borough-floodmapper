@@ -1,0 +1,69 @@
+{
+  "reviewDate": "2026-12-11",
+  "municipalMap": {
+    "title": "Borough of Highlands Stormwater Inlet Map Book, sheets 1–19",
+    "url": "https://highlandsnj.gov/wp-content/uploads/2024/08/Stormwater-Map-Booklet-Street-2.pdf",
+    "surveyMapDate": "2022-07-25",
+    "sha256": "51a88d2fd0222fe4f36dd39cd5555ba31fc7f1e3c8a7e76f20d1d4d6da88fea3",
+    "method": "Use georeferenced PDF viewports, inlet and outfall symbols, gravity-main centreline strokes, and their direction arrows. Only coincident pipe endpoints and identified inlet junctions connect. Reservoirs, swales, manholes, private service lines, pumps and ordinary street crossings are not tidal seeds. Linework describes reported topology and has no surveyed stage or verified present operating state."
+  },
+  "stateInventory": {
+    "url": "https://mapsdep.nj.gov/arcgis/rest/services/applications/MS4_Map/MapServer/5",
+    "query": "MUNICIPALITY='Highlands Borough'",
+    "fields": [
+      "OUTFALL_ID",
+      "BMPSTRUCTURE",
+      "HEADWALLSTRUCTURE"
+    ],
+    "outputSR": 4326,
+    "snapshot": "njdep_outfalls.json",
+    "records": 21,
+    "backflowDeviceRecorded": 11,
+    "attribution": "This map was developed using New Jersey Department of Environmental Protection Geographic Information System digital data, but this secondary product has not been verified by NJDEP and is not state-authorized or endorsed.",
+    "inletLayer3Count": 27,
+    "culvertLayer1Count": 0
+  },
+  "coverage": {
+    "url": "https://highlandsnj.gov/wp-content/uploads/2026/11/EMN-2022-BR-002-0033_Highlands_Monmouth_EA_508.pdf#page=9",
+    "reportedOutfallStructures": 25,
+    "reportedPumpStations": 2,
+    "municipalMapOutfallSymbols": 23,
+    "note": "The November 2026 draft FEMA environmental assessment describes overtopped outfalls and backflow during major storms. Its Appendix B improvement drawings describe proposed works. Pump curves, stage switches, private networks, pipe inverts, verified outlet sills, blockage and real-time device states are unavailable in the mapped inventory."
+  },
+  "controlEvidence": [
+    {
+      "url": "https://highlandsnj.gov/wp-content/uploads/2026/04/Mayors-Report-Mar-2026.pdf",
+      "finding": "The March 2026 report records three completed Captain's Cove tide-valve replacements and lists Jackson Street for replacement. A blank NJDEP field at the Jackson Street terminus does not establish an open outlet. Captain's Cove controls are not assigned to the separate Jones Creek channel."
+    },
+    {
+      "url": "https://highlandsnj.gov/wp-content/uploads/2026/11/Mayors-Report-2026-Oct.pdf",
+      "finding": "The October 2026 municipal report describes Linden, Waterwitch, Bay and Snug Harbor drainage changes as awaiting bid clearance. Proposed pump capacity or proposed replacement valves cannot supply present-day routing elevations."
+    },
+    {
+      "url": "https://highlandsnj.gov/wp-content/uploads/2021/09/2021-Flood-Mitigation-Resiliancy-Plan.pdf#page=3",
+      "finding": "The engineer documents storm backflow from the Snug Harbor channel into storm drains when check valves stick open and proposes new conveyance and pumping. The North Street pump and sluice system on subsequent pages are distinct from this channel."
+    },
+    {
+      "url": "https://ecode360.com/HI4100/document/753074401.pdf#page=6",
+      "finding": "The June 7 2023 council minutes document an existing 36-inch steel swing tide gate on Jones Creek and a proposal for its remediation or removal."
+    },
+    {
+      "url": "https://highlandsnj.gov/bulkhead-improvements-to-cedar-street-and-jones-creek/",
+      "finding": "The municipality describes replacement of an existing Jones Creek bulkhead and pedestrian bridge in 2020."
+    }
+  ],
+  "jonesCreek": {
+    "gateId": "NJG0147885O0063596",
+    "landwardSample": [
+      -73.99318157,
+      40.40717114
+    ],
+    "seawardSample": [
+      -73.99313058,
+      40.40726699
+    ],
+    "registration": "Sheet 12 of Appendix B identifies the existing 36-inch gate through the steel bulkhead. The 2025 orthophoto wall midpoint agrees with the NJDEP preventer within one metre. Opposing samples in NJ State Plane feet (EPSG:6527) are (633256,573637) in the creek pool and (633270,573672) on the seaward side. These cells sample the DEM head proxy, not a surveyed invert.",
+    "sensitivity": "The ordinary pipe scenario allows directional drainage through the gate when interior head suffices. The separate stuck-open scenario permits tide to cross the wall into the upstream channel. Mapped inlets with gravity paths into that channel may surcharge if their local valves also pass reverse flow. Tailwater must reach the seaward terminal. The public records provide no current gate or pipe-invert elevation. The threshold uses local terrain as a proxy with no added head loss, and does not predict gate failure frequency, rate, capacity or duration.",
+    "gateDrawing": "https://highlandsnj.gov/wp-content/uploads/2026/11/EMN-2022-BR-002-0033_Highlands_Monmouth_EA_508.pdf#page=102"
+  }
+}

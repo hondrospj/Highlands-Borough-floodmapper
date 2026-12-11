@@ -1,0 +1,56 @@
+{
+  "event": "2012 Sandy",
+  "source": "https://apps.usgs.gov/fev/event/2012%20Sandy",
+  "records": [
+    {
+      "hwm_id": 6143,
+      "site_no": "NJMON07330",
+      "latitude": 40.40464,
+      "longitude": -73.99415,
+      "elev_ft": 11.0,
+      "verticalDatumName": "NAVD88",
+      "horizontalDatumName": "NAD83",
+      "hwmQualityName": "Good: +/- 0.10 ft"
+    },
+    {
+      "hwm_id": 6144,
+      "site_no": "NJMON07331",
+      "latitude": 40.4002,
+      "longitude": -73.98292,
+      "elev_ft": 10.9,
+      "verticalDatumName": "NAVD88",
+      "horizontalDatumName": "NAD83",
+      "hwmQualityName": "Good: +/- 0.10 ft"
+    },
+    {
+      "hwm_id": 6145,
+      "site_no": "NJMON07331",
+      "latitude": 40.40011,
+      "longitude": -73.98315,
+      "elev_ft": 11.1,
+      "verticalDatumName": "NAVD88",
+      "horizontalDatumName": "NAD83",
+      "hwmQualityName": "Good: +/- 0.10 ft"
+    },
+    {
+      "hwm_id": 6146,
+      "site_no": "NJMON07331",
+      "latitude": 40.40027,
+      "longitude": -73.98302,
+      "elev_ft": 11.0,
+      "verticalDatumName": "NAVD88",
+      "horizontalDatumName": "NAD83",
+      "hwmQualityName": "Good: +/- 0.10 ft"
+    },
+    {
+      "hwm_id": 6147,
+      "site_no": "NJMON07331",
+      "latitude": 40.40036,
+      "longitude": -73.9832,
+      "elev_ft": 10.6,
+      "verticalDatumName": "NAVD88",
+      "horizontalDatumName": "NAD83",
+      "hwmQualityName": "Poor: +/- 0.40 ft"
+    }
+  ]
+}

@@ -1,0 +1,323 @@
+{
+  "schema": "highlands-tidal-controls-v1",
+  "datum": "NAVD88 feet",
+  "columns": 1476,
+  "rows": 1638,
+  "geotransform": [
+    629945,
+    5,
+    0,
+    575195,
+    0,
+    -5
+  ],
+  "epsg": 6527,
+  "oneFootDomainBufferFt": 300,
+  "quantization": "Ground and surface terrain use the same nearest 0.1 ft; raised wall crests and explicit pipe sills round upward.",
+  "bands": [
+    "ground",
+    "fill",
+    "outlet",
+    "possiblePipeFill",
+    "possiblePipeOutlet",
+    "openGateFill",
+    "openGateOutlet"
+  ],
+  "noData": -32768,
+  "unreachableThrough20Ft": 32767,
+  "calculationCells": 70048706,
+  "displayPixels": 954872,
+  "boundaryCells": 12763,
+  "boundarySource": "https://mapsdep.nj.gov/arcgis/rest/services/Features/Hydrography/MapServer/33",
+  "bulkheadCells": 10265,
+  "raisedCells": 10050,
+  "bulkheads": {
+    "nativeLidarSupportM": 1,
+    "shoreTestMhhwNavd88Ft": 2.41,
+    "noaaSourceFeatures": 30,
+    "njdepHistoricalSourceFeatures": 5,
+    "mappedFiniteCells": 14713,
+    "supportedCrestCells": 10265,
+    "raisedSurfaceCells": 10050,
+    "reportedStateWallCells": 1158,
+    "terrainProxyOnlyCells": 9107,
+    "gateAbutmentProxyCells": 60,
+    "gateAbutmentProxyNavd88Ft": 4.163,
+    "orthoReviewedAdditionalOrUpdatedFeatures": 3,
+    "unresolvedMappedFiniteCells": 4448,
+    "individuallySurveyedCrestCells": 0,
+    "features": [
+      {
+        "id": "cusp-36281-1-1",
+        "treatment": "mapped",
+        "mappedFiniteCells": 1136,
+        "supportedCells": 704,
+        "unsupportedCells": 432
+      },
+      {
+        "id": "cusp-36282-1-1",
+        "treatment": "mapped",
+        "mappedFiniteCells": 1734,
+        "supportedCells": 1282,
+        "unsupportedCells": 452
+      },
+      {
+        "id": "cusp-36283-1-1",
+        "treatment": "mapped",
+        "mappedFiniteCells": 2136,
+        "supportedCells": 1812,
+        "unsupportedCells": 324
+      },
+      {
+        "id": "cusp-36284-1-1",
+        "treatment": "mapped",
+        "mappedFiniteCells": 346,
+        "supportedCells": 195,
+        "unsupportedCells": 151
+      },
+      {
+        "id": "cusp-36285-1-1",
+        "treatment": "mapped",
+        "mappedFiniteCells": 38,
+        "supportedCells": 0,
+        "unsupportedCells": 38
+      },
+      {
+        "id": "cusp-36286-1-1",
+        "treatment": "mapped",
+        "mappedFiniteCells": 151,
+        "supportedCells": 98,
+        "unsupportedCells": 53
+      },
+      {
+        "id": "cusp-36287-1-1",
+        "treatment": "mapped",
+        "mappedFiniteCells": 464,
+        "supportedCells": 349,
+        "unsupportedCells": 115
+      },
+      {
+        "id": "cusp-36288-1-1",
+        "treatment": "mapped",
+        "mappedFiniteCells": 68,
+        "supportedCells": 60,
+        "unsupportedCells": 8
+      },
+      {
+        "id": "cusp-38187-1-1",
+        "treatment": "mapped",
+        "mappedFiniteCells": 697,
+        "supportedCells": 571,
+        "unsupportedCells": 126
+      },
+      {
+        "id": "cusp-38188-1-1",
+        "treatment": "mapped",
+        "mappedFiniteCells": 214,
+        "supportedCells": 133,
+        "unsupportedCells": 81
+      },
+      {
+        "id": "cusp-38189-1-1",
+        "treatment": "mapped",
+        "mappedFiniteCells": 472,
+        "supportedCells": 421,
+        "unsupportedCells": 51
+      },
+      {
+        "id": "cusp-38191-1-1",
+        "treatment": "mapped",
+        "mappedFiniteCells": 1520,
+        "supportedCells": 896,
+        "unsupportedCells": 624
+      },
+      {
+        "id": "cusp-157279-1-1",
+        "treatment": "mapped",
+        "mappedFiniteCells": 15,
+        "supportedCells": 0,
+        "unsupportedCells": 15
+      },
+      {
+        "id": "cusp-157280-1-1",
+        "treatment": "mapped",
+        "mappedFiniteCells": 65,
+        "supportedCells": 57,
+        "unsupportedCells": 8
+      },
+      {
+        "id": "cusp-157281-1-1",
+        "treatment": "mapped",
+        "mappedFiniteCells": 172,
+        "supportedCells": 163,
+        "unsupportedCells": 9
+      },
+      {
+        "id": "cusp-157282-1-1",
+        "treatment": "mapped",
+        "mappedFiniteCells": 312,
+        "supportedCells": 213,
+        "unsupportedCells": 99
+      },
+      {
+        "id": "cusp-157283-1-1",
+        "treatment": "mapped",
+        "mappedFiniteCells": 24,
+        "supportedCells": 16,
+        "unsupportedCells": 8
+      },
+      {
+        "id": "cusp-157284-1-1",
+        "treatment": "mapped",
+        "mappedFiniteCells": 109,
+        "supportedCells": 10,
+        "unsupportedCells": 99
+      },
+      {
+        "id": "cusp-157285-1-1",
+        "treatment": "mapped",
+        "mappedFiniteCells": 492,
+        "supportedCells": 207,
+        "unsupportedCells": 285
+      },
+      {
+        "id": "cusp-157285-2-1",
+        "treatment": "usace-state",
+        "mappedFiniteCells": 506,
+        "supportedCells": 506,
+        "unsupportedCells": 0
+      },
+      {
+        "id": "cusp-157286-1-1",
+        "treatment": "mapped",
+        "mappedFiniteCells": 661,
+        "supportedCells": 526,
+        "unsupportedCells": 135
+      },
+      {
+        "id": "cusp-157286-2-1",
+        "treatment": "cove-critical",
+        "mappedFiniteCells": 954,
+        "supportedCells": 0,
+        "unsupportedCells": 954
+      },
+      {
+        "id": "cusp-157286-3-1",
+        "treatment": "mapped",
+        "mappedFiniteCells": 15,
+        "supportedCells": 15,
+        "unsupportedCells": 0
+      },
+      {
+        "id": "cusp-157286-4-1",
+        "treatment": "usace-state",
+        "mappedFiniteCells": 652,
+        "supportedCells": 652,
+        "unsupportedCells": 0
+      },
+      {
+        "id": "cusp-157286-5-1",
+        "treatment": "mapped",
+        "mappedFiniteCells": 39,
+        "supportedCells": 39,
+        "unsupportedCells": 0
+      },
+      {
+        "id": "cusp-157419-1-1",
+        "treatment": "mapped",
+        "mappedFiniteCells": 54,
+        "supportedCells": 23,
+        "unsupportedCells": 31
+      },
+      {
+        "id": "cusp-157420-1-1",
+        "treatment": "mapped",
+        "mappedFiniteCells": 77,
+        "supportedCells": 77,
+        "unsupportedCells": 0
+      },
+      {
+        "id": "cusp-157421-1-1",
+        "treatment": "mapped",
+        "mappedFiniteCells": 79,
+        "supportedCells": 75,
+        "unsupportedCells": 4
+      },
+      {
+        "id": "cusp-157422-1-1",
+        "treatment": "mapped",
+        "mappedFiniteCells": 60,
+        "supportedCells": 53,
+        "unsupportedCells": 7
+      },
+      {
+        "id": "cusp-157423-1-1",
+        "treatment": "mapped",
+        "mappedFiniteCells": 209,
+        "supportedCells": 122,
+        "unsupportedCells": 87
+      },
+      {
+        "id": "cusp-157424-1-1",
+        "treatment": "mapped",
+        "mappedFiniteCells": 165,
+        "supportedCells": 138,
+        "unsupportedCells": 27
+      },
+      {
+        "id": "cusp-157425-1-1",
+        "treatment": "mapped",
+        "mappedFiniteCells": 268,
+        "supportedCells": 175,
+        "unsupportedCells": 93
+      },
+      {
+        "id": "jones-creek-outlet",
+        "treatment": "gated-headwall",
+        "mappedFiniteCells": 60,
+        "supportedCells": 60,
+        "unsupportedCells": 0
+      },
+      {
+        "id": "harborside-frontage",
+        "treatment": "ortho-reviewed",
+        "mappedFiniteCells": 514,
+        "supportedCells": 461,
+        "unsupportedCells": 53
+      },
+      {
+        "id": "cedar-street-return",
+        "treatment": "ortho-reviewed",
+        "mappedFiniteCells": 258,
+        "supportedCells": 165,
+        "unsupportedCells": 93
+      }
+    ]
+  },
+  "pipes": {
+    "records": 97,
+    "includedByDirection": {
+      "fill": 0,
+      "outlet": 0,
+      "possiblePipeFill": 33,
+      "possiblePipeOutlet": 97,
+      "openGateFill": 21,
+      "openGateOutlet": 21
+    },
+    "skipped": []
+  },
+  "terrainSourceFiles": [
+    "USGS_one_meter_x58y448_NJ_SdL5_2014.tif",
+    "2022_USGS_NJ_18TWK8572_BareEarth_1mGrid.tif",
+    "2022_USGS_NJ_18TWK8573_BareEarth_1mGrid.tif",
+    "2022_USGS_NJ_18TWK8671_BareEarth_1mGrid.tif",
+    "2022_USGS_NJ_18TWK8672_BareEarth_1mGrid.tif",
+    "2022_USGS_NJ_18TWK8673_BareEarth_1mGrid.tif"
+  ],
+  "conditionedDemSha256": "0af0b7520dd235e89494de3fd99dfbdba45e55abaeaab342e2bc401aedca6705",
+  "controlsSha256": "656731ad96c49a7e5e982366c195a55dbbe4b115849697c576fe15952a357927",
+  "pixelsLoweredByGateScenarioFill": 1747,
+  "pixelsLoweredByGateScenarioOutlet": 0,
+  "pixelsLoweredByPossiblePipeFill": 37802,
+  "pixelsLoweredByPossiblePipeOutlet": 44482
+}
