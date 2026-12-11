@@ -1,4 +1,4 @@
-"""Prepare buffered, one-foot NJ State Plane terrain and an independent tidal boundary."""
+"""Prepare buffered, half-foot NJ State Plane terrain and an independent tidal boundary."""
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -13,8 +13,11 @@ INPUTS = Path(__file__).resolve().parent / "inputs"
 NO_DATA = -9999.
 # The display grid is fixed by the mapper. Allow routes around the town line.
 WIDTH, HEIGHT, BUFFER = 1476, 1638, 300
-GRID = (629945. - BUFFER, 1., 0., 575195. + BUFFER, 0., -1.)
-SHAPE = (HEIGHT * 5 + 2 * BUFFER, WIDTH * 5 + 2 * BUFFER)
+CELL_FT = 0.5
+SIDE = int(5 / CELL_FT)
+PAD = int(BUFFER / CELL_FT)
+GRID = (629945. - BUFFER, CELL_FT, 0., 575195. + BUFFER, 0., -CELL_FT)
+SHAPE = (HEIGHT * SIDE + 2 * PAD, WIDTH * SIDE + 2 * PAD)
 WATER_SOURCE = "https://mapsdep.nj.gov/arcgis/rest/services/Features/Hydrography/MapServer/33"
 
 
@@ -77,23 +80,34 @@ def make_terrain(folder, work):
         good = np.isfinite(a) & (a != NO_DATA)
         merged[good] = a[good] / np.float32(0.3048)
     valid = merged != NO_DATA
-    fine_bounds = (GRID[0], GRID[3] - SHAPE[0], GRID[0] + SHAPE[1], GRID[3])
-    opts = dict(format="MEM", outputBounds=fine_bounds, width=SHAPE[1], height=SHAPE[0], errorThreshold=0)
-    ds = gdal.GetDriverByName("MEM").Create("", w, h, 1, gdal.GDT_Float32)
-    ds.SetGeoTransform(native_grid)
-    ds.SetProjection(wkt)
-    band = ds.GetRasterBand(1)
-    band.SetNoDataValue(NO_DATA)
-    band.WriteArray(merged)
-    fine = gdal.Warp("", ds, resampleAlg="cubic", **opts).ReadAsArray()
-    good = (fine != NO_DATA) & np.isfinite(fine)
-    for filt, fn, missing in [(minimum_filter, np.maximum, np.inf), (maximum_filter, np.minimum, -np.inf)]:
-        band.WriteArray(filt(np.where(valid, merged, missing), size=5, mode="nearest"))
-        limit = gdal.Warp("", ds, resampleAlg="near", **opts).ReadAsArray()
-        fn(fine, limit, out=fine, where=good & np.isfinite(limit) & (limit != NO_DATA))
-    fine[~good] = NO_DATA
-    write_tif(work / "bare_earth_navd88_ft.tif", fine)
-    return fine
+    fine_bounds = (GRID[0], GRID[3] - SHAPE[0] * CELL_FT, GRID[0] + SHAPE[1] * CELL_FT, GRID[3])
+    # Warp in bounded strips so the cubic interpolation and its source-range
+    # limits do not allocate several full-resolution grids concurrently.
+    target = np.empty(SHAPE, np.float32)
+    def source_grid(array):
+        ds = gdal.GetDriverByName("MEM").Create("", w, h, 1, gdal.GDT_Float32)
+        ds.SetGeoTransform(native_grid)
+        ds.SetProjection(wkt)
+        band = ds.GetRasterBand(1)
+        band.SetNoDataValue(NO_DATA)
+        band.WriteArray(array)
+        return ds
+    sources = [source_grid(merged)]
+    for filt, missing in [(minimum_filter, np.inf), (maximum_filter, -np.inf)]:
+        sources.append(source_grid(filt(np.where(valid, merged, missing), size=5, mode="nearest")))
+    for start in range(0, SHAPE[0], 128):
+        end = min(start + 128, SHAPE[0])
+        options = dict(format="MEM", outputBounds=(GRID[0], GRID[3]-end*CELL_FT, fine_bounds[2], GRID[3]-start*CELL_FT),
+                       width=SHAPE[1], height=end-start, errorThreshold=0, multithread=False)
+        tile = gdal.Warp("", sources[0], resampleAlg="cubic", **options).ReadAsArray()
+        good = np.isfinite(tile) & (tile != NO_DATA)
+        for ds, fn in zip(sources[1:], (np.maximum, np.minimum)):
+            limit = gdal.Warp("", ds, resampleAlg="near", **options).ReadAsArray()
+            fn(tile, limit, out=tile, where=good & np.isfinite(limit) & (limit != NO_DATA))
+        tile[~good] = NO_DATA
+        target[start:end] = tile
+    write_tif(work / "bare_earth_navd88_ft.tif", target)
+    return target
 
 
 def water_masks():

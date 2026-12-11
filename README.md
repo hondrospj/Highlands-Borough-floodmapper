@@ -4,9 +4,9 @@ Generated from the Avalon template using town-specific gauges, datum offsets, th
 
 ## Tidal filling and drainage
 
-The Highlands mapper computes flood frames from the local elevation, entry and outlet grids in `assets/highlands-hydraulics/`. The terrain combines the 2022 and 2014 one-metre bare-earth surveys, with valid 2022 observations taking priority. The calculation grid uses one-foot spacing in New Jersey State Plane coordinates. Flood depths and controlling crests are in feet NAVD88. Interpolation preserves the original survey resolution. The earlier static phase catalog remains available for comparisons.
+The Highlands mapper computes flood frames from the local elevation, entry and outlet grids in `assets/highlands-hydraulics/`. The terrain combines the 2022 and 2014 one-metre bare-earth surveys, with valid 2022 observations taking priority. The calculation grid uses half-foot spacing in New Jersey State Plane coordinates. Flood depths and controlling crests are in feet NAVD88. Interpolation preserves the original survey resolution. The earlier static phase catalog remains available for comparisons.
 
-Water enters at the edge of the buffered calculation domain through the interior of named tidal waterbodies. A four-neighbour search finds the lowest available route over the conditioned terrain. Wall endpoints, openings and documented damage can provide alternate routes. The separate conditioned GeoTIFF records surface barriers. Depth above ground uses the bare-earth grid. For each five-foot display pixel the mapper retains a single one-foot sample with the lowest surface entry threshold, breaking ties by lowest ground.
+Water enters at the edge of the buffered calculation domain through the interior of named tidal waterbodies. A four-neighbour search finds the lowest available route over the conditioned terrain. Wall endpoints, openings and documented damage can provide alternate routes. The separate conditioned GeoTIFF records surface barriers. Depth above ground uses the bare-earth grid. For each five-foot display and depth-query pixel the mapper retains a single half-foot sample with the lowest surface entry threshold, breaking ties by lowest ground.
 
 The mapper compares three sets of pathways.
 
@@ -30,7 +30,7 @@ node --test tests/highlands-hydraulics.test.cjs
 python3 tools/highlands_hydraulics/export_review.py --work /path/to/build --output /path/to/review.html
 ```
 
-The build writes `highlands_conditioned_navd88_ft.tif` and the aligned `bulkhead_status_1ft.tif` to the work directory. Wall-status codes are 0 for no mapped wall, 1 for unresolved crest, 2 for a terrain estimate and 3 for a reported nominal crest. The self-contained HTML review embeds the same hydraulic evaluator and control grid used in the mapper. The mapper reads `controls.i16.gz` from its assets directory. The accompanying `manifest.json` records input treatment, grid registration, encoding, checksums and affected cells. The `validation.json` report compares land flooding with the old catalog, checks the rising tide at every 0.1-foot step through 20 feet, and evaluates Hurricane Sandy wet locations at two USGS sites.
+The build writes `highlands_conditioned_navd88_ft.tif` and the aligned `bulkhead_status_0p5ft.tif` to the work directory. Wall-status codes are 0 for no mapped wall, 1 for unresolved crest, 2 for a terrain estimate and 3 for a reported nominal crest. The self-contained HTML review embeds the same hydraulic evaluator and control grid used in the mapper. The mapper reads `controls.i16.gz` from its assets directory. The accompanying `manifest.json` records input treatment, grid registration, encoding, checksums and affected cells. The `validation.json` report compares land flooding with the old catalog, checks the rising tide at every 0.1-foot step through 20 feet, and evaluates Hurricane Sandy wet locations at two USGS sites.
 
 ## Modern Highlands controls
 

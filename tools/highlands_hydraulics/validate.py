@@ -46,7 +46,7 @@ def validate(out, work):
     assert all(np.all(fields[:,:,k][mask] >= fields[:,:,0][mask]) for k in range(1,7))
     water,_ = t.water_masks()
     # Keep only displayed land for the footprint comparisons below.
-    land = mask & ~water[t.BUFFER+2:t.BUFFER+t.HEIGHT*5:5, t.BUFFER+2:t.BUFFER+t.WIDTH*5:5]
+    land = mask & ~water[t.PAD+t.SIDE//2:t.PAD+t.HEIGHT*t.SIDE:t.SIDE, t.PAD+t.SIDE//2:t.PAD+t.WIDTH*t.SIDE:t.SIDE]
     previous = np.zeros(mask.shape, bool)
     for stage in range(201):
         now = wet(fields,stage,1)
@@ -85,7 +85,7 @@ def validate(out, work):
               "sandyGaugeSource":"https://pubs.usgs.gov/sir/2016/5085/sir20165085.pdf",
               "limitations":"No contemporaneous ebb time series or operation log was supplied for individual pipes, pumps or protected basins."}
     # Rerun exactly the same graph with only the supported wall modifications removed.
-    status = gdal.Open(str(work/"bulkhead_status_1ft.tif")).ReadAsArray()
+    status = gdal.Open(str(work/"bulkhead_status_0p5ft.tif")).ReadAsArray()
     physical = np.fromfile(work/"terrain.i16", dtype="<i2").reshape(t.SHAPE)
     accepted = (status == 2) | (status == 3)
     ground = gdal.Open(str(work/"bare_earth_navd88_ft.tif")).ReadAsArray()
@@ -97,7 +97,7 @@ def validate(out, work):
     wall = np.memmap(work/"surface.i16",dtype="<i2",mode="r",shape=t.SHAPE)
     if np.any(wall < bare):
         raise ValueError("Adding a crest lowered a surface spill stage")
-    result["oneFootCellsWithRaisedSurfaceSpill"] = int(np.count_nonzero(wall > bare))
+    result["halfFootCellsWithRaisedSurfaceSpill"] = int(np.count_nonzero(wall > bare))
     gate = json.loads((t.INPUTS/"pipes/sources.json").read_text())["jonesCreek"]
     location = b.locate(gate["landwardSample"])
     result["jonesCreekPoolFillNavd88Ft"] = {

@@ -1,4 +1,4 @@
-"""Build auditable one-foot surface and directed gravity-pipe controls for Highlands."""
+"""Build auditable half-foot surface and directed gravity-pipe controls for Highlands."""
 import argparse
 import gzip
 import json
@@ -44,7 +44,7 @@ def solve(work, name, endpoints, terrain_path=None):
 
 def locate(coords):
     x, y, _ = TO_GRID.TransformPoint(*coords[:2])
-    row, col = int(np.floor(t.GRID[3] - y)), int(np.floor(x - t.GRID[0]))
+    row, col = int(np.floor((t.GRID[3] - y) / t.CELL_FT)), int(np.floor((x - t.GRID[0]) / t.CELL_FT))
     if 0 <= row < t.SHAPE[0] and 0 <= col < t.SHAPE[1]:
         return row, col
     return None
@@ -95,7 +95,7 @@ def pipe_seeds(records, ground, surface):
 
 
 def pool(ground, grids, mask):
-    """Select a real co-located one-foot sample within each five-foot display pixel.
+    """Select a real co-located half-foot sample within each five-foot display pixel.
 
     Earliest base activation wins, then lowest ground. Never splice a low point
     on one side of a wall to a spill threshold on the other. Upland ground is
@@ -103,9 +103,10 @@ def pool(ground, grids, mask):
     """
     h, w = mask.shape
     out = np.full((h, w, len(grids) + 1), MISSING, np.int16)
-    for oy in range(5):
-        for ox in range(5):
-            rc = np.s_[t.BUFFER + oy:t.BUFFER + h*5:5, t.BUFFER + ox:t.BUFFER + w*5:5]
+    step, pad = t.SIDE, t.PAD
+    for oy in range(step):
+        for ox in range(step):
+            rc = np.s_[pad + oy:pad + h*step:step, pad + ox:pad + w*step:step]
             g = ground[rc]
             z = as_tenths(g)
             fill = grids[0][rc]
@@ -135,7 +136,7 @@ def build(work, src, out):
     ground[ground == t.NO_DATA] = np.nan
     wall_status = np.zeros(t.SHAPE, dtype=np.uint8)
     crest, bulk_audit = condition_bulkheads(ground, t.GRID, "EPSG:6527", status_out=wall_status)
-    status_path = work / "bulkhead_status_1ft.tif"
+    status_path = work / "bulkhead_status_0p5ft.tif"
     t.write_tif(status_path, wall_status, dtype=gdal.GDT_Byte, nodata=255)
     status_ds = gdal.Open(str(status_path), gdal.GA_Update)
     status_ds.GetRasterBand(1).SetDescription("0 no mapped wall; 1 mapped, crest unresolved; 2 terrain-estimated crest; 3 documented nominal crest")
@@ -149,7 +150,10 @@ def build(work, src, out):
     routing = np.fmax(ground, crest)
     routing[~valid] = t.NO_DATA
     t.write_tif(work / "highlands_conditioned_navd88_ft.tif", routing)
-    physical = traversal_tenths(routing, valid, raised)
+    physical = np.empty(t.SHAPE, np.int16)
+    for start in range(0, t.SHAPE[0], 128):
+        tile = slice(start, start + 128)
+        physical[tile] = traversal_tenths(routing[tile], valid[tile], raised[tile])
     del routing, crest
     _, core = t.water_masks()
     # Only use mapped deep-interior tidal water at the open model boundary.
@@ -180,7 +184,7 @@ def build(work, src, out):
     write_controls(controls, out / "controls.i16.gz")
     survey = json.loads((t.INPUTS / "lidar_sources.json").read_text())
     audit = {"schema":"highlands-tidal-controls-v1", "datum":"NAVD88 feet", "columns":t.WIDTH, "rows":t.HEIGHT,
-             "geotransform":[629945,5,0,575195,0,-5], "epsg":6527, "oneFootDomainBufferFt":t.BUFFER,
+             "geotransform":[629945,5,0,575195,0,-5], "epsg":6527, "domainBufferFt":t.BUFFER, "computationCellSizeFt":t.CELL_FT, "displayCellSizeFt":5, "depthClickCellSizeFt":5,
              "quantization":"Ground and surface terrain use the same nearest 0.1 ft; raised wall crests and explicit pipe sills round upward.",
              "bands":["ground"] + LAYERS,"noData":MISSING,"unreachableThrough20Ft":UNREACHED,
              "calculationCells":int(valid.sum()),"displayPixels":int(mask.sum()),

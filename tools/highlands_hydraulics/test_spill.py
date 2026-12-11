@@ -54,12 +54,12 @@ class Connectivity(unittest.TestCase):
         self.assertEqual(self.spill(z,endpoints={2:90})[0,2],72)
 
     def test_single_pixel_cannot_borrow_depth_through_wall(self):
-        g=np.full((5,5),-1.)
-        fill=np.full((5,5),100,dtype=np.int16)
+        g=np.full((b.t.SIDE,b.t.SIDE),-1.)
+        fill=np.full((b.t.SIDE,b.t.SIDE),100,dtype=np.int16)
         g[0,0], fill[0,0] = 3.,32
         outlet=np.full_like(fill,10)
         outlet[0,0]=31
-        with patch.object(b.t,"BUFFER",0):
+        with patch.object(b.t,"PAD",0):
             arr=b.pool(g,[fill,outlet,fill,outlet],np.ones((1,1),dtype=bool))
         self.assertEqual(arr[0,0].tolist(),[30,32,31,32,31])
 
