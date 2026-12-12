@@ -4,9 +4,10 @@
   const MISSING = -32768;
   const UNREACHABLE = 32767;
   const FIELDS = 7;
-  const pipeNote = "Green marks locations where the pipe and gate assumptions change flood depth. Select a green location to compare surface flow, possible storm-drain connections, and those same connections with the Jones Creek tide gate stuck open.";
-  const baselineNote = "The baseline routes the tide across a one-foot elevation grid that includes documented wall heights at Marine Place, Veterans Park and North Street. The map displays five-foot cells. Some mapped wall heights are estimated from nearby terrain, and others remain unresolved. Green shows sensitivity to mapped pipes and the Jones Creek gate. Unmapped structures and unknown pump or valve operation can change flooding outside the green areas.";
-  const planeNote = "3D places all map colors at the gauge tide level. Green shows uncertain flooding. Select a location for the local depth of ponded water.";
+  const WET_EPSILON_FT = 1e-8;
+  const pipeNote = "Green marks places where flooding occurs only with possible storm-drain flow or an open Jones Creek tide gate. Where surface flow reaches a street, its color follows the surface model. Select a location to compare depths whenever the scenarios differ.";
+  const baselineNote = "The baseline routes the tide across a one-foot elevation grid that includes documented wall heights at Marine Place, Veterans Park and North Street. The map displays five-foot cells. Some mapped wall heights are estimated from nearby terrain, and others remain unresolved. Unmapped structures and unknown pump or valve operation can change flooding outside the green areas.";
+  const planeNote = "3D places all map colors at the gauge tide level. Green shows possible flooding through pipes or the Jones Creek gate. Select a location for the local depth of ponded water.";
   const drainageNote = "As the tide rises, the map reduces the local water level on developed land. A low area fills only when the tide reaches its entry elevation. On the ebb, basins can retain water up to the outlet elevation, and storm surge can keep previously flooded areas wet into the next rise. The adjustment peaks six hours after a moderate or major surge crest and expires at eight hours. Both are bounded by water that reached the area. The model uses up to 25 hours of continuous readings or forecasts. Release timing is a modeling assumption.";
 
   const HISTORY_HOURS = 25;
@@ -273,8 +274,8 @@
     const {depthColors, depthBreaks, stageColors, thresholds, uncertain} = palette;
     for (let i = 0, p = 0; i < fields.length; i += FIELDS, p += 4) {
       const result = evaluate(fields, i, water, developedCells ? developedCells[p / 4] : developed);
-      if (!result || (!result.uncertain && result.model <= 1e-8)) continue;
-      const color = result.uncertain ? uncertain : mode === "depth"
+      if (!result || (!result.uncertain && result.model <= WET_EPSILON_FT)) continue;
+      const color = result.model <= WET_EPSILON_FT ? uncertain : mode === "depth"
         ? depthColors[band(result.model, depthBreaks)]
         : stageColors[band(fields[i + 1] / 10, thresholds)];
       rgba[p] = color[0];
@@ -511,7 +512,7 @@
     const originalPopup = buildDepthQueryPopupHtml;
     buildDepthQueryPopupHtml = function (result) {
       if (!result?.uncertain) return originalPopup(result);
-      return '<div class="depth-query-popup" role="status"><h3>Uncertain Water Depth</h3>' +
+      return '<div class="depth-query-popup" role="status"><h3>Modeled Water Depths</h3>' +
         '<dl><dt>Surface routing</dt><dd>' + formatWaterDepth(result.model) +
         '</dd><dt>With possible pipe flow</dt><dd>' + formatWaterDepth(result.possible) +
         '</dd><dt>With possible pipes and Jones Creek gate stuck open</dt><dd>' + formatWaterDepth(result.gateOpen) + '</dd></dl></div>';
@@ -538,8 +539,9 @@
       const html = parcelPopup(feature, metrics, wait);
       if (!metrics?.uncertain || !metrics.covered) return html;
       const percentage = (100 * metrics.uncertain / metrics.covered).toFixed(1);
-      return html.replace("Flooded Area", "Flooded Area With Agreed Depth")
-        .replace("Maximum Flood Depth", "Maximum Depth Outside Uncertain Areas")
+      return html.replace("Flooded Area", "Surface Flooded Area")
+        .replace("Covered Area Flooded", "Covered Area With Surface Flooding")
+        .replace("Maximum Flood Depth", "Maximum Surface Flood Depth")
         .replace('<button class="house-alert-cta"', '<p>Pipe or gate conditions affect depth on ' + percentage + '% of the modeled parcel area.</p><button class="house-alert-cta"');
     };
 
@@ -566,7 +568,7 @@
       getOverlayStage: stage => Number.isFinite(stage) ? Math.min(MAX_STAGE, stage) : null,
       townDepth: point => {
         const result = frameDepth(point);
-        return result && !result.uncertain ? result.model : null;
+        return result && (result.model > WET_EPSILON_FT || !result.uncertain) ? result.model : null;
       }
     };
   };

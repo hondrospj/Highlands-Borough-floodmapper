@@ -24,14 +24,18 @@ test("tide below the crest only fills the isolated basin when a preceding peak r
   assert.equal(evaluate(fields, 14, storageHistory([200,200])).model, 0);
   assert.equal(evaluate(fields, 21, storageHistory([50,20])), null);
 });
-test("the possible pipe can admit or drain water and both overlays flag the same cells", () => {
+test("surface flooding keeps its depth or stage color when the pipe changes drainage", () => {
   assert.deepEqual(evaluate(fields, 7, storageHistory([20,20])), { model: 0, possible: 1, gateOpen: 1, uncertain: true });
   assert.deepEqual(evaluate(fields, 7, storageHistory([50,10])), { model: 2.5, possible: 0.5, gateOpen: 0.5, uncertain: true });
   for (const mode of ["dynamic","depth"]) {
     const rgba = new Uint8Array(16);
     paint(fields, rgba, storageHistory([50,20]), mode, palette);
     assert.deepEqual(Array.from(rgba.slice(0,4)), mode === "depth" ? [4,5,6,225] : [70,80,90,225]);
-    assert.deepEqual(Array.from(rgba.slice(4,8)), [99,212,113,225]);
+    assert.deepEqual(Array.from(rgba.slice(4,8)), Array.from(rgba.slice(0,4)));
+    const conditional = new Uint8Array(16);
+    paint(fields, conditional, storageHistory([20]), mode, palette);
+    assert.deepEqual(Array.from(conditional.slice(4,8)), [99,212,113,225]);
+    assert.deepEqual(Array.from(conditional.slice(0,4)), [0,0,0,0]);
     assert.deepEqual(Array.from(rgba.slice(8)), new Array(8).fill(0));
   }
 });
