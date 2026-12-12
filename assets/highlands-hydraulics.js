@@ -10,7 +10,7 @@
   const pipeNote = "Map colors show surface flooding. Select a location, including an unshaded street, to compare depths if storm drains allow tidal flow or the Jones Creek gate sticks open.";
   const baselineNote = "The baseline routes the tide across a one-foot elevation grid that includes documented wall heights at Marine Place, Veterans Park and North Street. The map displays five-foot cells. Some mapped wall heights are estimated from nearby terrain, and others remain unresolved. Unmapped structures and unknown pump or valve operation can change local flood depths.";
   const planeNote = "3D places all map colors at the gauge tide level. Select a location for the local depth and any alternative pipe or gate depths.";
-  const drainageNote = "On a timed replay, tidal water must overtop the entry sill and travel along a connected route before an inland cell fills. The model assumes travel at 120 feet per minute along mapped at-grade streets and 30 feet per minute across other land. Water can rise up to 12 feet per hour on a street and 3 elsewhere, limited by the local water level. Water drains from the depth that actually arrived, at up to 1.5 feet per hour above the outlet and 1 foot per hour below it. Storm surge can prolong drainage. Timing is estimated. An isolated crest with no timing history shows potential extent at that level.";
+  const drainageNote = "On a timed replay, tidal water must overtop the entry sill and travel along a connected route before an inland cell fills. The model assumes travel at 120 feet per minute along mapped at-grade streets and 30 feet per minute across other land. Water can rise up to 12 feet per hour on a street and 3 elsewhere, limited by the local water level. Water drains from the depth that actually arrived, at up to 1.2 feet per hour above the outlet and 0.8 feet per hour below it. Storm surge can prolong drainage. Timing is estimated. An isolated crest with no timing history shows potential extent at that level.";
 
   const HISTORY_HOURS = 25;
   const HOUR_MS = 3600000;
@@ -282,8 +282,8 @@
   const INFLOW_RATE_SCALE = 0.5;
   const LAND_FILL_FT_PER_MIN = (6 / 60) * INFLOW_RATE_SCALE;
   const ROAD_FILL_FT_PER_MIN = (24 / 60) * INFLOW_RATE_SCALE;
-  const RELEASE_FT_PER_MIN = 1.5 / 60;
-  const BELOW_OUTLET_FT_PER_MIN = 1 / 60;
+  const RELEASE_FT_PER_MIN = 1.2 / 60;
+  const BELOW_OUTLET_FT_PER_MIN = 0.8 / 60;
 
   function travelMinutes(referenceSeconds) {
     if (referenceSeconds === UNREACHABLE || referenceSeconds === MISSING) return -1;

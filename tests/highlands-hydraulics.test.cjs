@@ -262,6 +262,21 @@ test("ebb releases only stored water and a sub-sill rebound cannot rewet a dry c
   near(d(7),0);
 });
 
+test("stored water drains at the above-outlet and below-outlet rates during the ebb", () => {
+  const {travelWater} = require("../assets/highlands-hydraulics.js");
+  const history = [[0,4],[60,4],[61,0],[76,0],[181,0],[196,0],[241,0]];
+  const depths = history.map((_, i) => {
+    const track = history.slice(0,i+1).map(([minute,level]) =>
+      ({time:minute*60000,level,row:{surgeFt:0}}));
+    return travelWater(track,floodThresholds,20).depthAt(10,30,20,false,0);
+  });
+  near(depths[1],3);
+  assert.ok(depths[3] > 1 && depths[4] < 1 && depths[5] > 0);
+  near(depths[2] - depths[3], 1.2 * 15/60);
+  near(depths[4] - depths[5], 0.8 * 15/60);
+  near(depths[6],0);
+});
+
 test("a dated first reading after a gap and an isolated crest have distinct semantics", () => {
   const {travelWater}=require("../assets/highlands-hydraulics.js");
   const frame=row=>travelWater([{row,time:0,level:5}],floodThresholds,20);
