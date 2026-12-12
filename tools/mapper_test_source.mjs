@@ -5,6 +5,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
+import {fileURLToPath} from 'node:url';
 
 const attributes = text => Object.fromEntries([...text.matchAll(/([\w-]+)\s*=\s*(["'])(.*?)\2/g)].map(match => [match[1].toLowerCase(), match[3]]));
 const digest = bytes => createHash('sha256').update(bytes).digest('base64');
@@ -18,6 +19,14 @@ export async function loadMapperTestSource(indexUrl = new URL('../index.html', i
     if (!attrs.src) {
       if (/^application\/(?:ld\+)?json$|^importmap$/i.test(attrs.type || '')) { JSON.parse(match[2]); continue; }
       if (match[2].trim()) scripts.push({filename: `index.html:${attrs.id || scripts.length + 1}`, code: match[2]});
+      continue;
+    }
+    if (/^\.\/assets\/mapper-ui\/patches\/raster-note\/runtime-[a-f0-9]+\.js\?v=[a-f0-9]+$/.test(attrs.src)) {
+      const filename = attrs.src.split('?')[0];
+      const indexPath = entry instanceof URL ? fileURLToPath(entry) : entry;
+      const bytes = await fs.readFile(path.join(path.dirname(indexPath), filename));
+      assert.equal('sha256-' + digest(bytes), attrs.integrity, 'Local runtime integrity mismatch');
+      scripts.push({filename, code: bytes.toString('utf8')});
       continue;
     }
     // The third-party libraries are intentionally outside the locally-authored regression suite.
@@ -48,7 +57,7 @@ export async function loadMapperTestSource(indexUrl = new URL('../index.html', i
     assert.equal('sha256-' + digest(bytes), attrs.integrity, `Pinned asset integrity mismatch: ${attrs.src}`);
     scripts.push({filename: attrs.src, code: bytes.toString('utf8')});
   }
-  assert(scripts.some(script => script.filename.endsWith('/assets/app/runtime.js')), 'No pinned mapper runtime was found');
+  assert(scripts.some(script => script.filename.endsWith('/assets/app/runtime.js') || /^\.\/assets\/mapper-ui\/patches\/raster-note\/runtime-/.test(script.filename)), 'No pinned mapper runtime was found');
   // Syntax-check each actual script independently, matching browser script scope.
   for (const script of scripts) new vm.Script(script.code, {filename: script.filename});
   return {html, scripts, source: html + '\n' + scripts.map(script => script.code).join('\n')};

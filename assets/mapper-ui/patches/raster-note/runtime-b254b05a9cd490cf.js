@@ -10193,7 +10193,7 @@ function formatSelectedObservedDate(dateStr) {
       requestAnimationFrame(fitSnapshotTimeText);
     }
 
-    async function setFloodLayer(mode, stageValue, phase, token, entry = null, series = currentRawSeriesHours, forecastSelection = null) {
+    async function setFloodLayer(mode, stageValue, phase, token, entry = null, series = currentRawSeriesHours, forecastSelection = null, prepared = null) {
       const frameEntry = typeof entry !== "undefined" && entry ? entry : currentSeriesHours[currentHourIndex];
       const frameStage = getStageValue(frameEntry);
       const frameDataMode = forecastSelection ? "forecast" : currentDataMode;
@@ -10208,7 +10208,13 @@ function formatSelectedObservedDate(dateStr) {
         toast("");
         ensureMap();
 
-        const match = await getHydraulicOverlayRecord(mode, stageValue, phase, entry, series,
+        let match;
+        if (prepared && prepared.mode === mode && prepared.entry === entry &&
+            prepared.series === series && prepared.stage === stageValue && prepared.phase === phase) {
+          match = await prepared.record;
+        }
+        if (token !== lastRenderToken) return;
+        if (!match) match = await getHydraulicOverlayRecord(mode, stageValue, phase, entry, series,
           () => token === lastRenderToken);
         if (token !== lastRenderToken) return;
 
@@ -10226,12 +10232,8 @@ function formatSelectedObservedDate(dateStr) {
           if (startupOverlayCandidate?.url === overlayUrl) initialImage = startupOverlayCandidate.image;
           startupOverlayCandidate = null;
         }
-        const loaded = initialImage || await preloadImage(overlayUrl, "high");
-        if (token !== lastRenderToken) return;
-        if (!loaded) {
-          return false;
-        }
-
+        // The hidden map layer owns the image load, decode, timeout and retry.
+        // Loading a separate Image here decodes the same full raster twice.
         try {
           await ensureOverlayBounds(overlayUrl);
         } catch (err) {
@@ -10308,11 +10310,7 @@ function formatSelectedObservedDate(dateStr) {
       if (!overlayUrl || !Array.isArray(bounds) || bounds.length !== 2) {
         throw new Error("The selected physics frame is incomplete.");
       }
-      const loaded = await preloadImage(overlayUrl, "high");
       if (token !== lastRenderToken) return;
-      if (!loaded) {
-        return false;
-      }
       const overlayBounds = L.latLngBounds(bounds[0], bounds[1]);
 
       if (pendingFloodLayer && map.hasLayer(pendingFloodLayer)) {
@@ -10456,7 +10454,7 @@ function formatSelectedObservedDate(dateStr) {
 
       const ready = await renderFloodFrameWithRetry(() => physicsAsset
         ? setPhysicsFloodLayer(physicsAsset, token, entry, hydraulicPhase, forecastSelection)
-        : setFloodLayer(currentOverlayMode, displayStage, hydraulicPhase, token, entry, rawSeries, forecastSelection), token);
+        : setFloodLayer(currentOverlayMode, displayStage, hydraulicPhase, token, entry, rawSeries, forecastSelection, playback?.prepared), token);
       if (token !== lastRenderToken || previousSeries !== currentSeriesHours) return false;
       if (!ready) {
         if (playback) playback.renderToken = null;
@@ -12062,6 +12060,40 @@ function populateCalendarSelectors() {
 
     let playbackGeneration = 0;
     let pendingPlaybackStep = null;
+    let nextPlaybackRaster = null;
+
+    function discardNextPlaybackRaster() {
+      const previous = nextPlaybackRaster;
+      nextPlaybackRaster = null;
+      previous?.release?.();
+    }
+
+    // Compute one exact next frame during the normal display interval. The
+    // current frame, point query and clock stay committed until the real selection.
+    function prepareNextPlaybackRaster(generation) {
+      discardNextPlaybackRaster();
+      const index = currentHourIndex + 1;
+      const entry = currentSeriesHours[index];
+      if (!entry || entry.isDailyMaximum || document.hidden || exportInProgress) return;
+      const mode = currentOverlayMode;
+      if (mode === "depth" && getPhysicsAssetForEntry(entry)) return;
+      const stage = getOverlayStage(getStageValue(entry));
+      if (stage == null) return;
+      const series = currentRawSeriesHours, timeline = currentSeriesHours;
+      const phase = getHydraulicPhaseForEntry(entry, index, timeline);
+      const prepared = {entry, series, phase, mode, stage};
+      nextPlaybackRaster = prepared;
+      const valid = () => nextPlaybackRaster === prepared && generation === playbackGeneration &&
+        timeline === currentSeriesHours && series === currentRawSeriesHours && mode === currentOverlayMode;
+      prepared.record = Promise.resolve().then(() => valid() ?
+        getHydraulicOverlayRecord(mode, stage, phase, entry, series, valid) : null
+      ).then(record => {
+        if (!record || !valid()) return null;
+        prepared.release = retainRasterObjectUrl(record.url);
+        return record;
+      }).catch(() => null); // A selected frame still goes through the normal retry path.
+    }
+
     let playbackSpeedMultiplier = 1;
     let reschedulePlaybackFrame = null;
 
@@ -12074,6 +12106,7 @@ function populateCalendarSelectors() {
     }
     function clearPlaybackTimer() {
       ++playbackGeneration;
+      discardNextPlaybackRaster();
       reschedulePlaybackFrame = null;
       if (playTimer) {
         clearTimeout(playTimer);
@@ -12158,7 +12191,7 @@ function populateCalendarSelectors() {
       const generation = playbackGeneration;
       const previousDate = currentViewType === "observed-day"
         ? currentSeriesHours[currentHourIndex]?.observedDate || selectedObservedDate : null;
-      const step = playTimer ? {} : null;
+      const step = playTimer ? {prepared: nextPlaybackRaster} : null;
       if (step) pendingPlaybackStep = step;
       let advanced;
       try {
@@ -12211,6 +12244,7 @@ function populateCalendarSelectors() {
         }
         if (!playTimer || generation !== playbackGeneration) return;
         const frameDisplayedAt = performance.now();
+        prepareNextPlaybackRaster(generation);
         let scheduledFrameTimer;
         // Start the interval after the swap. Slow loads cannot trigger a burst
         // of frames, and a speed change only reschedules the next frame.

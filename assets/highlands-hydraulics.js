@@ -118,7 +118,7 @@
     }
   }
 
-  async function decodeGrid(response, count) {
+  async function readGridBytes(response) {
     if (!response.ok) throw new Error("Highlands flood controls are unavailable (HTTP " + response.status + ").");
     let data = await response.arrayBuffer();
     const header = new Uint8Array(data, 0, Math.min(2, data.byteLength));
@@ -127,6 +127,11 @@
       const inflated = new Blob([data]).stream().pipeThrough(new DecompressionStream("gzip"));
       data = await new Response(inflated).arrayBuffer();
     }
+    return data;
+  }
+
+  async function decodeGrid(response, count) {
+    const data = await readGridBytes(response);
     if (data.byteLength !== count * FIELDS * 2) throw new Error("Highlands flood-control grid dimensions do not match the map.");
     if (new Uint8Array(new Uint16Array([1]).buffer)[0] === 1) return new Int16Array(data);
     const fields = new Int16Array(count * FIELDS), view = new DataView(data);
@@ -134,8 +139,36 @@
     return fields;
   }
 
+  async function decodeIndexedGrid(response, count) {
+    const data = await readGridBytes(response);
+    const header = new DataView(data);
+    if (data.byteLength < 12 || header.getUint32(0) !== 0x48434931 ||
+        header.getUint32(4, true) !== count) throw new Error("Invalid Highlands indexed grid dimensions.");
+    const classes = header.getUint32(8, true);
+    const indexOffset = 12 + classes * FIELDS * 2;
+    if (!classes || classes > 65536 || data.byteLength !== indexOffset + count * 2) {
+      throw new Error("Invalid Highlands indexed grid length.");
+    }
+    let fields = new Int16Array(data, 12, classes * FIELDS), indices = new Uint16Array(data, indexOffset, count);
+    if (new Uint8Array(new Uint16Array([1]).buffer)[0] !== 1) {
+      fields = Int16Array.from(fields, (_, i) => header.getInt16(12 + i * 2, true));
+      indices = Uint16Array.from(indices, (_, i) => header.getUint16(indexOffset + i * 2, true));
+    }
+    if (indices.some(id => id >= classes)) throw new Error("Invalid Highlands cell class.");
+    return {fields, indices};
+  }
+
+  // All cells in a class have identical ground and fill/outlet elevations for
+  // every scenario. Evaluate each class once, then copy its exact RGBA bytes.
+  function paintIndexed(fields, indices, rgba, water, mode, palette) {
+    const colors = new Uint32Array(fields.length / FIELDS);
+    paint(fields, new Uint8Array(colors.buffer), water, mode, palette);
+    const pixels = new Uint32Array(rgba.buffer, rgba.byteOffset, indices.length);
+    for (let i = 0; i < pixels.length; ++i) pixels[i] = colors[indices[i]];
+  }
+
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = {storageHistory, eventHistory, evaluate, paint, decodeGrid};
+    module.exports = {storageHistory, eventHistory, evaluate, paint, decodeGrid, decodeIndexedGrid, paintIndexed};
     return;
   }
 
@@ -150,12 +183,15 @@
       thresholds: [TOWN_CONFIG.thresholds.navd88.moderate, TOWN_CONFIG.thresholds.navd88.major],
       uncertain: [99, 212, 113]
     };
-    let loading, fields, query;
+    let loading, fields, indices, query;
+    function fieldOffset(cell) { return (indices ? indices[cell] : cell) * FIELDS; }
     function load() {
       if (!loading) {
-        loading = fetch(new URL(TOWN_CONFIG.overlays.hydraulicControlsPath, APP_BASE), {cache: "no-cache"})
-          .then(response => decodeGrid(response, width * height))
-          .then(values => (fields = values))
+        const url = new URL(TOWN_CONFIG.overlays.hydraulicControlsPath, APP_BASE);
+        loading = fetch(url).then(async response => {
+          if (url.pathname.endsWith(".index.gz")) ({fields, indices} = await decodeIndexedGrid(response, width * height));
+          else fields = await decodeGrid(response, width * height);
+        })
           .catch(error => { loading = null; throw error; });
       }
       return loading;
@@ -177,46 +213,45 @@
       await load();
       if (isCurrent && !isCurrent()) return null;
       const key = mode + "|" + water.turns.join(",");
-      if (cache.has(key)) {
-        const hit = cache.get(key);
-        cache.delete(key);
-        cache.set(key, hit);
-        return hit;
-      }
       const render = async () => {
+        if (isCurrent && !isCurrent()) return null;
+        if (cache.has(key)) {
+          const hit = cache.get(key);
+          cache.delete(key);
+          cache.set(key, hit);
+          return hit;
+        }
         const canvas = document.createElement("canvas");
         canvas.width = width; canvas.height = height;
         try {
           const ctx = canvas.getContext("2d");
           const raster = ctx.createImageData(width, height);
-          paint(fields, raster.data, water, mode, colors);
+          if (indices) paintIndexed(fields, indices, raster.data, water, mode, colors);
+          else paint(fields, raster.data, water, mode, colors);
           ctx.putImageData(raster, 0, 0);
           const url = await canvasToDrainageObjectUrl(canvas);
-          return {url, filename: "Highlands-" + mode + ".png", modelStageFt: water.stage / 10, reachedPeakFt: water.peak / 10};
+          const record = {url, filename: "Highlands-" + mode + ".png", modelStageFt: water.stage / 10, reachedPeakFt: water.peak / 10};
+          cache.set(key, record);
+          if (cache.size > 8) {
+            const first = cache.keys().next().value;
+            retireRasterObjectUrl(cache.get(first).url);
+            cache.delete(first);
+          }
+          return record;
         } finally {
           canvas.width = canvas.height = 0;
         }
       };
       const result = queue.then(render);
       queue = result.catch(() => {});
-      cache.set(key, result);
-      while (cache.size > 8) {
-        const first = cache.keys().next().value;
-        cache.get(first).then(record => retireRasterObjectUrl(record.url), () => {});
-        cache.delete(first);
-      }
-      try { return await result; }
-      catch (error) {
-        if (cache.get(key) === result) cache.delete(key);
-        throw error;
-      }
+      return result;
     }
 
     async function sample(lat, lon) {
       const point = latLngToWorldFilePixel(lat, lon, width, height);
       if (!point) return null;
       await load();
-      const offset = (point.y * width + point.x) * FIELDS;
+      const offset = fieldOffset(point.y * width + point.x);
       return fields[offset] === MISSING ? null : {offset, elevation: fields[offset] / 10};
     }
 
@@ -234,7 +269,8 @@
       if (!query) {
         await load();
         const values = new Uint8Array(width * height * 4);
-        for (let i = 0, p = 0; i < fields.length; i += FIELDS, p += 4) {
+        for (let cell = 0, p = 0; cell < width * height; ++cell, p += 4) {
+          const i = fieldOffset(cell);
           if (fields[i] === MISSING) continue;
           const encoded = fields[i] + 32768;
           values[p] = encoded >> 8;
@@ -271,7 +307,7 @@
       let uncertain = 0;
       for (const [y, spans] of footprint.rows) for (const [start, end] of spans) {
         for (let x = start; x < end; ++x) {
-          const value = evaluate(fields, (y * width + x) * FIELDS, water);
+          const value = evaluate(fields, fieldOffset(y * width + x), water);
           if (value?.uncertain) ++uncertain;
         }
       }

@@ -76,3 +76,27 @@ test("Jones Creek stuck-open sensitivity is independent of the normal-gate pipe 
   paint(gate,rgba,water,"depth",palette);
   assert.deepEqual([...rgba],[99,212,113,225]);
 });
+
+test("the published class grid preserves all seven fields, point depths and both palettes", async () => {
+  const {readFileSync} = require("node:fs");
+  const {join} = require("node:path");
+  const {decodeIndexedGrid, paintIndexed} = require("../assets/highlands-hydraulics.js");
+  const dir = join(__dirname, "../assets/highlands-hydraulics");
+  const {columns, rows} = JSON.parse(readFileSync(join(dir, "manifest.json")));
+  const cells = columns * rows;
+  const raw = await decodeGrid(new Response(readFileSync(join(dir, "controls.i16.gz"))), cells);
+  const indexed = await decodeIndexedGrid(new Response(readFileSync(join(dir, "controls.index.gz"))), cells);
+  for (let i = 0; i < cells; ++i) {
+    const offset = indexed.indices[i] * 7;
+    for (let f = 0; f < 7; ++f) {
+      if (raw[i * 7 + f] !== indexed.fields[offset + f]) assert.fail("Changed control at cell " + i);
+    }
+  }
+  for (const mode of ["depth", "dynamic"]) {
+    const original = new Uint8Array(cells * 4), result = new Uint8Array(cells * 4);
+    const water = storageHistory([5, 50, 40, 60, 20]);
+    paint(raw, original, water, mode, palette);
+    paintIndexed(indexed.fields, indexed.indices, result, water, mode, palette);
+    assert.deepEqual(result, original);
+  }
+});

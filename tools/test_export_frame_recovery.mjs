@@ -57,4 +57,30 @@ let f=fixture();await f.ctx.renderHour(3);assert.equal(f.ctx.currentFloodLayer,n
 f=fixture();f.plans.set('frame-1',{ms:15});const stale=f.ctx.renderHour(1);await sleep(2);await f.ctx.renderHour(3);await stale;assert.equal(f.ctx.currentFloodLayer,null);assert.equal(f.labels.at(-1),null,'stale frame replaced no-data selection');
 f=fixture();f.ctx.getHydraulicOverlayRecord=async()=>{throw Error('injected source failure');};f.ctx.getOverlayRecord=f.ctx.getHydraulicOverlayRecord;await f.ctx.renderHour(1);retained(f);
 checks.push('no-data clearing, stale completion after no-data, source failure retention');
+{
+ const f=fixture(), ctx=f.ctx;
+ for(const name of ['discardNextPlaybackRaster','prepareNextPlaybackRaster']) new vm.Script(extract(name)).runInContext(ctx);
+ Object.assign(ctx,{nextPlaybackRaster:null,playbackGeneration:4,ownPlaybackFrame(){}});
+ let calls=0;
+ ctx.getHydraulicOverlayRecord=async(mode,stage)=>{++calls;return {url:'frame-'+stage};};
+ ctx.prepareNextPlaybackRaster(4);
+ assert.equal((await ctx.nextPlaybackRaster.record).url,'frame-1');
+ assert.equal(f.leases(),1);
+ await ctx.renderHour(1,{playback:{prepared:ctx.nextPlaybackRaster}});
+ assert.equal(calls,1,'playback should consume the exact prepared record');
+ assert.equal(ctx.currentFloodLayer._url,'frame-1');
+ ctx.discardNextPlaybackRaster();
+ assert.equal(f.leases(),0);
+ let resolve;
+ ctx.getHydraulicOverlayRecord=()=>new Promise(r=>{resolve=r;});
+ ctx.prepareNextPlaybackRaster(4);
+ const stale=ctx.nextPlaybackRaster.record;
+ await Promise.resolve();ctx.discardNextPlaybackRaster();
+ resolve({url:'cancelled'});
+ assert.equal(await stale,null);assert.equal(f.leases(),0,'obsolete preparation retained a URL');
+ ctx.currentSeriesHours[2].isDailyMaximum=true;
+ ctx.prepareNextPlaybackRaster(4);
+ assert.equal(ctx.nextPlaybackRaster,null,'daily maximum cannot reuse another day’s history');
+ checks.push('playback: consumes exact next frame once, releases speculative leases, drops obsolete work and isolates daily histories');
+}
 console.log(JSON.stringify({passed:true,nativeFrameRetention:native,physics,checks}));

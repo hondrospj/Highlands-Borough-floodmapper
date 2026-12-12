@@ -118,10 +118,21 @@ def pool(ground, grids, mask):
     return out
 
 
+def indexed_controls(controls):
+    # The display model depends only on these seven co-located signed fields.
+    # Write one lossless row per distinct tuple and one class id per grid cell.
+    rows = np.ascontiguousarray(controls.reshape(-1, 7), dtype="<i2")
+    unique, inverse = np.unique(rows.view("V14").reshape(-1), return_inverse=True)
+    if len(unique) > 65536:
+        raise ValueError("Too many distinct hydraulic controls for 16-bit class ids")
+    dimensions = np.array([len(rows), len(unique)], dtype="<u4")
+    return b"HCI1" + dimensions.tobytes() + unique.tobytes() + inverse.astype("<u2").tobytes()
+
+
 def write_controls(controls, dest):
     # Fixed timestamp and empty header filename for reproducible compressed bytes.
     with dest.open("wb") as raw, gzip.GzipFile(fileobj=raw, filename="", mtime=0, mode="wb", compresslevel=6) as stream:
-        stream.write(controls.astype("<i2", copy=False).tobytes())
+        stream.write(controls if isinstance(controls, bytes) else controls.astype("<i2", copy=False).tobytes())
 
 
 def build(work, src, out):
@@ -182,6 +193,7 @@ def build(work, src, out):
     if any(np.any(controls[:,:,i] > controls[:,:,i-2]) for i in (3,4,5,6)):
         raise ValueError("Optional pipe paths cannot increase a spill stage")
     write_controls(controls, out / "controls.i16.gz")
+    write_controls(indexed_controls(controls), out / "controls.index.gz")
     survey = json.loads((t.INPUTS / "lidar_sources.json").read_text())
     audit = {"schema":"highlands-tidal-controls-v1", "datum":"NAVD88 feet", "columns":t.WIDTH, "rows":t.HEIGHT,
              "geotransform":[629945,5,0,575195,0,-5], "epsg":6527, "domainBufferFt":t.BUFFER, "computationCellSizeFt":t.CELL_FT, "displayCellSizeFt":5, "depthClickCellSizeFt":5,
