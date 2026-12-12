@@ -169,6 +169,7 @@
       },
       "hydraulicControlsPath": "./assets/highlands-hydraulics/controls.index.gz?v=bf39fb20a738",
       "travelTimePath": "./assets/highlands-hydraulics/travel-seconds-road.i16.gz?v=b6df92ff46fc",
+      "grateSurchargePath": "./assets/highlands-hydraulics/grate-surcharge.i16.gz?v=5850c8eef7bd",
       "tidePredictionsPath": "./assets/highlands-hydraulics/sea-bright-tides.json?v=ce0b1c756334"
     },
     "addressLookup": {

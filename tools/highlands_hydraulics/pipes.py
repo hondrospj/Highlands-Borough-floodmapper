@@ -46,7 +46,7 @@ def metres(a, b):
     return math.hypot((a[0]-b[0])*84880, (a[1]-b[1])*111045)
 
 
-def extract_page(page):
+def extract_page(page, *, include_undirected=False):
     # The embedded /VP defines the lon/lat of the four corners of the map frame.
     # Layout margin, legend symbols and annotation never enter the network.
     viewport = page['/VP'][0]
@@ -71,6 +71,7 @@ def extract_page(page):
     layers, stack = [], []
     matrix = IDENTITY
     path, stroke = [], None
+    pipe_layers = {'Gravity Main', 'Culvert'} if include_undirected else {'Gravity Main'}
     for raw in form.get_data().splitlines():
         tokens = raw.split()
         if not tokens:
@@ -88,7 +89,7 @@ def extract_page(page):
             matrix = stack.pop()
         elif op == b'cm':
             matrix = compose(matrix, map(float, tokens[-7:-1]))
-            if layer == 'Gravity Main' and stroke:
+            if layer in pipe_layers and stroke:
                 # ArcGIS shortens the drawn stroke to make room for its
                 # arrowhead. The glyph origin is the true downstream endpoint.
                 tip = transform(matrix, 0, 0)
@@ -99,20 +100,28 @@ def extract_page(page):
                     alignment = (dx*ux+dy*uy)/(length*math.hypot(ux, uy))
                     if alignment > .995:
                         coords = [geographic(pt) for pt in [*stroke[:-1], tip]]
-                        drawn.append((layer, coords))
+                        if include_undirected:
+                            drawn[-1] = (layer, coords)
+                        else:
+                            drawn.append((layer, coords))
                 stroke = None
         elif layer in ('Inlet', 'Outfall') and op == b'Do':
             # These layers use centred raster symbols for individual assets.
             center = transform(matrix, .5, .5)
             if inside(center):
                 drawn.append((layer, geographic(center)))
-        elif layer == 'Gravity Main':
+        elif layer in pipe_layers:
             if op == b'm':
                 path = [transform(matrix, *map(float, tokens[-3:-1]))]
             elif op == b'l':
                 path.append(transform(matrix, *map(float, tokens[-3:-1])))
             elif op == b'S' and len(path) >= 2:
                 stroke, path = path, []
+                if include_undirected:
+                    if any(inside(pt) for pt in stroke):
+                        drawn.append((layer, [geographic(pt) for pt in stroke]))
+                    else:
+                        stroke = None
     return drawn
 
 

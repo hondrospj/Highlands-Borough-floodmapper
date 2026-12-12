@@ -372,5 +372,22 @@
   "pixelsLoweredByGateScenarioFill": 1750,
   "pixelsLoweredByGateScenarioOutlet": 0,
   "pixelsLoweredByPossiblePipeFill": 37588,
-  "pixelsLoweredByPossiblePipeOutlet": 43825
+  "pixelsLoweredByPossiblePipeOutlet": 43825,
+  "grateSurcharge": {
+    "sourceMapDate": "2022-07-25",
+    "inputSymbols": 478,
+    "mapOutfalls": 23,
+    "byStatus": {
+      "receiving_outlet_unresolved": 345,
+      "connected_surcharge": 114,
+      "pipe_endpoint_missing": 19
+    },
+    "uniqueGrateSeeds": 114,
+    "surveyedRims": 8,
+    "gridSha256": "5850c8eef7bddaa4e1fc145fa6827a9ba85a640cb65ce9a66ceec16d871c4c17",
+    "bands": [
+      "entryTenthsFtNAVD88",
+      "travelSecondsAtReferenceSpeed"
+    ]
+  }
 }

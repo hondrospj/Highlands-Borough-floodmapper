@@ -1,0 +1,81 @@
+{
+  "sources": {
+    "veterans2024": "https://highlandsnj.gov/wp-content/uploads/2024/07/240725_Permit-Set-Signed.pdf#page=3",
+    "bay2023": "https://mccmeetingspublic.blob.core.usgovcloudapi.net/hboroughnj-meet-e2c29a91508042b38587aed59247e644/ITEM-Attachment-001-19357a76b0bf40069ab1f299d03e7395.pdf#page=14"
+  },
+  "method": "Match existing structures by plan layout and location. Use the later March 2024 field survey where the November 2023 survey overlaps. Proposed park grate S-4 is excluded.",
+  "records": [
+    {
+      "mapKey": "D16",
+      "coordinates": [
+        -73.98302615,
+        40.39938492
+      ],
+      "rimFtNAVD88": 3.95,
+      "source": "veterans2024"
+    },
+    {
+      "mapKey": "D17",
+      "coordinates": [
+        -73.98276604,
+        40.39948599
+      ],
+      "rimFtNAVD88": 4.55,
+      "source": "veterans2024"
+    },
+    {
+      "mapKey": "D18",
+      "coordinates": [
+        -73.98269202,
+        40.39939435
+      ],
+      "rimFtNAVD88": 4.79,
+      "source": "veterans2024"
+    },
+    {
+      "mapKey": "D26",
+      "coordinates": [
+        -73.9832293,
+        40.39927639
+      ],
+      "rimFtNAVD88": 3.78,
+      "source": "veterans2024"
+    },
+    {
+      "mapKey": "D27",
+      "coordinates": [
+        -73.98315185,
+        40.39923892
+      ],
+      "rimFtNAVD88": 4.02,
+      "source": "veterans2024"
+    },
+    {
+      "mapKey": "D29",
+      "coordinates": [
+        -73.98259729,
+        40.39926721
+      ],
+      "rimFtNAVD88": 4.63,
+      "source": "veterans2024"
+    },
+    {
+      "mapKey": "D30",
+      "coordinates": [
+        -73.98249328,
+        40.39905408
+      ],
+      "rimFtNAVD88": 4.2,
+      "source": "veterans2024"
+    },
+    {
+      "mapKey": "D25",
+      "coordinates": [
+        -73.9832876,
+        40.39925552
+      ],
+      "rimFtNAVD88": 3.34,
+      "source": "bay2023"
+    }
+  ]
+}

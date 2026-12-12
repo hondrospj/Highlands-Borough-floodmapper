@@ -312,3 +312,54 @@ test("street storage fills faster only after admission; road and land keep separ
   near(point(0,ebb),point(1,ebb));
   assert.ok(point(0,ebb)>0 && point(0,ebb)<3);
 });
+
+test("grate backup requires positive head, fills gradually after arrival and releases stored water", () => {
+  const {travelWater, travelPoint, surfaceGroups, paintTravel} = require("../assets/highlands-hydraulics.js");
+  const fields = Int16Array.of(20,80,80,80,20,80,20);
+  const slow = 300, missing = 32767;
+  const grates = Int16Array.of(30,0, 30,slow, 40,0, missing,missing);
+  const travel = new Int16Array(16);
+  const developed = Uint8Array.of(1,1,1,1);
+  const indices = Uint16Array.of(0,0,0,0);
+  const groups = surfaceGroups(fields,indices,travel,developed,grates);
+  const levels = [[0,2],[10,3],[20,3],[30,3.2],[40,3.2],[50,0],[70,0]];
+  const waterAtFrame = n => travelWater(levels.slice(0,n).map(([minute,level]) =>
+    ({time:minute*60000,level,row:{surgeFt:0}})),floodThresholds,20);
+  const point = (frame,cell) => travelPoint(fields,0,travel,cell,waterAtFrame(frame),true,grates);
+  near(point(3,0).model,0);
+  near(point(4,0).model,.1);
+  near(point(4,1).model,0);
+  near(point(5,0).model,.2);
+  near(point(5,1).model,.1);
+  near(point(5,2).model,0);
+  near(point(5,3).model,0);
+  near(point(5,0).surface,0);
+  assert.ok(point(6,0).model < .2 && point(6,0).model > 0);
+  near(point(7,0).model,0);
+  for (const mode of ["depth","dynamic"]) {
+    const pixels = new Uint8Array(16);
+    paintTravel(fields,groups,pixels,waterAtFrame(4),mode,palette);
+    assert.deepEqual([pixels[3],pixels[7],pixels[11],pixels[15]],[225,0,0,0]);
+  }
+  const snapshot = stage => travelWater([{level:stage,time:NaN}],floodThresholds,20);
+  near(snapshot(3).depthAt(20,30,20,false,0,false,true),0);
+  near(snapshot(3.1).depthAt(20,30,20,false,0,false,true),1.1);
+  near(snapshot(3.1).depthAt(20,30,20,false,-1,false,true),0);
+});
+
+test("published grate inventory and grid agree on coverage and the four John and Jackson locations", () => {
+  const fs = require("node:fs"), path = require("node:path"), crypto = require("node:crypto");
+  const root = path.join(__dirname,"../assets/highlands-hydraulics");
+  const study = JSON.parse(fs.readFileSync(path.join(root,"grate-study.geojson")));
+  const manifest = JSON.parse(fs.readFileSync(path.join(root,"manifest.json")));
+  assert.deepEqual(study.study,manifest.grateSurcharge);
+  assert.equal(crypto.createHash("sha256").update(fs.readFileSync(path.join(root,"grate-surcharge.i16.gz"))).digest("hex"),study.study.gridSha256);
+  assert.equal(study.features.length,478);
+  assert.equal(new Set(study.features.map(f=>f.properties.id)).size,478);
+  const enabled = study.features.filter(f=>f.properties.activationFtNAVD88 !== null);
+  assert.equal(enabled.length,114);
+  assert.ok(enabled.every(f=>f.properties.onPipeEndpoint && f.properties.mappedOutfalls.length));
+  const corners = enabled.filter(f=>Math.abs(f.geometry.coordinates[0]+73.98452)<.00008 && Math.abs(f.geometry.coordinates[1]-40.40092)<.00006);
+  assert.deepEqual(corners.map(f=>f.properties.activationFtNAVD88).sort(),[2.9,3.0,3.2,3.5]);
+  assert.ok(corners.every(f=>f.properties.mappedOutfalls[0]==="NJG0147885O0063581"));
+});

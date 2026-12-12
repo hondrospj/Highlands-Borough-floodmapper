@@ -37,12 +37,12 @@ def traversal_tenths(routing, valid, raised):
     return physical
 
 
-def solve(work, name, endpoints, terrain_path=None):
+def solve(work, name, endpoints, terrain_path=None, boundary_path=None):
     entries = work / (name + ".txt")
     entries.write_text("".join(f"{i} {int(sill)}\n" for i, sill in sorted(endpoints.items())))
     path = work / (name + ".i16")
     subprocess.run([str(work / "spill"), str(t.SHAPE[1]), str(t.SHAPE[0]), str(terrain_path or work / "terrain.i16"),
-                    str(work / "boundary.u8"), str(entries), str(path)], check=True)
+                    str(boundary_path or work / "boundary.u8"), str(entries), str(path)], check=True)
     return np.memmap(path, dtype="<i2", mode="r", shape=t.SHAPE)
 
 
@@ -278,6 +278,8 @@ def build(work, src, out):
              "pixelsLoweredByGateScenarioOutlet":int(np.sum(mask & (controls[:,:,6] < controls[:,:,4]))),
              "pixelsLoweredByPossiblePipeFill":int(np.sum(mask & (controls[:,:,3] < controls[:,:,1]))),
              "pixelsLoweredByPossiblePipeOutlet":int(np.sum(mask & (controls[:,:,4] < controls[:,:,2])))}
+    from surcharge import build as build_surcharge
+    audit["grateSurcharge"] = build_surcharge(work, out)
     (out / "manifest.json").write_text(json.dumps(audit, indent=2, allow_nan=False) + "\n")
     return controls
 

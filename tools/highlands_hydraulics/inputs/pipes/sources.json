@@ -1,5 +1,5 @@
 {
-  "reviewDate": "2026-12-11",
+  "reviewDate": "2026-12-12",
   "municipalMap": {
     "title": "Borough of Highlands Stormwater Inlet Map Book, sheets 1–19",
     "url": "https://highlandsnj.gov/wp-content/uploads/2024/08/Stormwater-Map-Booklet-Street-2.pdf",
@@ -50,6 +50,18 @@
     {
       "url": "https://highlandsnj.gov/bulkhead-improvements-to-cedar-street-and-jones-creek/",
       "finding": "The municipality describes replacement of an existing Jones Creek bulkhead and pedestrian bridge in 2020."
+    },
+    {
+      "url": "https://ecode360.com/HI4100/document/753234501.pdf#page=17",
+      "finding": "The February 2026 change order identifies the Jackson Street check valve for replacement."
+    },
+    {
+      "url": "https://highlandsnj.gov/wp-content/uploads/2026/05/R-26-121-Acceptance-of-Tide-Valve-Installations-Contract.pdf",
+      "finding": "The Borough accepted completion of the tide-valve installation contract in May 2026. Neither the acceptance nor the change order measures current leakage or pipe pressure."
+    },
+    {
+      "url": "https://highlandsnj.gov/wp-content/uploads/2023/02/22-06-02-SPPP-Highlands.pdf#page=26",
+      "finding": "The Borough identifies the Valley Street and North Street stormwater pump stations. A pipe component without an evidenced tidal receiving route cannot be assigned a direct tidal inlet based on street proximity."
     }
   ],
   "jonesCreek": {

@@ -7,10 +7,10 @@
   const FREE_OUTLET = MISSING + 1;
   const FIELDS = 7;
   const WET_EPSILON_FT = 1e-8;
-  const pipeNote = "Map colors show surface flooding. Select a location, including an unshaded street, to compare depths if storm drains allow tidal flow or the Jones Creek gate sticks open.";
+  const pipeNote = "Map colors include possible backup at 114 grates with a mapped route to tidal water. Select a location to compare with surface flow alone. A closed valve can trap runoff. Tide entering through that valve requires leakage or failure. The map assumes pressure can reach connected grates and does not measure valve condition or runoff.";
   const baselineNote = "The baseline routes the tide across a one-foot elevation grid that includes documented wall heights at Marine Place, Veterans Park and North Street. The map displays five-foot cells. Some mapped wall heights are estimated from nearby terrain, and others remain unresolved. Unmapped structures and unknown pump or valve operation can change local flood depths.";
   const planeNote = "3D places all map colors at the gauge tide level. Select a location for the local depth and any alternative pipe or gate depths.";
-  const drainageNote = "On a timed replay, tidal water must overtop the entry sill and travel along a connected route before an inland cell fills. The model assumes travel at 120 feet per minute along mapped at-grade streets and 30 feet per minute across other land. Water can rise up to 12 feet per hour on a street and 3 elsewhere, limited by the local water level. Water drains from the depth that actually arrived, at up to 1.2 feet per hour above the outlet and 0.8 feet per hour below it. Storm surge can prolong drainage. Timing is estimated. An isolated crest with no timing history shows potential extent at that level.";
+  const drainageNote = "On a timed replay, tidal water must overtop the entry sill and travel along a connected route before an inland cell fills. The model assumes travel at 120 feet per minute along mapped at-grade streets and 30 feet per minute across other land. Overland inflow can raise water by up to 12 feet per hour on a street and 3 elsewhere. The grate scenario assumes up to 0.6 feet per hour, limited by the head above the ground. Water drains from the depth that actually arrived, at up to 1.2 feet per hour above the outlet and 0.8 feet per hour below it. Storm surge can prolong drainage. Timing is estimated. An isolated crest with no timing history shows potential extent at that level.";
 
   const HISTORY_HOURS = 25;
   const HOUR_MS = 3600000;
@@ -282,6 +282,7 @@
   const INFLOW_RATE_SCALE = 0.5;
   const LAND_FILL_FT_PER_MIN = (6 / 60) * INFLOW_RATE_SCALE;
   const ROAD_FILL_FT_PER_MIN = (24 / 60) * INFLOW_RATE_SCALE;
+  const GRATE_FILL_FT_PER_MIN = 0.6 / 60;
   const RELEASE_FT_PER_MIN = 1.2 / 60;
   const BELOW_OUTLET_FT_PER_MIN = 0.8 / 60;
 
@@ -311,7 +312,8 @@
     if (!Number.isFinite(last.time) || (history.length === 1 &&
         (last.row?.isDailyMaximum || last.row?.isDailyPeakOnly || last.row?.isHistoricalCrestOnly || last.row?.isOfficialCrestFrame))) {
       const water = routedWater(history, thresholds, maximumStage, extrema, navdOffset);
-      return {stage, peak, key: "snapshot|" + stage, depthAt(g,f,o,b) {
+      return {stage, peak, key: "snapshot|" + stage, depthAt(g,f,o,b,delay,road,grate = false) {
+        if (grate) return delay < 0 || g === MISSING || f === MISSING || f === UNREACHABLE || stage*10 <= f ? 0 : Math.max(0,stage-g/10);
         return g === MISSING ? 0 : water.depth(g,f,o,b) / 10;
       }};
     }
@@ -352,9 +354,9 @@
       }
       return part(0, fraction, local + localDelta*fraction*.5 > fill);
     }
-    function depthAt(g, f, o, developed, delay, road = false) {
+    function depthAt(g, f, o, developed, delay, road = false, grate = false) {
       if (delay < 0 || g === MISSING || f === UNREACHABLE || f === MISSING || f > peak*10 + 1e-8) return 0;
-      if (delay === 0 && f <= 0) return Math.max(0, stage-g/10);
+      if (!grate && delay === 0 && f <= 0) return Math.max(0, stage-g/10);
       const minute = -delay;
       if (minute <= track[0].minute) return 0;
       let pos = positions.get(delay);
@@ -368,8 +370,8 @@
         positions.set(delay,pos);
       }
       const ground=g/10, fill=f/10, outletDepth=Math.max(0,(o-g)/10);
-      const fillRate = road ? ROAD_FILL_FT_PER_MIN : LAND_FILL_FT_PER_MIN;
-      const key = (((g+32768)*65536 + f+32768)*65536 + o+32768)*4 + 2*Number(developed) + Number(road);
+      const fillRate = grate ? GRATE_FILL_FT_PER_MIN : road ? ROAD_FILL_FT_PER_MIN : LAND_FILL_FT_PER_MIN;
+      const key = (((g+32768)*65536 + f+32768)*65536 + o+32768)*8 + 4*Number(grate) + 2*Number(developed) + Number(road);
       let depths = traces.get(key);
       if (!depths) {
         depths = new Float64Array(track.length);
@@ -384,32 +386,44 @@
     return {stage, peak, key: JSON.stringify(track.map(p=>[p.minute,p.tide,p.developed,p.lag])), depthAt};
   }
 
-  function travelPoint(fields, i, travel, cell, water, developed) {
+  function grateDepth(fields, i, water, head, delay) {
+    if (delay < 0) return 0;
+    return water.depthAt(fields[i], head, Math.min(head, fields[i+4]), false, delay, false, true);
+  }
+
+  function travelPoint(fields, i, travel, cell, water, developed, grates = null) {
     if (fields[i] === MISSING) return null;
     const base = TRAVEL_BANDS * cell;
     const road = travel[base+3] === 1;
     const depth = (route, outlet) => water.depthAt(fields[i], fields[i+1+2*route], fields[i+outlet],
       developed, travelMinutes(travel[base+route]), road);
-    const model = depth(0,2);
+    const surface = depth(0,2);
+    const backup = grates ? grateDepth(fields,i,water,grates[2*cell],travelMinutes(grates[2*cell+1])) : 0;
+    const model = Math.max(surface, backup);
     const possible = Math.max(depth(0,4), depth(1,4));
     const gateOpen = Math.max(depth(0,6), depth(1,6), depth(2,6));
-    return {model, possible, gateOpen,
-      uncertain: Math.abs(model-possible)>1e-7 || Math.abs(model-gateOpen)>1e-7};
+    return {model, surface, backup, possible, gateOpen,
+      uncertain: Math.abs(model-surface)>1e-7 || Math.abs(model-possible)>1e-7 || Math.abs(model-gateOpen)>1e-7};
   }
 
-  function surfaceGroups(fields, indices, travel, developed) {
+  function surfaceGroups(fields, indices, travel, developed, grates = null) {
     const count = developed.length, ids = new Uint32Array(count), groups = [], lookup = new Map();
     for (let cell=0; cell<count; ++cell) {
       const id = indices ? indices[cell] : cell, offset = id*FIELDS;
       const delay = travelMinutes(travel[TRAVEL_BANDS*cell]);
-      if (delay < 0 || fields[offset] === MISSING || fields[offset+1] === UNREACHABLE) continue;
+      const head = grates ? grates[2*cell] : UNREACHABLE;
+      const arrival = grates ? travelMinutes(grates[2*cell+1]) : -1;
+      if (fields[offset] === MISSING || ((delay < 0 || fields[offset+1] === UNREACHABLE) && arrival < 0)) continue;
       const road = travel[TRAVEL_BANDS*cell+3] === 1, built = developed[cell] === 1;
       const key = (id*65536 + delay*4)*4 + 2*Number(built) + Number(road);
-      let group = lookup.get(key);
+      let byGrate = lookup.get(key);
+      if (!byGrate) lookup.set(key, byGrate = new Map());
+      const grateKey = (head+32768)*65536 + arrival*4+4;
+      let group = byGrate.get(grateKey);
       if (!group) {
-        groups.push({offset, delay, built, road});
+        groups.push({offset, delay, built, road, head, arrival});
         group = groups.length;
-        lookup.set(key, group);
+        byGrate.set(grateKey, group);
       }
       ids[cell] = group;
     }
@@ -419,11 +433,13 @@
   function paintTravel(fields, grouped, rgba, water, mode, palette) {
     const colors = new Uint32Array(grouped.groups.length+1);
     const bytes = new Uint8Array(colors.buffer);
-    grouped.groups.forEach(({offset:i, delay, built, road}, j) => {
-      const depth = water.depthAt(fields[i],fields[i+1],fields[i+2],built,delay,road);
+    grouped.groups.forEach(({offset:i, delay, built, road, head, arrival}, j) => {
+      const surface = water.depthAt(fields[i],fields[i+1],fields[i+2],built,delay,road);
+      const backup = grateDepth(fields,i,water,head,arrival);
+      const depth = Math.max(surface,backup);
       if (depth <= WET_EPSILON_FT) return;
       const color = mode === "depth" ? palette.depthColors[band(depth,palette.depthBreaks)]
-        : palette.stageColors[band(fields[i+1]/10,palette.thresholds)];
+        : palette.stageColors[band((backup > surface ? head : fields[i+1])/10,palette.thresholds)];
       const p = 4*(j+1);
       bytes[p]=color[0]; bytes[p+1]=color[1]; bytes[p+2]=color[2]; bytes[p+3]=225;
     });
@@ -560,7 +576,7 @@
       thresholds: [TOWN_CONFIG.thresholds.navd88.moderate, TOWN_CONFIG.thresholds.navd88.major]
     };
     const thresholds = TOWN_CONFIG.thresholds.navd88;
-    let loading, fields, indices, query, developedCells, travelData, grouped;
+    let loading, fields, indices, query, developedCells, travelData, grateData, grouped;
     let extrema, tideRequest, retryTidesAfter = 0;
     async function loadTides() {
       if (extrema || Date.now() < retryTidesAfter) return;
@@ -584,11 +600,14 @@
         });
         const travelGrid = fetch(new URL(TOWN_CONFIG.overlays.travelTimePath, APP_BASE))
           .then(response => decodeGrid(response, width * height, TRAVEL_BANDS));
-        loading = Promise.all([grid, loadDevelopedCells(width, height), travelGrid])
-          .then(([, mask, travel]) => {
+        const grateGrid = fetch(new URL(TOWN_CONFIG.overlays.grateSurchargePath, APP_BASE))
+          .then(response => decodeGrid(response, width * height, 2));
+        loading = Promise.all([grid, loadDevelopedCells(width, height), travelGrid, grateGrid])
+          .then(([, mask, travel, grates]) => {
             developedCells = mask;
             travelData = travel;
-            grouped = surfaceGroups(fields, indices, travelData, developedCells);
+            grateData = grates;
+            grouped = surfaceGroups(fields, indices, travelData, developedCells, grateData);
           })
           .catch(error => { loading = null; throw error; });
       }
@@ -669,7 +688,7 @@
       if (!frame || !Number.isInteger(point?.offset) || !fields) return null;
       if (!frameWaters.has(frame)) frameWaters.set(frame, waterLevels(frame.stage, frame.entry, frame.series));
       const water = frameWaters.get(frame);
-      return water && travelPoint(fields, point.offset, travelData, point.cell, water, point.developed);
+      return water && travelPoint(fields, point.offset, travelData, point.cell, water, point.developed, grateData);
     }
 
     // The shared road and parcel tools also use the coverage/ground channels of the point grid.
@@ -701,9 +720,10 @@
     buildDepthQueryPopupHtml = function (result) {
       if (!result?.uncertain) return originalPopup(result);
       return '<div class="depth-query-popup" role="status"><h3>Modeled Water Depths</h3>' +
-        '<dl><dt>Surface routing</dt><dd>' + formatWaterDepth(result.model) +
-        '</dd><dt>With possible pipe flow</dt><dd>' + formatWaterDepth(result.possible) +
-        '</dd><dt>With possible pipes and Jones Creek gate stuck open</dt><dd>' + formatWaterDepth(result.gateOpen) + '</dd></dl></div>';
+        '<dl><dt>Mapped depth including possible grate backup</dt><dd>' + formatWaterDepth(result.model) +
+        '</dd><dt>Surface flow alone</dt><dd>' + formatWaterDepth(result.surface) +
+        '</dd><dt>Directional pipe scenario</dt><dd>' + formatWaterDepth(result.possible) +
+        '</dd><dt>Directional pipes with Jones Creek gate stuck open</dt><dd>' + formatWaterDepth(result.gateOpen) + '</dd></dl></div>';
     };
 
     const measure = measureParcelFloodPixels;
@@ -716,7 +736,7 @@
       for (const [y, spans] of footprint.rows) for (const [start, end] of spans) {
         for (let x = start; x < end; ++x) {
           const cell = y * width + x;
-          const value = travelPoint(fields, fieldOffset(cell), travelData, cell, water, developedCells[cell] === 1);
+          const value = travelPoint(fields, fieldOffset(cell), travelData, cell, water, developedCells[cell] === 1, grateData);
           if (value?.uncertain) ++uncertain;
         }
       }
@@ -727,10 +747,7 @@
       const html = parcelPopup(feature, metrics, wait);
       if (!metrics?.uncertain || !metrics.covered) return html;
       const percentage = (100 * metrics.uncertain / metrics.covered).toFixed(1);
-      return html.replace("Flooded Area", "Surface Flooded Area")
-        .replace("Covered Area Flooded", "Covered Area With Surface Flooding")
-        .replace("Maximum Flood Depth", "Maximum Surface Flood Depth")
-        .replace('<button class="house-alert-cta"', '<p>Pipe or gate conditions affect depth on ' + percentage + '% of the modeled parcel area.</p><button class="house-alert-cta"');
+      return html.replace('<button class="house-alert-cta"', '<p>Pipe or gate conditions affect depth on ' + percentage + '% of the modeled parcel area.</p><button class="house-alert-cta"');
     };
 
     function surfaceLegend(root) {
@@ -742,13 +759,19 @@
         stage.style.setProperty("grid-template-columns", "1fr", "important");
       }
       const scale = root.querySelector(".depth-legend-scale, .export-depth-key-scale");
+      if ((stage || scale) && !root.querySelector(".highlands-grate-note")) {
+        const note = document.createElement("small");
+        note.className = "highlands-grate-note";
+        note.textContent = "Includes possible storm-grate backup.";
+        root.append(note);
+      }
       if (!scale) return;
       const labels = scale.querySelector(".depth-legend-labels, .export-depth-key-ends");
       if (labels?.firstElementChild?.textContent === "Uncertain") labels.firstElementChild.remove();
       labels?.classList.remove("export-depth-key-ends-three");
       labels?.style.setProperty("display", "flex", "important");
       labels?.style.setProperty("justify-content", "space-between", "important");
-      scale.setAttribute("aria-label", "Modeled surface flood depth from shallow to deep");
+      scale.setAttribute("aria-label", "Modeled flood depth from shallow to deep, including possible storm-grate backup");
       const gradient = scale.querySelector(".depth-legend-gradient, .export-depth-key-gradient");
       gradient?.style.setProperty("background", "linear-gradient(90deg," +
         DRAINAGE_DEPTH_COLORS.map(rgb => "rgb(" + rgb.join(",") + ")").join(",") + ")", "important");
@@ -781,7 +804,10 @@
     if (structureKey) structureKey.textContent = "Markers compare the gauge level with floor elevations. Close means 6 in below to 1.2 in above the floor.";
     HELP_COPY.layers.body += "<p>Structural markers compare the gauge level with floor elevations. Use Flood Depth for local routing and ponding.</p>";
     HELP_COPY.depthLegend.body = "<p>Blue shows modeled water depth above ground. Darker blue means deeper water.</p><p>" + pipeNote + "</p><p>" + baselineNote + "</p><p>" + drainageNote + "</p><p>" + planeNote + "</p>";
+    const inventoryLink = '<p><a href="https://github.com/hondrospj/Highlands-Borough-floodmapper/blob/main/docs/storm-grate-study.md" target="_blank" rel="noopener">View the townwide grate study and inventory map</a></p>';
+    HELP_COPY.depthLegend.body += inventoryLink;
     HELP_COPY.stageLegend.body = "<p>Stage colors classify each wet cell by the tide needed to reach it through a connected path. A basin can remain wet below that tide during ebb.</p><p>" + pipeNote + "</p><p>" + baselineNote + "</p><p>" + planeNote + "</p>";
+    HELP_COPY.stageLegend.body += inventoryLink;
     HELP_COPY.overlay.body += "<p>" + drainageNote + "</p><p>" + planeNote + "</p>";
     buildNotes = raw => raw > MAX_STAGE ? "The hydraulic model is limited to " + MAX_STAGE + " ft NAVD88." : "";
     return {...shared, getHydraulicOverlayRecord: overlay, getHydraulicQueryGrid: getDepthQueryGrid, sample,
