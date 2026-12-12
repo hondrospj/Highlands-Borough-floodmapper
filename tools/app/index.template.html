@@ -348,8 +348,6 @@ body:has(#contoursToggle[aria-busy="true"]) #contoursStatus{display:none!importa
 <style>
   .highlands-bathtub-control { display:flex; align-items:center; gap:.5rem; margin-top:.45rem; min-height:32px; font-size:.85rem; cursor:pointer }
   .highlands-bathtub-control input { width:1.1rem; height:1.1rem; margin:0; accent-color:#63d471 }
-  .highlands-bathtub-key { display:flex; align-items:center; gap:.4rem; font-size:.78rem; line-height:1.25 }
-  .highlands-bathtub-key i { display:inline-block; width:1.4rem; height:.7rem; border-radius:2px; background:repeating-linear-gradient(135deg,rgba(99,212,113,.7) 0 2px,rgba(99,212,113,.17) 2px 6px) }
 </style>
 </head>
 <body data-floodmapper-loading-ui="branded" data-county-viewport="20261017" data-county-mobile="20261015" data-county-fix="20261015" class="nw-app-loading" data-flood-frame-cache="bounded-composites-20261008" data-flood-frame-swap="decode-before-swap-20261008" data-shorelysafe-ui="20261017" data-flood-frame-resilience="retain-retry-20261013" data-floodmapper-reference="20261017" data-fleet-viewport-existing="true" data-floodmapper-unified="20261017.3">
@@ -517,7 +515,7 @@ body:has(#contoursToggle[aria-busy="true"]) #contoursStatus{display:none!importa
         </div>
         <label class="highlands-bathtub-control">
           <input id="bathtubUncertaintyToggle" type="checkbox" checked>
-          <span>Bathtub uncertainty</span>
+          <span>Uncertainty</span>
         </label>
       </section>
 
@@ -571,8 +569,8 @@ body:has(#contoursToggle[aria-busy="true"]) #contoursStatus{display:none!importa
           </div>
           <div id="legendBody" class="legend-body">
             <div id="legendList" class="legend-list">
-              <div class="depth-legend-scale" aria-label="Modeled surface flood depth from shallow to deep">
-                <div class="depth-legend-labels"><span>Shallow</span><span>Deep</span></div>
+              <div class="depth-legend-scale" aria-label="Uncertainty areas followed by modeled flood depth from shallow to deep">
+                <div class="depth-legend-labels"><span>Uncertain</span><span>Shallow</span><span>Deep</span></div>
                 <div class="depth-legend-gradient" aria-hidden="true"></div>
               </div>
             </div>
@@ -1198,7 +1196,7 @@ body:has(#contoursToggle[aria-busy="true"]) #contoursStatus{display:none!importa
   <script src="./assets/observed-gauge-replay.js?v=5a38b824178f6f50" integrity="sha256-Wji4JBePb1AtcAYTPqbsqTDKohM3qpU7L4w4siHZ5pQ=" crossorigin="anonymous"></script>
 
 <script type="application/json" id="highlandsBathtubLand"><!-- floodmapper:bathtub-land --></script>
-<script src="./assets/highlands-hydraulics.js?v=4440cdd2c52bd01c" integrity="sha256-REDN0sUr0BzamsvIzBipHDHmPZfObuUndQuQ0W+1NNU=" crossorigin="anonymous"></script>
+<script src="./assets/highlands-hydraulics.js?v=3e51b6c05905411d" integrity="sha256-PlG2wFkFQR09ef8JoZkkbobtYfIbYJMkeNVdetKbbLo=" crossorigin="anonymous"></script>
 <script data-nww-script="script-005" src="./assets/mapper-ui/releases/nww-20261211/app/calendar-dialog.js?v=4ae0ee377fb0bb52"></script>
 
 

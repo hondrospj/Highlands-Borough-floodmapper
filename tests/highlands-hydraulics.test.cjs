@@ -364,7 +364,7 @@ test("published grate inventory and grid agree on coverage and the four John and
   assert.ok(corners.every(f=>f.properties.mappedOutfalls[0]==="NJG0147885O0063581"));
 });
 
-test("bathtub hatching compares the current tide with dry land only", () => {
+test("solid uncertainty green starts at a quarter foot of bathtub depth on routed-dry land", () => {
   const {paintBathtub} = require("../assets/highlands-hydraulics.js");
   const ground = [10, 20, 21, -32768, -5];
   const fields = Int16Array.from(ground.flatMap(g => [g,32767,32767,32767,32767,32767,32767]));
@@ -379,10 +379,17 @@ test("bathtub hatching compares the current tide with dry land only", () => {
     return Array.from({length:10},(_,i)=>[...pixels.slice(4*i,4*i+4)]);
   };
   const at = paintAt(2);
-  assert.deepEqual(at[0],[99,212,113,174]); // below the tide, with no connected route
+  assert.deepEqual(at[0],[99,212,113,205]); // below the tide, with no connected route
   assert.deepEqual(at[1],[56,211,255,225]); // admitted water retains every channel
   for (const i of [2,3,4,5]) assert.equal(at[i][3],0); // equality, higher land, no-data, open water
-  assert.deepEqual(at[6],[99,212,113,51]);
+  assert.deepEqual(at[6],[99,212,113,205]);
+  for (const i of [0,8,9]) {
+    assert.equal(paintAt(1.24)[i][3],0);
+    assert.deepEqual(paintAt(1.25)[i],[99,212,113,205]);
+    assert.deepEqual(paintAt(1.26)[i],[99,212,113,205]);
+  }
+  assert.equal(paintAt(-.26)[6][3],0);
+  assert.deepEqual(paintAt(-.25)[6],[99,212,113,205]);
   assert.deepEqual(paintAt(-.5)[6],[0,0,0,0]); // falling tide, no historical peak in this comparison
   assert.deepEqual(paintAt(-.5)[7],[19,46,131,225]); // retained water still displayed
   assert.deepEqual(paintAt(NaN).flat(),[...routed]);

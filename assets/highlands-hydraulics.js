@@ -449,23 +449,22 @@
 
   // A cartographic comparison, applied after routing. Alpha > 0 belongs to the
   // hydraulic frame, including retained water and water that emerged at a grate.
+  const UNCERTAINTY_MIN_DEPTH_FT = 0.25;
   function paintBathtub(rgba, fields, indices, grid, stage) {
     if (!Number.isFinite(stage)) return;
-    const level = stage * 10;
+    const highestGroundTenths = (stage - UNCERTAINTY_MIN_DEPTH_FT) * 10;
     for (let run = 0; run < grid.landRuns.length; run += 2) {
       const end = grid.landRuns[run + 1];
       for (let cell = grid.landRuns[run]; cell < end; ++cell) {
         const p = cell * 4;
         if (rgba[p+3]) continue;
         const ground = fields[(indices ? indices[cell] : cell) * FIELDS];
-        if (ground === MISSING || ground >= level - 1e-8) continue;
-        const x = cell % grid.width, y = Math.floor(cell / grid.width);
-        // The existing raster readers reserve this RGB for uncertainty. Both
-        // opacities denote the same dry comparison cell in queries and exports.
+        if (ground === MISSING || ground > highestGroundTenths + 1e-8) continue;
+        // North Wildwood uses a uniform green for uncertain cells in both modes.
         rgba[p] = 99;
         rgba[p+1] = 212;
         rgba[p+2] = 113;
-        rgba[p+3] = ((x+y) & 7) < 2 ? 174 : 51;
+        rgba[p+3] = 205;
       }
     }
   }
@@ -781,24 +780,19 @@
     function surfaceLegend(root) {
       if (!root) return;
       const stage = root.querySelector(".stage-legend-scale");
-      if (stage) {
-        stage.querySelector(".stage-legend-uncertainty")?.remove();
-        stage.setAttribute("aria-label", "Flood stages from minor through moderate to major");
-        stage.style.setProperty("grid-template-columns", "1fr", "important");
-      }
       const scale = root.querySelector(".depth-legend-scale, .export-depth-key-scale");
-      const bathtubKey = root.querySelector(".highlands-bathtub-key");
-      if (bathtubToggle.checked && (stage || scale) && !bathtubKey) {
-        const key = document.createElement("div");
-        key.className = "highlands-bathtub-key";
-        key.innerHTML = '<i aria-hidden="true"></i>Bathtub uncertainty';
-        root.append(key);
-      } else if (!bathtubToggle.checked) bathtubKey?.remove();
       if ((stage || scale) && !root.querySelector(".highlands-grate-note")) {
         const note = document.createElement("small");
         note.className = "highlands-grate-note";
         note.textContent = "Includes possible storm-grate backup.";
         root.append(note);
+      }
+      // The shared legend already has the North Wildwood green key by default.
+      if (bathtubToggle.checked) return;
+      if (stage) {
+        stage.querySelector(".stage-legend-uncertainty")?.remove();
+        stage.setAttribute("aria-label", "Flood stages from minor through moderate to major");
+        stage.style.setProperty("grid-template-columns", "1fr", "important");
       }
       if (!scale) return;
       const labels = scale.querySelector(".depth-legend-labels, .export-depth-key-ends");
@@ -832,6 +826,7 @@
         dateWarmup = null;
       }
       discardNextPlaybackRaster();
+      delete document.getElementById("legendList").dataset.renderedLegendKey;
       renderLegend();
       updateExportLegend();
       pendingComparisonRefresh?.disconnect();
@@ -866,7 +861,7 @@
     HELP_COPY.layers.body += "<p>Structural markers compare the gauge level with floor elevations. Use Flood Depth for local routing and ponding.</p>";
     HELP_COPY.depthLegend.body = "<p>Blue shows modeled water depth above ground. Darker blue means deeper water.</p><p>" + pipeNote + "</p><p>" + baselineNote + "</p><p>" + drainageNote + "</p><p>" + planeNote + "</p>";
     const inventoryLink = '<p><a href="https://github.com/hondrospj/Highlands-Borough-floodmapper/blob/main/docs/storm-grate-study.md" target="_blank" rel="noopener">View the townwide grate study and inventory map</a></p>';
-    const bathtubHelp = "<p>Green hatching marks low ground below the selected tide where the routed model shows zero water depth. This elevation-only comparison ignores barriers and travel time. Its area is not a probability of flooding.</p>";
+    const bathtubHelp = "<p>Green means uncertain. It appears on land where the selected tide is at least 0.25 ft above the ground and the routed model shows zero depth. This comparison uses elevation alone.</p>";
     HELP_COPY.depthLegend.body += bathtubHelp + inventoryLink;
     HELP_COPY.stageLegend.body = "<p>Stage colors classify each wet cell by the tide needed to reach it through a connected path. A basin can remain wet below that tide during ebb.</p><p>" + pipeNote + "</p><p>" + baselineNote + "</p><p>" + planeNote + "</p>";
     HELP_COPY.stageLegend.body += bathtubHelp + inventoryLink;
