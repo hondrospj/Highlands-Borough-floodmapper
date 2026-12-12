@@ -7,7 +7,9 @@ import subprocess
 from shutil import copyfile
 
 import numpy as np
-from osgeo import gdal, osr
+from osgeo import gdal, ogr, osr
+from affine import Affine
+from rasterio.features import rasterize
 from scipy.ndimage import binary_propagation
 
 import terrain as t
@@ -120,19 +122,41 @@ def pool(ground, grids, mask):
     return out
 
 
-def route_distances(work, fills, coastal):
-    """Distance on the earliest admissible path, including paths outside the town mask."""
+ROAD_CENTERLINES = ROOT / "assets/highlands-data/roads.geojson"
+ROAD_HALF_WIDTH_FT = 12
+
+
+def road_mask(features, shape, grid):
+    """Approximate pavement only on mapped segments with both ends at street grade."""
+    project = osr.CoordinateTransformation(t.srs(4326), t.srs(6527))
+    footprints = []
+    for feature in features:
+        properties = feature["properties"]
+        if properties.get("ELEVTYP_F") != 0 or properties.get("ELEVTYP_T") != 0:
+            continue
+        line = ogr.CreateGeometryFromJson(json.dumps(feature["geometry"]))
+        line.Transform(project)
+        footprints.append(json.loads(line.Buffer(ROAD_HALF_WIDTH_FT).ExportToJson()))
+    if not footprints:
+        return np.zeros(shape, dtype=np.uint8)
+    return rasterize(footprints, out_shape=shape, transform=Affine.from_gdal(*grid), dtype="uint8")
+
+
+def route_times(work, fills, coastal, roads):
+    """Travel seconds along the fastest eligible route using road and land speeds."""
     coast_path = work / "travel_coast.u8"
+    road_path = work / "travel_roads.u8"
     coastal.tofile(coast_path)
+    roads.tofile(road_path)
     program = work / "travel"
     subprocess.run(["c++", "-std=c++17", "-O3", str(HERE / "travel.cpp"), "-o", str(program)], check=True)
     result = []
     for fill in fills:
         path = Path(fill.filename)
-        distance = path.with_suffix(".distance.i16")
+        seconds = path.with_suffix(".seconds.i16")
         subprocess.run([str(program), str(t.SHAPE[1]), str(t.SHAPE[0]), str(path),
-                        str(coast_path), str(path.with_suffix(".txt")), str(distance)], check=True)
-        result.append(np.memmap(distance, dtype="<i2", mode="r", shape=t.SHAPE))
+                        str(coast_path), str(road_path), str(path.with_suffix(".txt")), str(seconds)], check=True)
+        result.append(np.memmap(seconds, dtype="<i2", mode="r", shape=t.SHAPE))
     return result
 
 
@@ -218,13 +242,14 @@ def build(work, src, out):
         grids.append(cached[entries])
     mask = gdal.Open(str(t.INPUTS / "display_mask.tif")).ReadAsArray() > 0
     coastal = binary_propagation(boundary, mask=tidal_water & (surface <= 0))
-    distances = route_distances(work, grids[::2], coastal)
-    pooled = pool(ground, grids + distances, mask)
+    roads = road_mask(json.loads(ROAD_CENTERLINES.read_text())["features"], t.SHAPE, t.GRID)
+    seconds = route_times(work, grids[::2], coastal, roads)
+    pooled = pool(ground, grids + seconds + [roads], mask)
     controls, travel = pooled[:,:,:7], pooled[:,:,7:]
     for i in range(3):
         if np.any(mask & (controls[:,:,1+2*i] != UNREACHED) & (travel[:,:,i] == UNREACHED)):
             raise ValueError("A reachable display sample has no connected travel path")
-    write_controls(travel, out / "travel.ft.i16.gz")
+    write_controls(travel, out / "travel-seconds-road.i16.gz")
     if np.any((controls[:,:,0] == MISSING) & mask):
         raise ValueError("Missing display terrain")
     if any(np.any(controls[:,:,i] > controls[:,:,i-2]) for i in (3,4,5,6)):
@@ -235,8 +260,10 @@ def build(work, src, out):
     audit = {"schema":"highlands-tidal-controls-v1", "datum":"NAVD88 feet", "columns":t.WIDTH, "rows":t.HEIGHT,
              "geotransform":[629945,5,0,575195,0,-5], "epsg":6527, "domainBufferFt":t.BUFFER, "computationCellSizeFt":t.CELL_FT, "displayCellSizeFt":5, "depthClickCellSizeFt":5,
              "quantization":"Ground and surface terrain use the same nearest 0.1 ft; raised wall crests and explicit pipe sills round upward.",
-             "travelDistanceFile":"travel.ft.i16.gz", "travelDistanceSha256":t.digest(out / "travel.ft.i16.gz"),
-             "travelDistanceBands":["surfaceFeet","possiblePipeFeet","openGateFeet"],
+             "travelTimeFile":"travel-seconds-road.i16.gz", "travelTimeSha256":t.digest(out / "travel-seconds-road.i16.gz"),
+             "travelTimeBands":["surfaceSeconds","possiblePipeSeconds","openGateSeconds","atGradeRoad"],
+             "travelSpeedFtPerMinute":{"land":60, "road":240}, "roadHalfWidthFt":ROAD_HALF_WIDTH_FT,
+             "roadCenterlinesSha256":t.digest(ROAD_CENTERLINES),
              "bands":["ground"] + LAYERS,"noData":MISSING,"unreachableThrough20Ft":UNREACHED,
              "calculationCells":int(valid.sum()),"displayPixels":int(mask.sum()),
              "boundaryCells":int(boundary.sum()),"boundarySource":t.WATER_SOURCE,

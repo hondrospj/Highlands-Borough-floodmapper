@@ -241,19 +241,19 @@ test("a pulse must clear the sill and travel the route before an inland cell fil
   const shape = [[0,2], [10,4], [20,4], [30,2], [40,2], [60,2]];
   const at = index => travelWater(shape.slice(0,index+1).map(([minute,level]) =>
     ({time:minute*60000,level,row:{surgeFt:0}})), floodThresholds, 20);
-  const depth = (i,feet) => at(i).depthAt(10,30,30,false,travelMinutes(feet));
-  near(depth(1,0), 5 * 2/60);
-  near(depth(1,200), 0);
-  near(depth(2,200), depth(1,0));
-  near(depth(2,400), 0);
-  assert.ok(depth(3,400) > 0);
+  const depth = (i,seconds) => at(i).depthAt(10,30,30,false,travelMinutes(seconds));
+  near(depth(1,0), 5 * 6/60);
+  near(depth(1,600), 0);
+  near(depth(2,600), depth(1,0));
+  near(depth(2,1200), 0);
+  assert.ok(depth(3,1200) > 0);
   near(at(5).depthAt(10,45,30,false,0), 0);
   near(at(0).depthAt(10,15,15,false,5), 0);
 });
 
 test("ebb releases only stored water and a sub-sill rebound cannot rewet a dry cell", () => {
   const {travelWater} = require("../assets/highlands-hydraulics.js");
-  const shape=[[0,0],[10,4],[40,4],[50,0],[65,0],[120,0],[150,2.8]];
+  const shape=[[0,0],[10,4],[40,4],[50,0],[65,0],[160,0],[190,2.8]];
   const at=n=>travelWater(shape.slice(0,n).map(([minute,level]) =>
     ({time:minute*60000,level,row:{surgeFt:0}})),floodThresholds,20);
   const d=n=>at(n).depthAt(20,30,28,false,0);
@@ -267,4 +267,30 @@ test("a dated first reading after a gap and an isolated crest have distinct sema
   const frame=row=>travelWater([{row,time:0,level:5}],floodThresholds,20);
   near(frame({}).depthAt(10,30,25,false,15),0);
   near(frame({isDailyPeakOnly:true}).depthAt(10,30,25,false,15),4);
+});
+
+
+test("street storage fills faster only after admission; road and land keep separate traces and colors", () => {
+  const {travelWater, travelPoint, surfaceGroups, paintTravel, travelMinutes} = require("../assets/highlands-hydraulics.js");
+  const data = Int16Array.of(10, 30, 30, 30, 30, 30, 30);
+  const travel = Int16Array.of(60,60,60,1, 60,60,60,0);
+  const grouping = surfaceGroups(data, Uint16Array.of(0,0), travel, Uint8Array.of(0,0));
+  const history = [[0,2],[10,4],[30,4],[40,0],[70,0]];
+  const until = n => travelWater(history.slice(0,n).map(([minute,level]) =>
+    ({time:minute*60000,level,row:{surgeFt:0}})), floodThresholds, 20);
+  const point = (cell, water) => travelPoint(data,0,travel,cell,water,false).model;
+  const incoming = until(2);
+  near(point(1,incoming), .4);
+  near(point(0,incoming), 1.6);
+  near(incoming.depthAt(10,50,30,false,0,true), 0);
+  near(travelMinutes(61), 1.25);
+  const pixels = new Uint8Array(8);
+  paintTravel(data,grouping,pixels,incoming,"depth",palette);
+  assert.deepEqual([...pixels],[4,5,6,225,1,2,3,225]);
+  // Start the ebb at equal depths to compare release rates directly.
+  const saturated = [[0,4],[60,4],[120,0]].map(([minute,level]) =>
+    ({time:minute*60000,level,row:{surgeFt:0}}));
+  const ebb = travelWater(saturated,floodThresholds,20);
+  near(point(0,ebb),point(1,ebb));
+  assert.ok(point(0,ebb)>0 && point(0,ebb)<3);
 });

@@ -53,6 +53,20 @@ class Connectivity(unittest.TestCase):
         self.assertEqual(self.spill(z,endpoints={2:1})[0,2],15)
         self.assertEqual(self.spill(z,endpoints={2:90})[0,2],72)
 
+    def test_only_at_grade_segments_get_the_street_speed(self):
+        lon, lat = -73.989, 40.404
+        transform = b.osr.CoordinateTransformation(b.t.srs(4326), b.t.srs(6527))
+        x, y, _ = transform.TransformPoint(lon,lat)
+        grid = (x-20, 1, 0, y+20, 0, -1)
+        line = {"type":"LineString", "coordinates":[[lon,lat-.001],[lon,lat+.001]]}
+        def mask(start, end):
+            return b.road_mask([{"geometry":line, "properties":{"ELEVTYP_F":start, "ELEVTYP_T":end}}],
+                               (40,40), grid)
+        self.assertEqual(mask(0,0)[20,20], 1)
+        self.assertEqual(mask(0,0)[20,0], 0)
+        for ends in [(0,1), (1,0), (1,1), (None,0)]:
+            self.assertFalse(mask(*ends).any())
+
     def test_travel_follows_the_opening_and_the_optional_inlet(self):
         head = np.array([[0, 70, 20], [0, 20, 20]], dtype="<i2")
         core = np.array([[1, 0, 0], [0, 0, 0]], dtype="u1")
@@ -60,15 +74,33 @@ class Connectivity(unittest.TestCase):
         core.tofile(self.work/"coast.u8")
         subprocess.run(["c++", "-std=c++17", "-O2", str(b.HERE/"travel.cpp"),
                         "-o", str(self.work/"travel")], check=True)
-        def distances(inlets):
+        def times(inlets, roads):
+            roads.tofile(self.work/"roads.u8")
             (self.work/"inlets.txt").write_text(inlets)
-            subprocess.run([str(self.work/"travel"), "3", "2", str(self.work/"entry.i16"),
-                            str(self.work/"coast.u8"), str(self.work/"inlets.txt"),
-                            str(self.work/"distance.i16")], check=True)
-            return np.fromfile(self.work/"distance.i16", dtype="<i2").reshape(2, 3)
-        self.assertEqual(distances("")[0, 2], 4)
-        self.assertEqual(distances("2 19\n")[0, 2], 0)
-        self.assertEqual(distances("2 80\n")[0, 2], 4)
+            subprocess.run([str(self.work/"travel"), str(roads.shape[1]), str(roads.shape[0]),
+                            str(self.work/"entry.i16"), str(self.work/"coast.u8"), str(self.work/"roads.u8"),
+                            str(self.work/"inlets.txt"), str(self.work/"seconds.i16")], check=True)
+            return np.fromfile(self.work/"seconds.i16", dtype="<i2").reshape(roads.shape)
+        land = np.zeros_like(core)
+        self.assertEqual(times("", land)[0, 2], 4)
+        self.assertEqual(times("2 19\n", land)[0, 2], 0)
+        self.assertEqual(times("2 80\n", land)[0, 2], 4)
+        # Pavement on top of the wall cannot shortcut the lower opening.
+        self.assertEqual(times("", np.array([[0,1,0],[0,0,0]], dtype="u1"))[0, 2], 4)
+        self.assertEqual(times("", np.ones_like(core))[0, 2], 1)
+        # The longer road detour should beat the straight land route. Neither
+        # its interior nor an isolated road patch is a source of water.
+        flat = np.full((2,7), 20, dtype="<i2")
+        flat[1,0] = 0
+        flat.tofile(self.work/"entry.i16")
+        (flat == 0).astype("u1").tofile(self.work/"coast.u8")
+        roads = np.zeros_like(flat, dtype="u1")
+        self.assertEqual(times("", roads)[1,-1], 6)
+        roads[0,:] = 1
+        self.assertEqual(times("", roads)[1,-1], 3)
+        flat[:,3] = b.UNREACHED
+        flat.tofile(self.work/"entry.i16")
+        self.assertEqual(times("", roads)[1,-1], b.UNREACHED)
 
     def test_single_pixel_cannot_borrow_depth_through_wall(self):
         g=np.full((b.t.SIDE,b.t.SIDE),-1.)

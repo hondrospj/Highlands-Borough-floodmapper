@@ -10,7 +10,7 @@
   const pipeNote = "Map colors show surface flooding. Select a location, including an unshaded street, to compare depths if storm drains allow tidal flow or the Jones Creek gate sticks open.";
   const baselineNote = "The baseline routes the tide across a one-foot elevation grid that includes documented wall heights at Marine Place, Veterans Park and North Street. The map displays five-foot cells. Some mapped wall heights are estimated from nearby terrain, and others remain unresolved. Unmapped structures and unknown pump or valve operation can change local flood depths.";
   const planeNote = "3D places all map colors at the gauge tide level. Select a location for the local depth and any alternative pipe or gate depths.";
-  const drainageNote = "On a timed replay, tidal water must overtop the entry sill and travel along a connected route before an inland cell fills. The model assumes 20 feet per minute of overland travel and a maximum rise of 2 feet per hour at each cell. Water drains from the depth that actually arrived, at up to 1.5 feet per hour above the outlet and 1 foot per hour below it. Storm surge can prolong drainage. Timing is estimated. An isolated crest with no timing history shows potential extent at that level.";
+  const drainageNote = "On a timed replay, tidal water must overtop the entry sill and travel along a connected route before an inland cell fills. The model assumes travel at 240 feet per minute along mapped at-grade streets and 60 feet per minute across other land. Water can rise up to 24 feet per hour on a street and 6 elsewhere, limited by the local water level. Water drains from the depth that actually arrived, at up to 1.5 feet per hour above the outlet and 1 foot per hour below it. Storm surge can prolong drainage. Timing is estimated. An isolated crest with no timing history shows potential extent at that level.";
 
   const HISTORY_HOURS = 25;
   const HOUR_MS = 3600000;
@@ -276,18 +276,19 @@
   }
 
   // Screening assumptions for overland travel and local storage (feet and minutes).
-  const FRONT_FT_PER_MIN = 20;
-  const FILL_FT_PER_MIN = 2 / 60;
+  const TRAVEL_BANDS = 4; // Surface, pipe and gate travel seconds, followed by the road flag.
+  const LAND_FILL_FT_PER_MIN = 6 / 60;
+  const ROAD_FILL_FT_PER_MIN = 24 / 60;
   const RELEASE_FT_PER_MIN = 1.5 / 60;
   const BELOW_OUTLET_FT_PER_MIN = 1 / 60;
 
-  function travelMinutes(feet) {
-    return feet === UNREACHABLE || feet === MISSING ? -1 : Math.ceil(feet / FRONT_FT_PER_MIN);
+  function travelMinutes(seconds) {
+    return seconds === UNREACHABLE || seconds === MISSING ? -1 : Math.ceil(seconds / 15) / 4;
   }
 
-  function moveStorage(depth, minutes, supply, drainHead, canEnter, outletDepth) {
+  function moveStorage(depth, minutes, supply, drainHead, canEnter, outletDepth, fillRate) {
     if (minutes <= 0) return depth;
-    if (canEnter && supply > depth) return Math.min(supply, depth + minutes * FILL_FT_PER_MIN);
+    if (canEnter && supply > depth) return Math.min(supply, depth + minutes * fillRate);
     const target = Math.max(0, canEnter ? supply : 0, drainHead);
     if (depth <= target) return depth;
     const aboveOutlet = Math.max(0, depth - outletDepth);
@@ -324,7 +325,7 @@
       return {minute: (point.time-last.time)/60000, tide, developed: tide - release*penalty, lag};
     });
     const traces = new Map(), positions = new Map();
-    function update(depth, left, right, fraction, ground, fill, outletDepth, developed) {
+    function update(depth, left, right, fraction, ground, fill, outletDepth, developed, fillRate) {
       const duration = right.minute - left.minute;
       if (fraction <= 0 || duration <= 0) return depth;
       const delta = right.tide - left.tide;
@@ -339,7 +340,7 @@
         // It never supplies a closed route. A free lower outlet can still drain.
         const drainHead = open ? Math.max(head, ocean + lag - ground) :
           Math.min(ocean + lag - ground, Math.max(outletDepth, ocean - ground));
-        return moveStorage(depth, duration*(end-start), head, drainHead, open, outletDepth);
+        return moveStorage(depth, duration*(end-start), head, drainHead, open, outletDepth, fillRate);
       };
       if (crossing > 0 && crossing < fraction) {
         depth = part(0, crossing, localDelta < 0);
@@ -347,7 +348,7 @@
       }
       return part(0, fraction, local + localDelta*fraction*.5 > fill);
     }
-    function depthAt(g, f, o, developed, delay) {
+    function depthAt(g, f, o, developed, delay, road = false) {
       if (delay < 0 || g === MISSING || f === UNREACHABLE || f === MISSING || f > peak*10 + 1e-8) return 0;
       if (delay === 0 && f <= 0) return Math.max(0, stage-g/10);
       const minute = -delay;
@@ -363,25 +364,28 @@
         positions.set(delay,pos);
       }
       const ground=g/10, fill=f/10, outletDepth=Math.max(0,(o-g)/10);
-      const key = (((g+32768)*65536 + f+32768)*65536 + o+32768)*2 + Number(developed);
+      const fillRate = road ? ROAD_FILL_FT_PER_MIN : LAND_FILL_FT_PER_MIN;
+      const key = (((g+32768)*65536 + f+32768)*65536 + o+32768)*4 + 2*Number(developed) + Number(road);
       let depths = traces.get(key);
       if (!depths) {
         depths = new Float64Array(track.length);
         for (let i=1; i<track.length; ++i) {
-          depths[i] = update(depths[i-1], track[i-1], track[i], 1, ground, fill, outletDepth, developed);
+          depths[i] = update(depths[i-1], track[i-1], track[i], 1, ground, fill, outletDepth, developed, fillRate);
         }
         traces.set(key,depths);
       }
       return pos.fraction === 1 ? depths[pos.i+1] : update(depths[pos.i], track[pos.i],
-        track[pos.i+1], pos.fraction, ground, fill, outletDepth, developed);
+        track[pos.i+1], pos.fraction, ground, fill, outletDepth, developed, fillRate);
     }
     return {stage, peak, key: JSON.stringify(track.map(p=>[p.minute,p.tide,p.developed,p.lag])), depthAt};
   }
 
-  function travelPoint(fields, i, distance, cell, water, developed) {
+  function travelPoint(fields, i, travel, cell, water, developed) {
     if (fields[i] === MISSING) return null;
+    const base = TRAVEL_BANDS * cell;
+    const road = travel[base+3] === 1;
     const depth = (route, outlet) => water.depthAt(fields[i], fields[i+1+2*route], fields[i+outlet],
-      developed, travelMinutes(distance[3*cell+route]));
+      developed, travelMinutes(travel[base+route]), road);
     const model = depth(0,2);
     const possible = Math.max(depth(0,4), depth(1,4));
     const gateOpen = Math.max(depth(0,6), depth(1,6), depth(2,6));
@@ -389,16 +393,17 @@
       uncertain: Math.abs(model-possible)>1e-7 || Math.abs(model-gateOpen)>1e-7};
   }
 
-  function surfaceGroups(fields, indices, distance, developed) {
+  function surfaceGroups(fields, indices, travel, developed) {
     const count = developed.length, ids = new Uint32Array(count), groups = [], lookup = new Map();
     for (let cell=0; cell<count; ++cell) {
       const id = indices ? indices[cell] : cell, offset = id*FIELDS;
-      const delay = travelMinutes(distance[3*cell]);
+      const delay = travelMinutes(travel[TRAVEL_BANDS*cell]);
       if (delay < 0 || fields[offset] === MISSING || fields[offset+1] === UNREACHABLE) continue;
-      const built = developed[cell] === 1, key = (id*65536 + delay)*2 + Number(built);
+      const road = travel[TRAVEL_BANDS*cell+3] === 1, built = developed[cell] === 1;
+      const key = (id*65536 + delay*4)*4 + 2*Number(built) + Number(road);
       let group = lookup.get(key);
       if (!group) {
-        groups.push({offset, delay, built});
+        groups.push({offset, delay, built, road});
         group = groups.length;
         lookup.set(key, group);
       }
@@ -410,8 +415,8 @@
   function paintTravel(fields, grouped, rgba, water, mode, palette) {
     const colors = new Uint32Array(grouped.groups.length+1);
     const bytes = new Uint8Array(colors.buffer);
-    grouped.groups.forEach(({offset:i, delay, built}, j) => {
-      const depth = water.depthAt(fields[i],fields[i+1],fields[i+2],built,delay);
+    grouped.groups.forEach(({offset:i, delay, built, road}, j) => {
+      const depth = water.depthAt(fields[i],fields[i+1],fields[i+2],built,delay,road);
       if (depth <= WET_EPSILON_FT) return;
       const color = mode === "depth" ? palette.depthColors[band(depth,palette.depthBreaks)]
         : palette.stageColors[band(fields[i+1]/10,palette.thresholds)];
@@ -551,7 +556,7 @@
       thresholds: [TOWN_CONFIG.thresholds.navd88.moderate, TOWN_CONFIG.thresholds.navd88.major]
     };
     const thresholds = TOWN_CONFIG.thresholds.navd88;
-    let loading, fields, indices, query, developedCells, distances, grouped;
+    let loading, fields, indices, query, developedCells, travelData, grouped;
     let extrema, tideRequest, retryTidesAfter = 0;
     async function loadTides() {
       if (extrema || Date.now() < retryTidesAfter) return;
@@ -573,13 +578,13 @@
           if (url.pathname.endsWith(".index.gz")) ({fields, indices} = await decodeIndexedGrid(response, width * height));
           else fields = await decodeGrid(response, width * height);
         });
-        const distanceGrid = fetch(new URL(TOWN_CONFIG.overlays.travelDistancePath, APP_BASE))
-          .then(response => decodeGrid(response, width * height, 3));
-        loading = Promise.all([grid, loadDevelopedCells(width, height), distanceGrid])
+        const travelGrid = fetch(new URL(TOWN_CONFIG.overlays.travelTimePath, APP_BASE))
+          .then(response => decodeGrid(response, width * height, TRAVEL_BANDS));
+        loading = Promise.all([grid, loadDevelopedCells(width, height), travelGrid])
           .then(([, mask, travel]) => {
             developedCells = mask;
-            distances = travel;
-            grouped = surfaceGroups(fields, indices, distances, developedCells);
+            travelData = travel;
+            grouped = surfaceGroups(fields, indices, travelData, developedCells);
           })
           .catch(error => { loading = null; throw error; });
       }
@@ -660,7 +665,7 @@
       if (!frame || !Number.isInteger(point?.offset) || !fields) return null;
       if (!frameWaters.has(frame)) frameWaters.set(frame, waterLevels(frame.stage, frame.entry, frame.series));
       const water = frameWaters.get(frame);
-      return water && travelPoint(fields, point.offset, distances, point.cell, water, point.developed);
+      return water && travelPoint(fields, point.offset, travelData, point.cell, water, point.developed);
     }
 
     // The shared road and parcel tools also use the coverage/ground channels of the point grid.
@@ -707,7 +712,7 @@
       for (const [y, spans] of footprint.rows) for (const [start, end] of spans) {
         for (let x = start; x < end; ++x) {
           const cell = y * width + x;
-          const value = travelPoint(fields, fieldOffset(cell), distances, cell, water, developedCells[cell] === 1);
+          const value = travelPoint(fields, fieldOffset(cell), travelData, cell, water, developedCells[cell] === 1);
           if (value?.uncertain) ++uncertain;
         }
       }

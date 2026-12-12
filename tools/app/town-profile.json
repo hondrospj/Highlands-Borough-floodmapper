@@ -168,7 +168,7 @@
         "height": 1638
       },
       "hydraulicControlsPath": "./assets/highlands-hydraulics/controls.index.gz?v=bf39fb20a738",
-      "travelDistancePath": "./assets/highlands-hydraulics/travel.ft.i16.gz?v=b5153223625e",
+      "travelTimePath": "./assets/highlands-hydraulics/travel-seconds-road.i16.gz?v=b6df92ff46fc",
       "tidePredictionsPath": "./assets/highlands-hydraulics/sea-bright-tides.json?v=ce0b1c756334"
     },
     "addressLookup": {

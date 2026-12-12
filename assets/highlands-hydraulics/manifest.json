@@ -17,13 +17,20 @@
   "displayCellSizeFt": 5,
   "depthClickCellSizeFt": 5,
   "quantization": "Ground and surface terrain use the same nearest 0.1 ft; raised wall crests and explicit pipe sills round upward.",
-  "travelDistanceFile": "travel.ft.i16.gz",
-  "travelDistanceSha256": "b5153223625e5c3eb4ca775e4b655651042adc1a186011772033bb69671c8430",
-  "travelDistanceBands": [
-    "surfaceFeet",
-    "possiblePipeFeet",
-    "openGateFeet"
+  "travelTimeFile": "travel-seconds-road.i16.gz",
+  "travelTimeSha256": "b6df92ff46fc1b355973ac1b03d51ed257f7bf7724ae41ec169c47e08c3d7dc8",
+  "travelTimeBands": [
+    "surfaceSeconds",
+    "possiblePipeSeconds",
+    "openGateSeconds",
+    "atGradeRoad"
   ],
+  "travelSpeedFtPerMinute": {
+    "land": 60,
+    "road": 240
+  },
+  "roadHalfWidthFt": 12,
+  "roadCenterlinesSha256": "53e96e6e500a58ec78fe3f1b4d7760a404fda21e1fe81b3550211a37df5128db",
   "bands": [
     "ground",
     "fill",

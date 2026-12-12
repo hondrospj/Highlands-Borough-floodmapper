@@ -47,9 +47,11 @@ def validate(out, work):
     assert np.all(fields[~mask] == b.MISSING)
     assert all(np.all(fields[:,:,k] <= fields[:,:,k-2]) for k in (3,4,5,6))
     assert all(np.all(fields[:,:,k][mask] >= fields[:,:,0][mask]) for k in range(1,7))
-    assert t.digest(out/manifest["travelDistanceFile"]) == manifest["travelDistanceSha256"]
-    with gzip.open(out/manifest["travelDistanceFile"], "rb") as f:
-        travel = np.frombuffer(f.read(), dtype="<i2").reshape(t.HEIGHT, t.WIDTH, 3)
+    assert t.digest(b.ROAD_CENTERLINES) == manifest["roadCenterlinesSha256"]
+    assert t.digest(out/manifest["travelTimeFile"]) == manifest["travelTimeSha256"]
+    with gzip.open(out/manifest["travelTimeFile"], "rb") as f:
+        travel = np.frombuffer(f.read(), dtype="<i2").reshape(t.HEIGHT, t.WIDTH, 4)
+    assert set(np.unique(travel[:,:,3][mask])) == {0, 1}
     for route in range(3):
         reachable = mask & (fields[:,:,1 + route*2] != b.UNREACHED)
         assert np.all((travel[:,:,route][reachable] >= 0) & (travel[:,:,route][reachable] < b.UNREACHED))
