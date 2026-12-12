@@ -26,6 +26,10 @@ Playback uses up to 25 hours of continuous history, including native gauge readi
 
 The source inventories in `tools/highlands_hydraulics/inputs` distinguish reported crests, terrain-based estimates and unresolved reaches. The pipe records distinguish documented valves, direction and unknown condition. Pump discharge, infiltration, rainfall, pipe capacity and travel time are unresolved. The output describes potential tidal inundation and storage. The calculated flood extent and the time a street takes to drain require independent event observations for calibration.
 
+### Bathtub uncertainty
+
+The switch under **Overlay** adds green hatching to mapped land where the current tide exceeds the display cell’s ground elevation and the routed model shows zero depth. The comparison uses the same NAVD88 elevations as the flood model. It ignores the route, barriers and travel time and excludes mapped tidal water. Both display modes and map exports use the same hatching. Click depths, flooded-road thresholds and parcel flood areas use the routed model. The switch starts on and can be turned off to see the routed map alone. NOAA also distinguishes low-lying terrain from connected inundation in its Sea Level Rise Viewer. [NOAA mapping methods](https://coast.noaa.gov/data/digitalcoast/pdf/slr-inundation-methods.pdf)
+
 ### Rebuild and check
 
 Use Python with NumPy, SciPy, rasterio, GDAL Python bindings, Pillow and a C++17 compiler. Download the six TIFFs listed in `tools/highlands_hydraulics/inputs/lidar_sources.json` using their `downloadUrl` and local `file` names. The build checks each SHA-256 before it uses the source. The clipped NJDEP tidal-water geometry and original display mask are included.

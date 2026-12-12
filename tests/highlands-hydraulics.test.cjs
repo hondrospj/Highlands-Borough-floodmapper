@@ -363,3 +363,40 @@ test("published grate inventory and grid agree on coverage and the four John and
   assert.deepEqual(corners.map(f=>f.properties.activationFtNAVD88).sort(),[2.9,3.0,3.2,3.5]);
   assert.ok(corners.every(f=>f.properties.mappedOutfalls[0]==="NJG0147885O0063581"));
 });
+
+test("bathtub hatching compares the current tide with dry land only", () => {
+  const {paintBathtub} = require("../assets/highlands-hydraulics.js");
+  const ground = [10, 20, 21, -32768, -5];
+  const fields = Int16Array.from(ground.flatMap(g => [g,32767,32767,32767,32767,32767,32767]));
+  const indices = Uint16Array.of(0,0,1,2,3,0,4,0,0,0);
+  const land = {width:5,height:2,landRuns:[0,5,6,10]};
+  const routed = new Uint8ClampedArray(40);
+  routed.set([56,211,255,225],4);
+  routed.set([19,46,131,225],28);
+  const paintAt = stage => {
+    const pixels = routed.slice();
+    paintBathtub(pixels,fields,indices,land,stage);
+    return Array.from({length:10},(_,i)=>[...pixels.slice(4*i,4*i+4)]);
+  };
+  const at = paintAt(2);
+  assert.deepEqual(at[0],[99,212,113,174]); // below the tide, with no connected route
+  assert.deepEqual(at[1],[56,211,255,225]); // admitted water retains every channel
+  for (const i of [2,3,4,5]) assert.equal(at[i][3],0); // equality, higher land, no-data, open water
+  assert.deepEqual(at[6],[99,212,113,51]);
+  assert.deepEqual(paintAt(-.5)[6],[0,0,0,0]); // falling tide, no historical peak in this comparison
+  assert.deepEqual(paintAt(-.5)[7],[19,46,131,225]); // retained water still displayed
+  assert.deepEqual(paintAt(NaN).flat(),[...routed]);
+});
+
+test("embedded bathtub land coverage matches the registered display grid and source runs", () => {
+  const fs = require("node:fs"), path = require("node:path");
+  const root = path.join(__dirname,"..");
+  const src = JSON.parse(fs.readFileSync(path.join(root,"assets/highlands-hydraulics/bathtub-land.json")));
+  const markup = fs.readFileSync(path.join(root,"index.html"),"utf8");
+  const embedded = JSON.parse(markup.match(/<script type="application\/json" id="highlandsBathtubLand">([^<]+)<\/script>/)[1]);
+  const {columns,rows} = JSON.parse(fs.readFileSync(path.join(root,"assets/highlands-hydraulics/manifest.json")));
+  assert.deepEqual(src,embedded);
+  assert.equal(src.width,columns); assert.equal(src.height,rows);
+  assert.ok(src.landRuns.length > 0 && src.landRuns.length % 2 === 0);
+  assert.ok(src.landRuns.every((n,i,a)=>Number.isInteger(n) && n>=0 && n<=rows*columns && (!i || n>a[i-1])));
+});

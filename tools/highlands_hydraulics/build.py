@@ -10,6 +10,7 @@ import numpy as np
 from osgeo import gdal, ogr, osr
 from affine import Affine
 from rasterio.features import rasterize
+from rasterio.warp import transform_geom
 from scipy.ndimage import binary_propagation
 
 import terrain as t
@@ -177,6 +178,22 @@ def write_controls(controls, dest):
         stream.write(controls if isinstance(controls, bytes) else controls.astype("<i2", copy=False).tobytes())
 
 
+def write_bathtub_land_mask(out):
+    """Encode land runs on the display grid, excluding mapped tidal water at cell centers."""
+    ds = gdal.Open(str(t.INPUTS / "display_mask.tif"))
+    coverage = ds.ReadAsArray() > 0
+    water = json.loads((t.INPUTS / "tidal_water.geojson").read_text())["features"]
+    polygons = [transform_geom("EPSG:4326", ds.GetProjection(), f["geometry"]) for f in water]
+    wet = rasterize(polygons, out_shape=coverage.shape, transform=Affine.from_gdal(*ds.GetGeoTransform()),
+                    fill=0, default_value=1, dtype="uint8")
+    land = (coverage & (wet == 0)).ravel()
+    # Store alternating start and exclusive end offsets of contiguous land runs.
+    edges = np.flatnonzero(np.diff(land, prepend=False, append=False))
+    height, width = coverage.shape
+    data = {"width": width, "height": height, "landRuns": edges.tolist()}
+    (out / "bathtub-land.json").write_text(json.dumps(data, separators=(",", ":")) + "\n")
+
+
 def build(work, src, out):
     from bulkheads import condition_bulkheads
     from pipes import model_records
@@ -280,6 +297,7 @@ def build(work, src, out):
              "pixelsLoweredByPossiblePipeOutlet":int(np.sum(mask & (controls[:,:,4] < controls[:,:,2])))}
     from surcharge import build as build_surcharge
     audit["grateSurcharge"] = build_surcharge(work, out)
+    write_bathtub_land_mask(out)
     (out / "manifest.json").write_text(json.dumps(audit, indent=2, allow_nan=False) + "\n")
     return controls
 

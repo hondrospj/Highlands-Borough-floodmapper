@@ -447,6 +447,29 @@
     for (let i=0; i<pixels.length; ++i) pixels[i]=colors[grouped.ids[i]];
   }
 
+  // A cartographic comparison, applied after routing. Alpha > 0 belongs to the
+  // hydraulic frame, including retained water and water that emerged at a grate.
+  function paintBathtub(rgba, fields, indices, grid, stage) {
+    if (!Number.isFinite(stage)) return;
+    const level = stage * 10;
+    for (let run = 0; run < grid.landRuns.length; run += 2) {
+      const end = grid.landRuns[run + 1];
+      for (let cell = grid.landRuns[run]; cell < end; ++cell) {
+        const p = cell * 4;
+        if (rgba[p+3]) continue;
+        const ground = fields[(indices ? indices[cell] : cell) * FIELDS];
+        if (ground === MISSING || ground >= level - 1e-8) continue;
+        const x = cell % grid.width, y = Math.floor(cell / grid.width);
+        // The existing raster readers reserve this RGB for uncertainty. Both
+        // opacities denote the same dry comparison cell in queries and exports.
+        rgba[p] = 99;
+        rgba[p+1] = 212;
+        rgba[p+2] = 113;
+        rgba[p+3] = ((x+y) & 7) < 2 ? 174 : 51;
+      }
+    }
+  }
+
   function band(depthFt, thresholds) {
     let i = 0;
     while (i < thresholds.length && depthFt >= thresholds[i] - 1e-8) ++i;
@@ -525,7 +548,7 @@
 
   if (typeof module !== "undefined" && module.exports) {
     module.exports = {storageHistory, timedHistory, routedWater, fillingPenalty, ebbForHistory, predictedTideFt, surgeForHistory,
-      evaluate, paint, decodeGrid, decodeIndexedGrid, paintIndexed, travelWater, travelPoint, surfaceGroups, paintTravel, travelMinutes, NATIVE_HISTORY, CANONICAL_HISTORY};
+      evaluate, paint, decodeGrid, decodeIndexedGrid, paintIndexed, travelWater, travelPoint, surfaceGroups, paintTravel, paintBathtub, travelMinutes, NATIVE_HISTORY, CANONICAL_HISTORY};
     return;
   }
 
@@ -570,6 +593,9 @@
     if (format !== "highlands-controls-v1") return originalFactory(format, palette);
     const shared = originalFactory("phase-v1", palette);
     const {width, height} = TOWN_CONFIG.overlays.worldFileRasterSize;
+    const bathtubToggle = document.getElementById("bathtubUncertaintyToggle");
+    const bathtubLand = JSON.parse(document.getElementById("highlandsBathtubLand").textContent);
+    if (bathtubLand.width !== width || bathtubLand.height !== height) throw new Error("Bathtub mask does not match the Highlands grid.");
     const colors = {
       depthColors: DRAINAGE_DEPTH_COLORS, depthBreaks: DRAINAGE_DEPTH_BREAKS_FT,
       stageColors: DRAINAGE_STAGE_COLORS,
@@ -639,7 +665,8 @@
       const water = waterLevels(stage, entry, series);
       if (!water) return null;
       if (isCurrent && !isCurrent()) return null;
-      const key = mode + "|" + water.key;
+      const compareBathtub = bathtubToggle.checked;
+      const key = mode + "|" + Number(compareBathtub) + "|" + water.key;
       const render = async () => {
         if (isCurrent && !isCurrent()) return null;
         if (cache.has(key)) {
@@ -654,6 +681,7 @@
           const ctx = canvas.getContext("2d");
           const raster = ctx.createImageData(width, height);
           paintTravel(fields, grouped, raster.data, water, mode, colors);
+          if (compareBathtub) paintBathtub(raster.data, fields, indices, bathtubLand, water.stage);
           ctx.putImageData(raster, 0, 0);
           const url = await canvasToDrainageObjectUrl(canvas);
           const record = {url, filename: "Highlands-" + mode + ".png", modelStageFt: water.stage, reachedPeakFt: water.peak};
@@ -759,6 +787,13 @@
         stage.style.setProperty("grid-template-columns", "1fr", "important");
       }
       const scale = root.querySelector(".depth-legend-scale, .export-depth-key-scale");
+      const bathtubKey = root.querySelector(".highlands-bathtub-key");
+      if (bathtubToggle.checked && (stage || scale) && !bathtubKey) {
+        const key = document.createElement("div");
+        key.className = "highlands-bathtub-key";
+        key.innerHTML = '<i aria-hidden="true"></i>Bathtub uncertainty';
+        root.append(key);
+      } else if (!bathtubToggle.checked) bathtubKey?.remove();
       if ((stage || scale) && !root.querySelector(".highlands-grate-note")) {
         const note = document.createElement("small");
         note.className = "highlands-grate-note";
@@ -788,6 +823,32 @@
     };
     surfaceLegend(document.getElementById("legendList"));
 
+    let pendingComparisonRefresh;
+    bathtubToggle.addEventListener("change", () => {
+      stopPlayback();
+      interruptDateWarmup();
+      if (dateWarmup) {
+        for (const saved of dateWarmup.records.values()) saved.release();
+        dateWarmup = null;
+      }
+      discardNextPlaybackRaster();
+      renderLegend();
+      updateExportLegend();
+      pendingComparisonRefresh?.disconnect();
+      // Let an in-flight date or scenario selection commit before repainting it.
+      const refresh = () => {
+        if (floodFrameState === "loading") return;
+        pendingComparisonRefresh?.disconnect();
+        pendingComparisonRefresh = null;
+        if (floodFrameState === "ready" && currentFloodLayer) {
+          renderHour(getTimelineNavigationIndex()).catch(error => toast(error.message));
+        }
+      };
+      pendingComparisonRefresh = new MutationObserver(refresh);
+      pendingComparisonRefresh.observe(document.body, {attributes:true, attributeFilter:["data-flood-frame"]});
+      refresh();
+    });
+
     const legend = document.getElementById("legendBody");
     if (legend) {
       const viewNote = document.createElement("p");
@@ -805,10 +866,11 @@
     HELP_COPY.layers.body += "<p>Structural markers compare the gauge level with floor elevations. Use Flood Depth for local routing and ponding.</p>";
     HELP_COPY.depthLegend.body = "<p>Blue shows modeled water depth above ground. Darker blue means deeper water.</p><p>" + pipeNote + "</p><p>" + baselineNote + "</p><p>" + drainageNote + "</p><p>" + planeNote + "</p>";
     const inventoryLink = '<p><a href="https://github.com/hondrospj/Highlands-Borough-floodmapper/blob/main/docs/storm-grate-study.md" target="_blank" rel="noopener">View the townwide grate study and inventory map</a></p>';
-    HELP_COPY.depthLegend.body += inventoryLink;
+    const bathtubHelp = "<p>Green hatching marks low ground below the selected tide where the routed model shows zero water depth. This elevation-only comparison ignores barriers and travel time. Its area is not a probability of flooding.</p>";
+    HELP_COPY.depthLegend.body += bathtubHelp + inventoryLink;
     HELP_COPY.stageLegend.body = "<p>Stage colors classify each wet cell by the tide needed to reach it through a connected path. A basin can remain wet below that tide during ebb.</p><p>" + pipeNote + "</p><p>" + baselineNote + "</p><p>" + planeNote + "</p>";
-    HELP_COPY.stageLegend.body += inventoryLink;
-    HELP_COPY.overlay.body += "<p>" + drainageNote + "</p><p>" + planeNote + "</p>";
+    HELP_COPY.stageLegend.body += bathtubHelp + inventoryLink;
+    HELP_COPY.overlay.body += bathtubHelp + "<p>" + drainageNote + "</p><p>" + planeNote + "</p>";
     buildNotes = raw => raw > MAX_STAGE ? "The hydraulic model is limited to " + MAX_STAGE + " ft NAVD88." : "";
     return {...shared, getHydraulicOverlayRecord: overlay, getHydraulicQueryGrid: getDepthQueryGrid, sample,
       getOverlayStage: stage => Number.isFinite(stage) ? Math.min(MAX_STAGE, stage) : null,

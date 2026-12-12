@@ -9,6 +9,7 @@ const htmlEscape = value => String(value).replace(/[&<>"']/g, char =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const values = {
   'profile': embeddedJson(town.config),
+  'bathtub-land': embeddedJson(JSON.parse(read('assets/highlands-hydraulics/bathtub-land.json'))),
   'webcams': embeddedJson(town.webcams),
   'page-title': htmlEscape(town.config.pageTitle),
   'town-name': htmlEscape(town.config.site.name),
