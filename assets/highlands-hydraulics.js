@@ -10,7 +10,7 @@
   const pipeNote = "Map colors show surface flooding. Select a location, including an unshaded street, to compare depths if storm drains allow tidal flow or the Jones Creek gate sticks open.";
   const baselineNote = "The baseline routes the tide across a one-foot elevation grid that includes documented wall heights at Marine Place, Veterans Park and North Street. The map displays five-foot cells. Some mapped wall heights are estimated from nearby terrain, and others remain unresolved. Unmapped structures and unknown pump or valve operation can change local flood depths.";
   const planeNote = "3D places all map colors at the gauge tide level. Select a location for the local depth and any alternative pipe or gate depths.";
-  const drainageNote = "On a timed replay, tidal water must overtop the entry sill and travel along a connected route before an inland cell fills. The model assumes travel at 240 feet per minute along mapped at-grade streets and 60 feet per minute across other land. Water can rise up to 24 feet per hour on a street and 6 elsewhere, limited by the local water level. Water drains from the depth that actually arrived, at up to 1.5 feet per hour above the outlet and 1 foot per hour below it. Storm surge can prolong drainage. Timing is estimated. An isolated crest with no timing history shows potential extent at that level.";
+  const drainageNote = "On a timed replay, tidal water must overtop the entry sill and travel along a connected route before an inland cell fills. The model assumes travel at 120 feet per minute along mapped at-grade streets and 30 feet per minute across other land. Water can rise up to 12 feet per hour on a street and 3 elsewhere, limited by the local water level. Water drains from the depth that actually arrived, at up to 1.5 feet per hour above the outlet and 1 foot per hour below it. Storm surge can prolong drainage. Timing is estimated. An isolated crest with no timing history shows potential extent at that level.";
 
   const HISTORY_HOURS = 25;
   const HOUR_MS = 3600000;
@@ -277,13 +277,17 @@
 
   // Screening assumptions for overland travel and local storage (feet and minutes).
   const TRAVEL_BANDS = 4; // Surface, pipe and gate travel seconds, followed by the road flag.
-  const LAND_FILL_FT_PER_MIN = 6 / 60;
-  const ROAD_FILL_FT_PER_MIN = 24 / 60;
+  // The route grid uses reference speeds of 60 ft/min on land and 240 on roads.
+  // Scaling both speeds equally preserves the fastest path through mixed terrain.
+  const INFLOW_RATE_SCALE = 0.5;
+  const LAND_FILL_FT_PER_MIN = (6 / 60) * INFLOW_RATE_SCALE;
+  const ROAD_FILL_FT_PER_MIN = (24 / 60) * INFLOW_RATE_SCALE;
   const RELEASE_FT_PER_MIN = 1.5 / 60;
   const BELOW_OUTLET_FT_PER_MIN = 1 / 60;
 
-  function travelMinutes(seconds) {
-    return seconds === UNREACHABLE || seconds === MISSING ? -1 : Math.ceil(seconds / 15) / 4;
+  function travelMinutes(referenceSeconds) {
+    if (referenceSeconds === UNREACHABLE || referenceSeconds === MISSING) return -1;
+    return Math.ceil(referenceSeconds / INFLOW_RATE_SCALE / 15) / 4;
   }
 
   function moveStorage(depth, minutes, supply, drainHead, canEnter, outletDepth, fillRate) {

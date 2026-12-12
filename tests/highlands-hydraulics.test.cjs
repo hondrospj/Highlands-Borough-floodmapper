@@ -242,11 +242,11 @@ test("a pulse must clear the sill and travel the route before an inland cell fil
   const at = index => travelWater(shape.slice(0,index+1).map(([minute,level]) =>
     ({time:minute*60000,level,row:{surgeFt:0}})), floodThresholds, 20);
   const depth = (i,seconds) => at(i).depthAt(10,30,30,false,travelMinutes(seconds));
-  near(depth(1,0), 5 * 6/60);
-  near(depth(1,600), 0);
-  near(depth(2,600), depth(1,0));
-  near(depth(2,1200), 0);
-  assert.ok(depth(3,1200) > 0);
+  near(depth(1,0), 5 * 3/60);
+  near(depth(1,300), 0);
+  near(depth(2,300), depth(1,0));
+  near(depth(2,600), 0);
+  assert.ok(depth(3,600) > 0);
   near(at(5).depthAt(10,45,30,false,0), 0);
   near(at(0).depthAt(10,15,15,false,5), 0);
 });
@@ -280,12 +280,15 @@ test("street storage fills faster only after admission; road and land keep separ
     ({time:minute*60000,level,row:{surgeFt:0}})), floodThresholds, 20);
   const point = (cell, water) => travelPoint(data,0,travel,cell,water,false).model;
   const incoming = until(2);
-  near(point(1,incoming), .4);
-  near(point(0,incoming), 1.6);
+  near(point(1,incoming), .15);
+  near(point(0,incoming), .6);
   near(incoming.depthAt(10,50,30,false,0,true), 0);
-  near(travelMinutes(61), 1.25);
+  near(travelMinutes(60), 2);
+  near(travelMinutes(61), 2.25);
+  near(travelMinutes(32767), -1);
+  near(travelMinutes(-32768), -1);
   const pixels = new Uint8Array(8);
-  paintTravel(data,grouping,pixels,incoming,"depth",palette);
+  paintTravel(data,grouping,pixels,incoming,"depth",{...palette,depthBreaks:[.5]});
   assert.deepEqual([...pixels],[4,5,6,225,1,2,3,225]);
   // Start the ebb at equal depths to compare release rates directly.
   const saturated = [[0,4],[60,4],[120,0]].map(([minute,level]) =>
