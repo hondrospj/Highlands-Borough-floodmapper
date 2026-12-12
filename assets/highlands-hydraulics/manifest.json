@@ -17,6 +17,13 @@
   "displayCellSizeFt": 5,
   "depthClickCellSizeFt": 5,
   "quantization": "Ground and surface terrain use the same nearest 0.1 ft; raised wall crests and explicit pipe sills round upward.",
+  "travelDistanceFile": "travel.ft.i16.gz",
+  "travelDistanceSha256": "b5153223625e5c3eb4ca775e4b655651042adc1a186011772033bb69671c8430",
+  "travelDistanceBands": [
+    "surfaceFeet",
+    "possiblePipeFeet",
+    "openGateFeet"
+  ],
   "bands": [
     "ground",
     "fill",

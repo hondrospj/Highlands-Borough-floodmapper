@@ -235,3 +235,36 @@ test("surge at both ends of a continuous history is required for delayed drainag
   history.at(-1).row.sourceStationId = "other";
   assert.equal(routedWater(history, floodThresholds, 20, extrema).lag, null);
 });
+
+test("a pulse must clear the sill and travel the route before an inland cell fills", () => {
+  const {travelWater, travelMinutes} = require("../assets/highlands-hydraulics.js");
+  const shape = [[0,2], [10,4], [20,4], [30,2], [40,2], [60,2]];
+  const at = index => travelWater(shape.slice(0,index+1).map(([minute,level]) =>
+    ({time:minute*60000,level,row:{surgeFt:0}})), floodThresholds, 20);
+  const depth = (i,feet) => at(i).depthAt(10,30,30,false,travelMinutes(feet));
+  near(depth(1,0), 5 * 2/60);
+  near(depth(1,200), 0);
+  near(depth(2,200), depth(1,0));
+  near(depth(2,400), 0);
+  assert.ok(depth(3,400) > 0);
+  near(at(5).depthAt(10,45,30,false,0), 0);
+  near(at(0).depthAt(10,15,15,false,5), 0);
+});
+
+test("ebb releases only stored water and a sub-sill rebound cannot rewet a dry cell", () => {
+  const {travelWater} = require("../assets/highlands-hydraulics.js");
+  const shape=[[0,0],[10,4],[40,4],[50,0],[65,0],[120,0],[150,2.8]];
+  const at=n=>travelWater(shape.slice(0,n).map(([minute,level]) =>
+    ({time:minute*60000,level,row:{surgeFt:0}})),floodThresholds,20);
+  const d=n=>at(n).depthAt(20,30,28,false,0);
+  assert.ok(d(4)>0 && d(5)<d(4) && d(5)>0);
+  near(d(6),0);
+  near(d(7),0);
+});
+
+test("a dated first reading after a gap and an isolated crest have distinct semantics", () => {
+  const {travelWater}=require("../assets/highlands-hydraulics.js");
+  const frame=row=>travelWater([{row,time:0,level:5}],floodThresholds,20);
+  near(frame({}).depthAt(10,30,25,false,15),0);
+  near(frame({isDailyPeakOnly:true}).depthAt(10,30,25,false,15),4);
+});

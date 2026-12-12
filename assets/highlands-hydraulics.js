@@ -10,7 +10,7 @@
   const pipeNote = "Map colors show surface flooding. Select a location, including an unshaded street, to compare depths if storm drains allow tidal flow or the Jones Creek gate sticks open.";
   const baselineNote = "The baseline routes the tide across a one-foot elevation grid that includes documented wall heights at Marine Place, Veterans Park and North Street. The map displays five-foot cells. Some mapped wall heights are estimated from nearby terrain, and others remain unresolved. Unmapped structures and unknown pump or valve operation can change local flood depths.";
   const planeNote = "3D places all map colors at the gauge tide level. Select a location for the local depth and any alternative pipe or gate depths.";
-  const drainageNote = "As the tide rises, the map reduces the local water level on developed land. A low area fills only when the tide reaches its entry elevation. After a flow path disconnects, ordinary tidal flooding recedes with the falling water level. A qualifying storm surge can keep areas reached at the crest wet into the next rise. The adjustment peaks six hours after a moderate or major surge crest and expires at eight hours. Both are bounded by water that reached the area. The model uses up to 25 hours of continuous readings or forecasts. Release timing is a modeling assumption.";
+  const drainageNote = "On a timed replay, tidal water must overtop the entry sill and travel along a connected route before an inland cell fills. The model assumes 20 feet per minute of overland travel and a maximum rise of 2 feet per hour at each cell. Water drains from the depth that actually arrived, at up to 1.5 feet per hour above the outlet and 1 foot per hour below it. Storm surge can prolong drainage. Timing is estimated. An isolated crest with no timing history shows potential extent at that level.";
 
   const HISTORY_HOURS = 25;
   const HOUR_MS = 3600000;
@@ -275,6 +275,153 @@
       uncertain: Math.abs(model - possible) > 1e-6 || Math.abs(model - gateOpen) > 1e-6};
   }
 
+  // Screening assumptions for overland travel and local storage (feet and minutes).
+  const FRONT_FT_PER_MIN = 20;
+  const FILL_FT_PER_MIN = 2 / 60;
+  const RELEASE_FT_PER_MIN = 1.5 / 60;
+  const BELOW_OUTLET_FT_PER_MIN = 1 / 60;
+
+  function travelMinutes(feet) {
+    return feet === UNREACHABLE || feet === MISSING ? -1 : Math.ceil(feet / FRONT_FT_PER_MIN);
+  }
+
+  function moveStorage(depth, minutes, supply, drainHead, canEnter, outletDepth) {
+    if (minutes <= 0) return depth;
+    if (canEnter && supply > depth) return Math.min(supply, depth + minutes * FILL_FT_PER_MIN);
+    const target = Math.max(0, canEnter ? supply : 0, drainHead);
+    if (depth <= target) return depth;
+    const aboveOutlet = Math.max(0, depth - outletDepth);
+    const freeMinutes = Math.min(minutes, aboveOutlet / RELEASE_FT_PER_MIN);
+    return Math.max(target, depth - freeMinutes * RELEASE_FT_PER_MIN -
+      (minutes - freeMinutes) * BELOW_OUTLET_FT_PER_MIN);
+  }
+
+  // A gauge pulse is read at its upstream departure time. Integrate water already
+  // received at each ground/sill/outlet tuple, independently of frame order or FPS.
+  function travelWater(history, thresholds, maximumStage, extrema = null, navdOffset = -2.13) {
+    const last = history.at(-1), stage = Math.min(last.level, maximumStage);
+    const peak = Math.min(maximumStage, Math.max(...history.map(p => p.level)));
+    // A single undated or peak-only record has no duration. It is an equilibrium
+    // scenario. A dated first observation after a gap starts inland storage dry.
+    if (!Number.isFinite(last.time) || (history.length === 1 &&
+        (last.row?.isDailyMaximum || last.row?.isDailyPeakOnly || last.row?.isHistoricalCrestOnly || last.row?.isOfficialCrestFrame))) {
+      const water = routedWater(history, thresholds, maximumStage, extrema, navdOffset);
+      return {stage, peak, key: "snapshot|" + stage, depthAt(g,f,o,b) {
+        return g === MISSING ? 0 : water.depth(g,f,o,b) / 10;
+      }};
+    }
+    const track = history.map((point, i) => {
+      const tide = Math.min(maximumStage, point.level);
+      const prefix = history.slice(0,i+1);
+      const ebb = ebbForHistory(prefix);
+      const hours = ebb?.timedCrest ? ebb.hours : Infinity;
+      const release = !ebb ? 1 : hours <= .25 ? (tide < thresholds.moderate ? 2/3 : .5)
+        : hours <= .5 && tide < thresholds.moderate ? 1/3 : 0;
+      // Join the minor-stage adjustment continuously to the lower tide.
+      const penalty = tide < thresholds.minor ? Math.max(0, tide - (thresholds.minor - 1))
+        : fillingPenalty(tide, thresholds);
+      const lag = surgeForHistory(prefix, thresholds, extrema, navdOffset)?.addition || 0;
+      return {minute: (point.time-last.time)/60000, tide, developed: tide - release*penalty, lag};
+    });
+    const traces = new Map(), positions = new Map();
+    function update(depth, left, right, fraction, ground, fill, outletDepth, developed) {
+      const duration = right.minute - left.minute;
+      if (fraction <= 0 || duration <= 0) return depth;
+      const delta = right.tide - left.tide;
+      const local = developed ? left.developed : left.tide;
+      const localDelta = developed ? right.developed - local : delta;
+      const crossing = localDelta ? (fill - local) / localDelta : -1;
+      const part = (start, end, open) => {
+        const head = local + end*localDelta - ground;
+        const lag = left.lag + end*(right.lag-left.lag);
+        const ocean = left.tide + end*delta;
+        // Surge can slow release of existing water, including into the next rise.
+        // It never supplies a closed route. A free lower outlet can still drain.
+        const drainHead = open ? Math.max(head, ocean + lag - ground) :
+          Math.min(ocean + lag - ground, Math.max(outletDepth, ocean - ground));
+        return moveStorage(depth, duration*(end-start), head, drainHead, open, outletDepth);
+      };
+      if (crossing > 0 && crossing < fraction) {
+        depth = part(0, crossing, localDelta < 0);
+        return part(crossing, fraction, localDelta > 0);
+      }
+      return part(0, fraction, local + localDelta*fraction*.5 > fill);
+    }
+    function depthAt(g, f, o, developed, delay) {
+      if (delay < 0 || g === MISSING || f === UNREACHABLE || f === MISSING || f > peak*10 + 1e-8) return 0;
+      if (delay === 0 && f <= 0) return Math.max(0, stage-g/10);
+      const minute = -delay;
+      if (minute <= track[0].minute) return 0;
+      let pos = positions.get(delay);
+      if (!pos) {
+        let lo = 0, hi = track.length-1;
+        while (lo+1 < hi) {
+          const mid = (lo+hi) >>> 1;
+          if (track[mid].minute <= minute) lo = mid; else hi = mid;
+        }
+        pos = {i:lo, fraction:(minute-track[lo].minute)/(track[hi].minute-track[lo].minute)};
+        positions.set(delay,pos);
+      }
+      const ground=g/10, fill=f/10, outletDepth=Math.max(0,(o-g)/10);
+      const key = (((g+32768)*65536 + f+32768)*65536 + o+32768)*2 + Number(developed);
+      let depths = traces.get(key);
+      if (!depths) {
+        depths = new Float64Array(track.length);
+        for (let i=1; i<track.length; ++i) {
+          depths[i] = update(depths[i-1], track[i-1], track[i], 1, ground, fill, outletDepth, developed);
+        }
+        traces.set(key,depths);
+      }
+      return pos.fraction === 1 ? depths[pos.i+1] : update(depths[pos.i], track[pos.i],
+        track[pos.i+1], pos.fraction, ground, fill, outletDepth, developed);
+    }
+    return {stage, peak, key: JSON.stringify(track.map(p=>[p.minute,p.tide,p.developed,p.lag])), depthAt};
+  }
+
+  function travelPoint(fields, i, distance, cell, water, developed) {
+    if (fields[i] === MISSING) return null;
+    const depth = (route, outlet) => water.depthAt(fields[i], fields[i+1+2*route], fields[i+outlet],
+      developed, travelMinutes(distance[3*cell+route]));
+    const model = depth(0,2);
+    const possible = Math.max(depth(0,4), depth(1,4));
+    const gateOpen = Math.max(depth(0,6), depth(1,6), depth(2,6));
+    return {model, possible, gateOpen,
+      uncertain: Math.abs(model-possible)>1e-7 || Math.abs(model-gateOpen)>1e-7};
+  }
+
+  function surfaceGroups(fields, indices, distance, developed) {
+    const count = developed.length, ids = new Uint32Array(count), groups = [], lookup = new Map();
+    for (let cell=0; cell<count; ++cell) {
+      const id = indices ? indices[cell] : cell, offset = id*FIELDS;
+      const delay = travelMinutes(distance[3*cell]);
+      if (delay < 0 || fields[offset] === MISSING || fields[offset+1] === UNREACHABLE) continue;
+      const built = developed[cell] === 1, key = (id*65536 + delay)*2 + Number(built);
+      let group = lookup.get(key);
+      if (!group) {
+        groups.push({offset, delay, built});
+        group = groups.length;
+        lookup.set(key, group);
+      }
+      ids[cell] = group;
+    }
+    return {ids, groups};
+  }
+
+  function paintTravel(fields, grouped, rgba, water, mode, palette) {
+    const colors = new Uint32Array(grouped.groups.length+1);
+    const bytes = new Uint8Array(colors.buffer);
+    grouped.groups.forEach(({offset:i, delay, built}, j) => {
+      const depth = water.depthAt(fields[i],fields[i+1],fields[i+2],built,delay);
+      if (depth <= WET_EPSILON_FT) return;
+      const color = mode === "depth" ? palette.depthColors[band(depth,palette.depthBreaks)]
+        : palette.stageColors[band(fields[i+1]/10,palette.thresholds)];
+      const p = 4*(j+1);
+      bytes[p]=color[0]; bytes[p+1]=color[1]; bytes[p+2]=color[2]; bytes[p+3]=225;
+    });
+    const pixels = new Uint32Array(rgba.buffer,rgba.byteOffset,grouped.ids.length);
+    for (let i=0; i<pixels.length; ++i) pixels[i]=colors[grouped.ids[i]];
+  }
+
   function band(depthFt, thresholds) {
     let i = 0;
     while (i < thresholds.length && depthFt >= thresholds[i] - 1e-8) ++i;
@@ -308,11 +455,11 @@
     return data;
   }
 
-  async function decodeGrid(response, count) {
+  async function decodeGrid(response, count, bands = FIELDS) {
     const data = await readGridBytes(response);
-    if (data.byteLength !== count * FIELDS * 2) throw new Error("Highlands flood-control grid dimensions do not match the map.");
+    if (data.byteLength !== count * bands * 2) throw new Error("Highlands flood-control grid dimensions do not match the map.");
     if (new Uint8Array(new Uint16Array([1]).buffer)[0] === 1) return new Int16Array(data);
-    const fields = new Int16Array(count * FIELDS), view = new DataView(data);
+    const fields = new Int16Array(count * bands), view = new DataView(data);
     for (let i = 0; i < fields.length; ++i) fields[i] = view.getInt16(i * 2, true);
     return fields;
   }
@@ -353,7 +500,7 @@
 
   if (typeof module !== "undefined" && module.exports) {
     module.exports = {storageHistory, timedHistory, routedWater, fillingPenalty, ebbForHistory, predictedTideFt, surgeForHistory,
-      evaluate, paint, decodeGrid, decodeIndexedGrid, paintIndexed, NATIVE_HISTORY, CANONICAL_HISTORY};
+      evaluate, paint, decodeGrid, decodeIndexedGrid, paintIndexed, travelWater, travelPoint, surfaceGroups, paintTravel, travelMinutes, NATIVE_HISTORY, CANONICAL_HISTORY};
     return;
   }
 
@@ -363,6 +510,13 @@
     if ((minutes ?? getTimelineIntervalMinutes()) === 60) {
       for (const entry of result) entry[CANONICAL_HISTORY] = entries;
     }
+    return result;
+  };
+
+  const dailyTimeline = buildDailyMaximumSeries;
+  buildDailyMaximumSeries = function (entries, options) {
+    const result = dailyTimeline(entries, options);
+    for (const peak of result) peak[CANONICAL_HISTORY] = entries;
     return result;
   };
 
@@ -397,7 +551,7 @@
       thresholds: [TOWN_CONFIG.thresholds.navd88.moderate, TOWN_CONFIG.thresholds.navd88.major]
     };
     const thresholds = TOWN_CONFIG.thresholds.navd88;
-    let loading, fields, indices, query, developedCells;
+    let loading, fields, indices, query, developedCells, distances, grouped;
     let extrema, tideRequest, retryTidesAfter = 0;
     async function loadTides() {
       if (extrema || Date.now() < retryTidesAfter) return;
@@ -419,8 +573,14 @@
           if (url.pathname.endsWith(".index.gz")) ({fields, indices} = await decodeIndexedGrid(response, width * height));
           else fields = await decodeGrid(response, width * height);
         });
-        loading = Promise.all([grid, loadDevelopedCells(width, height)])
-          .then(([, mask]) => { developedCells = mask; })
+        const distanceGrid = fetch(new URL(TOWN_CONFIG.overlays.travelDistancePath, APP_BASE))
+          .then(response => decodeGrid(response, width * height, 3));
+        loading = Promise.all([grid, loadDevelopedCells(width, height), distanceGrid])
+          .then(([, mask, travel]) => {
+            developedCells = mask;
+            distances = travel;
+            grouped = surfaceGroups(fields, indices, distances, developedCells);
+          })
           .catch(error => { loading = null; throw error; });
       }
       return loading;
@@ -431,8 +591,18 @@
     function waterLevels(stage, entry, series) {
       const exact = getStageValue(entry) ?? stage;
       if (!Number.isFinite(exact)) return null;
-      const history = timedHistory(entry, series, exact, getStageValue, entryTimeMs);
-      return routedWater(history, thresholds, MAX_STAGE, extrema, TOWN_CONFIG.datums.navd88OffsetFromMllwFt);
+      let endpoint = entry;
+      if (entry?.isDailyMaximum) {
+        // The selected daily crest is also an ordinary timed sample when we
+        // have its measured or forecast source hydrograph.
+        const source = [entry[NATIVE_HISTORY], entry[CANONICAL_HISTORY]].filter(Array.isArray)
+          .flatMap(rows => rows.filter(row => !missing(row) && entryTimeMs(row) === entryTimeMs(entry) &&
+            getStageValue(row) === exact && !(entry.sourceStationId && row.sourceStationId &&
+              row.sourceStationId !== entry.sourceStationId)))[0];
+        if (source) endpoint = {...entry, ...source, isDailyMaximum: false};
+      }
+      const history = timedHistory(endpoint, series, exact, getStageValue, entryTimeMs);
+      return travelWater(history, thresholds, MAX_STAGE, extrema, TOWN_CONFIG.datums.navd88OffsetFromMllwFt);
     }
     const cache = new Map();
     let queue = Promise.resolve();
@@ -455,11 +625,10 @@
         try {
           const ctx = canvas.getContext("2d");
           const raster = ctx.createImageData(width, height);
-          if (indices) paintIndexed(fields, indices, raster.data, water, mode, colors, developedCells);
-          else paint(fields, raster.data, water, mode, colors, false, developedCells);
+          paintTravel(fields, grouped, raster.data, water, mode, colors);
           ctx.putImageData(raster, 0, 0);
           const url = await canvasToDrainageObjectUrl(canvas);
-          const record = {url, filename: "Highlands-" + mode + ".png", modelStageFt: water.stage / 10, reachedPeakFt: water.peak / 10};
+          const record = {url, filename: "Highlands-" + mode + ".png", modelStageFt: water.stage, reachedPeakFt: water.peak};
           cache.set(key, record);
           if (cache.size > 8) {
             const first = cache.keys().next().value;
@@ -482,7 +651,7 @@
       await load();
       const cell = point.y * width + point.x;
       const offset = fieldOffset(cell);
-      return fields[offset] === MISSING ? null : {offset, elevation: fields[offset] / 10, developed: developedCells[cell] === 1};
+      return fields[offset] === MISSING ? null : {cell, offset, elevation: fields[offset] / 10, developed: developedCells[cell] === 1};
     }
 
     const frameWaters = new WeakMap();
@@ -491,7 +660,7 @@
       if (!frame || !Number.isInteger(point?.offset) || !fields) return null;
       if (!frameWaters.has(frame)) frameWaters.set(frame, waterLevels(frame.stage, frame.entry, frame.series));
       const water = frameWaters.get(frame);
-      return water && evaluate(fields, point.offset, water, point.developed);
+      return water && travelPoint(fields, point.offset, distances, point.cell, water, point.developed);
     }
 
     // The shared road and parcel tools also use the coverage/ground channels of the point grid.
@@ -538,7 +707,7 @@
       for (const [y, spans] of footprint.rows) for (const [start, end] of spans) {
         for (let x = start; x < end; ++x) {
           const cell = y * width + x;
-          const value = evaluate(fields, fieldOffset(cell), water, developedCells[cell] === 1);
+          const value = travelPoint(fields, fieldOffset(cell), distances, cell, water, developedCells[cell] === 1);
           if (value?.uncertain) ++uncertain;
         }
       }

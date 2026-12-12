@@ -8,6 +8,7 @@ from shutil import copyfile
 
 import numpy as np
 from osgeo import gdal, osr
+from scipy.ndimage import binary_propagation
 
 import terrain as t
 
@@ -119,6 +120,22 @@ def pool(ground, grids, mask):
     return out
 
 
+def route_distances(work, fills, coastal):
+    """Distance on the earliest admissible path, including paths outside the town mask."""
+    coast_path = work / "travel_coast.u8"
+    coastal.tofile(coast_path)
+    program = work / "travel"
+    subprocess.run(["c++", "-std=c++17", "-O3", str(HERE / "travel.cpp"), "-o", str(program)], check=True)
+    result = []
+    for fill in fills:
+        path = Path(fill.filename)
+        distance = path.with_suffix(".distance.i16")
+        subprocess.run([str(program), str(t.SHAPE[1]), str(t.SHAPE[0]), str(path),
+                        str(coast_path), str(path.with_suffix(".txt")), str(distance)], check=True)
+        result.append(np.memmap(distance, dtype="<i2", mode="r", shape=t.SHAPE))
+    return result
+
+
 def indexed_controls(controls):
     # The display model depends only on these seven co-located signed fields.
     # Write one lossless row per distinct tuple and one class id per grid cell.
@@ -179,7 +196,7 @@ def build(work, src, out):
         tile = slice(start, start + 128)
         physical[tile] = traversal_tenths(routing[tile], valid[tile], raised[tile])
     del routing, crest
-    _, core = t.water_masks()
+    tidal_water, core = t.water_masks()
     # Only use mapped deep-interior tidal water at the open model boundary.
     # Low inland areas, including basins behind walls, never qualify as sources.
     # Permit transit across missing bathymetry only inside that mapped core.
@@ -200,7 +217,14 @@ def build(work, src, out):
             cached[entries] = solve(work, key, seeds[key])
         grids.append(cached[entries])
     mask = gdal.Open(str(t.INPUTS / "display_mask.tif")).ReadAsArray() > 0
-    controls = pool(ground, grids, mask)
+    coastal = binary_propagation(boundary, mask=tidal_water & (surface <= 0))
+    distances = route_distances(work, grids[::2], coastal)
+    pooled = pool(ground, grids + distances, mask)
+    controls, travel = pooled[:,:,:7], pooled[:,:,7:]
+    for i in range(3):
+        if np.any(mask & (controls[:,:,1+2*i] != UNREACHED) & (travel[:,:,i] == UNREACHED)):
+            raise ValueError("A reachable display sample has no connected travel path")
+    write_controls(travel, out / "travel.ft.i16.gz")
     if np.any((controls[:,:,0] == MISSING) & mask):
         raise ValueError("Missing display terrain")
     if any(np.any(controls[:,:,i] > controls[:,:,i-2]) for i in (3,4,5,6)):
@@ -211,6 +235,8 @@ def build(work, src, out):
     audit = {"schema":"highlands-tidal-controls-v1", "datum":"NAVD88 feet", "columns":t.WIDTH, "rows":t.HEIGHT,
              "geotransform":[629945,5,0,575195,0,-5], "epsg":6527, "domainBufferFt":t.BUFFER, "computationCellSizeFt":t.CELL_FT, "displayCellSizeFt":5, "depthClickCellSizeFt":5,
              "quantization":"Ground and surface terrain use the same nearest 0.1 ft; raised wall crests and explicit pipe sills round upward.",
+             "travelDistanceFile":"travel.ft.i16.gz", "travelDistanceSha256":t.digest(out / "travel.ft.i16.gz"),
+             "travelDistanceBands":["surfaceFeet","possiblePipeFeet","openGateFeet"],
              "bands":["ground"] + LAYERS,"noData":MISSING,"unreachableThrough20Ft":UNREACHED,
              "calculationCells":int(valid.sum()),"displayPixels":int(mask.sum()),
              "boundaryCells":int(boundary.sum()),"boundarySource":t.WATER_SOURCE,

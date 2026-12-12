@@ -53,6 +53,23 @@ class Connectivity(unittest.TestCase):
         self.assertEqual(self.spill(z,endpoints={2:1})[0,2],15)
         self.assertEqual(self.spill(z,endpoints={2:90})[0,2],72)
 
+    def test_travel_follows_the_opening_and_the_optional_inlet(self):
+        head = np.array([[0, 70, 20], [0, 20, 20]], dtype="<i2")
+        core = np.array([[1, 0, 0], [0, 0, 0]], dtype="u1")
+        head.tofile(self.work/"entry.i16")
+        core.tofile(self.work/"coast.u8")
+        subprocess.run(["c++", "-std=c++17", "-O2", str(b.HERE/"travel.cpp"),
+                        "-o", str(self.work/"travel")], check=True)
+        def distances(inlets):
+            (self.work/"inlets.txt").write_text(inlets)
+            subprocess.run([str(self.work/"travel"), "3", "2", str(self.work/"entry.i16"),
+                            str(self.work/"coast.u8"), str(self.work/"inlets.txt"),
+                            str(self.work/"distance.i16")], check=True)
+            return np.fromfile(self.work/"distance.i16", dtype="<i2").reshape(2, 3)
+        self.assertEqual(distances("")[0, 2], 4)
+        self.assertEqual(distances("2 19\n")[0, 2], 0)
+        self.assertEqual(distances("2 80\n")[0, 2], 4)
+
     def test_single_pixel_cannot_borrow_depth_through_wall(self):
         g=np.full((b.t.SIDE,b.t.SIDE),-1.)
         fill=np.full((b.t.SIDE,b.t.SIDE),100,dtype=np.int16)
