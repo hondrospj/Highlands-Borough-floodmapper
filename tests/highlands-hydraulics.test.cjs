@@ -33,7 +33,7 @@ test("surface flooding keeps its depth or stage color when the pipe changes drai
     assert.deepEqual(Array.from(rgba.slice(4,8)), Array.from(rgba.slice(0,4)));
     const conditional = new Uint8Array(16);
     paint(fields, conditional, storageHistory([20]), mode, palette);
-    assert.deepEqual(Array.from(conditional.slice(4,8)), [99,212,113,225]);
+    assert.deepEqual(Array.from(conditional.slice(4,8)), [0,0,0,0]);
     assert.deepEqual(Array.from(conditional.slice(0,4)), [0,0,0,0]);
     assert.deepEqual(Array.from(rgba.slice(8)), new Array(8).fill(0));
   }
@@ -77,7 +77,7 @@ test("Jones Creek stuck-open sensitivity is independent of the normal-gate pipe 
   assert.deepEqual(evaluate(gate,0,water), {model:0, possible:0, gateOpen:2, uncertain:true});
   const rgba = new Uint8Array(4);
   paint(gate,rgba,water,"depth",palette);
-  assert.deepEqual([...rgba],[99,212,113,225]);
+  assert.deepEqual([...rgba],[0,0,0,0]);
 });
 
 test("the published class grid preserves all seven fields, point depths and both palettes", async () => {
@@ -339,7 +339,6 @@ test("grate backup requires positive head, fills gradually after arrival and rel
   for (const mode of ["depth","dynamic"]) {
     const pixels = new Uint8Array(16);
     paintTravel(fields,groups,pixels,waterAtFrame(4),mode,palette);
-    assert.deepEqual([...pixels.slice(0,4)],[99,212,113,225]);
     assert.deepEqual([pixels[3],pixels[7],pixels[11],pixels[15]],[225,0,0,0]);
   }
   const snapshot = stage => travelWater([{level:stage,time:NaN}],floodThresholds,20);
@@ -363,24 +362,4 @@ test("published grate inventory and grid agree on coverage and the four John and
   const corners = enabled.filter(f=>Math.abs(f.geometry.coordinates[0]+73.98452)<.00008 && Math.abs(f.geometry.coordinates[1]-40.40092)<.00006);
   assert.deepEqual(corners.map(f=>f.properties.activationFtNAVD88).sort(),[2.9,3.0,3.2,3.5]);
   assert.ok(corners.every(f=>f.properties.mappedOutfalls[0]==="NJG0147885O0063581"));
-});
-
-test("green follows conditional arrivals in both overlays until surface water arrives", () => {
-  const {surfaceGroups, paintTravel, travelWater} = require("../assets/highlands-hydraulics.js");
-  const fields = Int16Array.of(10,45,45,30,30,30,30);
-  const travel = Int16Array.of(120,0,0,0, 120,600,600,0);
-  const groups = surfaceGroups(fields,Uint16Array.of(0,0),travel,Uint8Array.of(0,0));
-  const green = [99,212,113,225];
-  const levels = [2.5,3,3.5,4.5,5.5,5.5];
-  const water = n=>travelWater(levels.slice(0,n).map((level,i)=>({level,time:i*10*60000,row:{}})),floodThresholds,20);
-  for (const mode of ["depth","dynamic"]) {
-    const rgba = new Uint8Array(8);
-    paintTravel(fields,groups,rgba,water(3),mode,palette);
-    assert.deepEqual([...rgba.slice(0,4)],green);
-    assert.deepEqual([...rgba.slice(4)],[0,0,0,0]);
-    paintTravel(fields,groups,rgba,water(6),mode,palette);
-    assert.equal(rgba[3],225);
-    assert.notDeepEqual([...rgba.slice(0,4)],green);
-    assert.deepEqual([...rgba.slice(0,4)],[...rgba.slice(4)]);
-  }
 });

@@ -14,6 +14,14 @@
     const parameter = getUsgsObservedParameterCd();
     if (!site || parameter !== '72279') return;
 
+    const nativeBubbleText = formatTimelineBubbleText;
+    formatTimelineBubbleText = entry => {
+      const time = nativeBubbleText(entry);
+      if (currentDataMode !== 'observed' || getTimelineIntervalMinutes() !== 15 ||
+          !(entry?.observationQuality === 'I' || entry?.isInterpolatedTimelineFrame)) return time;
+      return time + '<small style="display:block;font-size:10px;line-height:1.1">Interpolated</small>';
+    };
+
     const usesBucketMaxima = typeof buildObservedQuarterHourMaxima === 'function';
     let store;
     function currentStore() {
