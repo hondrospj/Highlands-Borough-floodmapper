@@ -701,8 +701,14 @@ function cloneStyleObject(value) {
       return next;
     }
 
+    function hasEsriVectorSupport() {
+      // The vector extension can register itself when its core request library failed to load.
+      const esri = window.L?.esri;
+      return typeof esri?.request === "function" && typeof esri?.Vector?.vectorTileLayer === "function";
+    }
+
     function makeEsriBuildingBasemapLayer(paneName = "basemapColorPane") {
-      if (!(window.L && L.esri && L.esri.Vector && L.esri.Vector.vectorTileLayer)) return null;
+      if (!hasEsriVectorSupport()) return null;
 
       const options = {
         pane: paneName,
@@ -715,7 +721,7 @@ function cloneStyleObject(value) {
     }
 
     function makeEsriBuildingForegroundLayer(paneName = "buildingsPane") {
-      if (!(window.L && L.esri && L.esri.Vector && L.esri.Vector.vectorTileLayer)) return null;
+      if (!hasEsriVectorSupport()) return null;
       const options = {
         pane: paneName,
         preserveDrawingBuffer: true,
@@ -5263,7 +5269,7 @@ function normalizeBoundaryRingsFromArcGIS(rings, sourceWkid = 3857) {
     // Bake the label styling into canvas tiles so PNG/GIF captures preserve it.
     function hasRoadLabelRenderer() {
       return typeof window.ShorelyRoadLabels?.createLayer === "function"
-        && typeof window.L?.esri?.Vector?.vectorTileLayer === "function";
+        && hasEsriVectorSupport();
     }
 
     // The live map keeps its soft gray style; exports can use stronger contrast.
