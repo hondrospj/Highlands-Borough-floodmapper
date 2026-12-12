@@ -102,7 +102,7 @@ test("the published class grid preserves all seven fields, point depths and both
 });
 
 const floodThresholds = {minor: 3.07, moderate: 4.07, major: 5.07};
-const historyAtHours = pairs => pairs.map(([hours, level]) => ({time: hours * 3600000, level, row: {}}));
+const historyAtHours = pairs => pairs.map(([hours, level]) => ({time: hours * 3600000, level, row: {surgeFt: 1}}));
 const waterAt = pairs => routedWater(historyAtHours(pairs), floodThresholds, 20);
 function near(actual, expected) {
   assert.ok(Math.abs(actual - expected) < 1e-8, `Expected ${expected}, got ${actual}`);
@@ -131,19 +131,19 @@ test("15- and 30-minute releases admit developed land in steps", () => {
   near(evaluate(street, 0, at(.25), false).model, .39);
 });
 
-test("the smooth ebb peaks at six hours, expires at eight and stops on a new rise", () => {
+test("surge drainage peaks at six hours, carries through the next rise and expires at eight", () => {
   const direct = Int16Array.of(10, 30, 30, 30, 30, 30, 30);
   const at = (crest, age, stage = 3.4) => waterAt([[-1, 3], [0, crest], [age, stage]]);
   for (const [crest, age, addition] of [[4.069,6,0], [4.07,3,.375], [4.07,6,.75],
       [5.069,6,.75], [5.07,6,1.5], [5.07,7,.75], [5.07,8,0]]) {
-    near(at(crest, age).ebb.addition, addition);
+    near((at(crest, age).lag?.addition || 0), addition);
   }
   near(evaluate(direct, 0, at(5.07, 6), true).model, 3.9);
   // A later rising limb does not restart the previous crest's release.
   const rising = waterAt([[-1, 3], [0, 5.07], [5, 3.2], [6, 3.4]]);
   assert.equal(rising.ebb, null);
-  near(evaluate(direct, 0, rising).model, 2.4);
-  assert.equal(waterAt([[0, 5.1], [6, 3.4]]).ebb.addition, 0, "No clock for a crest at the edge of history");
+  near(evaluate(direct, 0, rising).model, 3.9);
+  assert.equal(waterAt([[0, 5.1], [6, 3.4]]).lag, null, "No clock for a crest at the edge of history");
 });
 
 test("delayed water is limited by the crest, can stay behind a wall and cannot wet an unreached path", () => {
@@ -192,4 +192,25 @@ test("indexed painting preserves developed and undeveloped colors for the same c
     assert.deepEqual([...rgba], mode === "depth"
       ? [0,0,0,0,1,2,3,225] : [0,0,0,0,10,20,30,225]);
   }
+});
+
+test("surge at both ends of a continuous history is required for delayed drainage", () => {
+  const history = historyAtHours([[-1,3],[0,5.2],[3,3.3],[5,3.1],[6,3.4]]);
+  const model = () => routedWater(history, floodThresholds, 20);
+  near(model().lag.addition, 1.5);
+  history[1].row.tideMllwFt = history[1].level + 2.13;
+  assert.equal(model().lag, null);
+  delete history[1].row.tideMllwFt;
+  history.at(-1).row = {};
+  assert.equal(model().lag, null);
+  const {predictedTideFt} = require("../assets/highlands-hydraulics.js");
+  near(predictedTideFt(3 * 3600000, [[0,0,0],[360,4000,1]]), 2);
+  assert.equal(predictedTideFt(3 * 3600000, [[0,0,0],[600,4000,1]]), null);
+  const extrema = [[-360,3400,0],[0,6200,1],[360,3000,0]];
+  for (const sample of history) sample.row = {sourceStationId:"01407600"};
+  assert.equal(routedWater(history, floodThresholds, 20, extrema).lag, null, "forecast lacks an issued surge or tide");
+  for (const sample of history) sample.row.source = "usgs-iv-live";
+  near(routedWater(history, floodThresholds, 20, extrema).lag.addition, 1.5);
+  history.at(-1).row.sourceStationId = "other";
+  assert.equal(routedWater(history, floodThresholds, 20, extrema).lag, null);
 });

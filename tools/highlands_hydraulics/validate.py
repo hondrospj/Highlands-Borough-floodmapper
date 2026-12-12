@@ -36,6 +36,9 @@ def mark_checks(fields):
 
 def validate(out, work):
     manifest = json.loads((out/"manifest.json").read_text())
+    assert manifest["computationCellSizeFt"] == 1
+    assert t.digest(out/manifest["conditionedDemFile"]) == manifest["conditionedDemSha256"]
+    assert t.digest(out/"controls.index.gz") == manifest["indexedControlsSha256"]
     assert t.digest(out/"controls.i16.gz") == manifest["controlsSha256"]
     with gzip.open(out/"controls.i16.gz","rb") as f:
         fields = np.frombuffer(f.read(),dtype="<i2").reshape(t.HEIGHT,t.WIDTH,7)
@@ -85,9 +88,30 @@ def validate(out, work):
               "sandyGaugeSource":"https://pubs.usgs.gov/sir/2016/5085/sir20165085.pdf",
               "limitations":"No contemporaneous ebb time series or operation log was supplied for individual pipes, pumps or protected basins."}
     # Rerun exactly the same graph with only the supported wall modifications removed.
-    status = gdal.Open(str(work/"bulkhead_status_0p5ft.tif")).ReadAsArray()
+    status = gdal.Open(str(work/"bulkhead_status_1ft.tif")).ReadAsArray()
     physical = np.fromfile(work/"terrain.i16", dtype="<i2").reshape(t.SHAPE)
-    accepted = (status == 2) | (status == 3)
+    dem = gdal.Open(str(out/manifest["conditionedDemFile"]))
+    assert (dem.RasterYSize, dem.RasterXSize) == t.SHAPE and dem.GetGeoTransform() == t.GRID
+    assert dem.GetMetadataItem("VERTICAL_DATUM") == "NAVD88"
+    assert t.digest(out/manifest["wallStatusFile"]) == manifest["wallStatusSha256"]
+    profiles = json.loads((t.INPUTS/"crest-profiles.geojson").read_text())["features"]
+    profiles_checked = {}
+    for feature in profiles:
+        props = feature["properties"]
+        points = feature["geometry"]["coordinates"]
+        expected = props["crestFtNAVD88"]
+        status_code = 4 if props["evidence"] == "survey-profile" else 5
+        for xy, z in zip(points, expected, strict=True):
+            r, c = b.locate(xy)
+            assert status[r,c] == status_code, feature["id"]
+            pixel = dem.ReadAsArray(c,r,1,1).item()
+            # Each pixel takes the lowest profile sample crossing it. A steep
+            # profile can change by a few hundredths inside one horizontal foot.
+            assert pixel >= z - 0.12, (feature["id"], z, pixel)
+        profiles_checked[feature["id"]] = {"minimumFt":min(expected), "maximumFt":max(expected)}
+    result["engineeringProfileChecks"] = profiles_checked
+    assert np.all(np.isin(status, [0,1,2,3,4,5]))
+    accepted = status >= 2
     ground = gdal.Open(str(work/"bare_earth_navd88_ft.tif")).ReadAsArray()
     physical[accepted] = b.as_tenths(ground[accepted])
     bare_path = work/"validation-bare-terrain.i16"
@@ -97,7 +121,7 @@ def validate(out, work):
     wall = np.memmap(work/"surface.i16",dtype="<i2",mode="r",shape=t.SHAPE)
     if np.any(wall < bare):
         raise ValueError("Adding a crest lowered a surface spill stage")
-    result["halfFootCellsWithRaisedSurfaceSpill"] = int(np.count_nonzero(wall > bare))
+    result["oneFootCellsWithRaisedSurfaceSpill"] = int(np.count_nonzero(wall > bare))
     gate = json.loads((t.INPUTS/"pipes/sources.json").read_text())["jonesCreek"]
     location = b.locate(gate["landwardSample"])
     result["jonesCreekPoolFillNavd88Ft"] = {

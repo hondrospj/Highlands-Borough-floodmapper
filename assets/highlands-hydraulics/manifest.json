@@ -13,7 +13,7 @@
   ],
   "epsg": 6527,
   "domainBufferFt": 300,
-  "computationCellSizeFt": 0.5,
+  "computationCellSizeFt": 1.0,
   "displayCellSizeFt": 5,
   "depthClickCellSizeFt": 5,
   "quantization": "Ground and surface terrain use the same nearest 0.1 ft; raised wall crests and explicit pipe sills round upward.",
@@ -28,272 +28,302 @@
   ],
   "noData": -32768,
   "unreachableThrough20Ft": 32767,
-  "calculationCells": 280194677,
+  "calculationCells": 70048706,
   "displayPixels": 954872,
-  "boundaryCells": 25513,
+  "boundaryCells": 12763,
   "boundarySource": "https://mapsdep.nj.gov/arcgis/rest/services/Features/Hydrography/MapServer/33",
-  "bulkheadCells": 20383,
-  "raisedCells": 19992,
+  "bulkheadCells": 10640,
+  "raisedCells": 10419,
   "bulkheads": {
     "nativeLidarSupportM": 1,
     "shoreTestMhhwNavd88Ft": 2.41,
     "noaaSourceFeatures": 30,
     "njdepHistoricalSourceFeatures": 5,
-    "mappedFiniteCells": 29421,
-    "supportedCrestCells": 20383,
-    "raisedSurfaceCells": 19992,
-    "reportedStateWallCells": 2311,
-    "terrainProxyOnlyCells": 18072,
-    "gateAbutmentProxyCells": 119,
-    "gateAbutmentProxyNavd88Ft": 4.148,
+    "mappedFiniteCells": 15080,
+    "supportedCrestCells": 10640,
+    "raisedSurfaceCells": 10419,
+    "reportedStateWallCells": 652,
+    "terrainProxyOnlyCells": 9075,
+    "surveyProfileCells": 871,
+    "approximatePlanCrestCells": 42,
+    "gateAbutmentProxyCells": 60,
+    "gateAbutmentProxyNavd88Ft": 4.16,
     "orthoReviewedAdditionalOrUpdatedFeatures": 3,
-    "unresolvedMappedFiniteCells": 9038,
-    "individuallySurveyedCrestCells": 0,
+    "unresolvedMappedFiniteCells": 4440,
+    "mappedEngineeringProfiles": 5,
     "features": [
       {
         "id": "cusp-36281-1-1",
         "treatment": "mapped",
-        "mappedFiniteCells": 2282,
-        "supportedCells": 1361,
-        "unsupportedCells": 921
+        "mappedFiniteCells": 1136,
+        "supportedCells": 704,
+        "unsupportedCells": 432
       },
       {
         "id": "cusp-36282-1-1",
         "treatment": "mapped",
-        "mappedFiniteCells": 3465,
-        "supportedCells": 2560,
-        "unsupportedCells": 905
+        "mappedFiniteCells": 1734,
+        "supportedCells": 1283,
+        "unsupportedCells": 451
       },
       {
         "id": "cusp-36283-1-1",
         "treatment": "mapped",
-        "mappedFiniteCells": 4265,
-        "supportedCells": 3576,
-        "unsupportedCells": 689
+        "mappedFiniteCells": 2096,
+        "supportedCells": 1775,
+        "unsupportedCells": 321
       },
       {
         "id": "cusp-36284-1-1",
         "treatment": "mapped",
-        "mappedFiniteCells": 685,
-        "supportedCells": 383,
-        "unsupportedCells": 302
+        "mappedFiniteCells": 346,
+        "supportedCells": 195,
+        "unsupportedCells": 151
       },
       {
         "id": "cusp-36285-1-1",
         "treatment": "mapped",
-        "mappedFiniteCells": 76,
+        "mappedFiniteCells": 38,
         "supportedCells": 0,
-        "unsupportedCells": 76
+        "unsupportedCells": 38
       },
       {
         "id": "cusp-36286-1-1",
         "treatment": "mapped",
-        "mappedFiniteCells": 297,
-        "supportedCells": 193,
-        "unsupportedCells": 104
+        "mappedFiniteCells": 151,
+        "supportedCells": 98,
+        "unsupportedCells": 53
       },
       {
         "id": "cusp-36287-1-1",
         "treatment": "mapped",
-        "mappedFiniteCells": 908,
-        "supportedCells": 676,
-        "unsupportedCells": 232
+        "mappedFiniteCells": 464,
+        "supportedCells": 349,
+        "unsupportedCells": 115
       },
       {
         "id": "cusp-36288-1-1",
         "treatment": "mapped",
-        "mappedFiniteCells": 140,
-        "supportedCells": 124,
-        "unsupportedCells": 16
+        "mappedFiniteCells": 68,
+        "supportedCells": 60,
+        "unsupportedCells": 8
       },
       {
         "id": "cusp-38187-1-1",
         "treatment": "mapped",
-        "mappedFiniteCells": 1396,
-        "supportedCells": 1143,
-        "unsupportedCells": 253
+        "mappedFiniteCells": 697,
+        "supportedCells": 571,
+        "unsupportedCells": 126
       },
       {
         "id": "cusp-38188-1-1",
         "treatment": "mapped",
-        "mappedFiniteCells": 429,
-        "supportedCells": 256,
-        "unsupportedCells": 173
+        "mappedFiniteCells": 214,
+        "supportedCells": 133,
+        "unsupportedCells": 81
       },
       {
         "id": "cusp-38189-1-1",
         "treatment": "mapped",
-        "mappedFiniteCells": 949,
-        "supportedCells": 847,
-        "unsupportedCells": 102
+        "mappedFiniteCells": 472,
+        "supportedCells": 421,
+        "unsupportedCells": 51
       },
       {
         "id": "cusp-38191-1-1",
         "treatment": "mapped",
-        "mappedFiniteCells": 3041,
-        "supportedCells": 1778,
-        "unsupportedCells": 1263
+        "mappedFiniteCells": 1520,
+        "supportedCells": 899,
+        "unsupportedCells": 621
       },
       {
         "id": "cusp-157279-1-1",
         "treatment": "mapped",
-        "mappedFiniteCells": 30,
+        "mappedFiniteCells": 15,
         "supportedCells": 0,
-        "unsupportedCells": 30
+        "unsupportedCells": 15
       },
       {
         "id": "cusp-157280-1-1",
         "treatment": "mapped",
-        "mappedFiniteCells": 132,
-        "supportedCells": 114,
-        "unsupportedCells": 18
+        "mappedFiniteCells": 65,
+        "supportedCells": 57,
+        "unsupportedCells": 8
       },
       {
         "id": "cusp-157281-1-1",
         "treatment": "mapped",
-        "mappedFiniteCells": 346,
-        "supportedCells": 331,
-        "unsupportedCells": 15
+        "mappedFiniteCells": 172,
+        "supportedCells": 163,
+        "unsupportedCells": 9
       },
       {
         "id": "cusp-157282-1-1",
         "treatment": "mapped",
-        "mappedFiniteCells": 623,
-        "supportedCells": 422,
-        "unsupportedCells": 201
+        "mappedFiniteCells": 312,
+        "supportedCells": 213,
+        "unsupportedCells": 99
       },
       {
         "id": "cusp-157283-1-1",
         "treatment": "mapped",
-        "mappedFiniteCells": 47,
-        "supportedCells": 32,
-        "unsupportedCells": 15
+        "mappedFiniteCells": 24,
+        "supportedCells": 16,
+        "unsupportedCells": 8
       },
       {
         "id": "cusp-157284-1-1",
         "treatment": "mapped",
-        "mappedFiniteCells": 218,
-        "supportedCells": 18,
-        "unsupportedCells": 200
+        "mappedFiniteCells": 109,
+        "supportedCells": 10,
+        "unsupportedCells": 99
       },
       {
         "id": "cusp-157285-1-1",
         "treatment": "mapped",
-        "mappedFiniteCells": 993,
-        "supportedCells": 426,
-        "unsupportedCells": 567
-      },
-      {
-        "id": "cusp-157285-2-1",
-        "treatment": "usace-state",
-        "mappedFiniteCells": 1016,
-        "supportedCells": 1016,
-        "unsupportedCells": 0
+        "mappedFiniteCells": 492,
+        "supportedCells": 207,
+        "unsupportedCells": 285
       },
       {
         "id": "cusp-157286-1-1",
         "treatment": "mapped",
-        "mappedFiniteCells": 1312,
-        "supportedCells": 1036,
-        "unsupportedCells": 276
+        "mappedFiniteCells": 661,
+        "supportedCells": 526,
+        "unsupportedCells": 135
       },
       {
         "id": "cusp-157286-2-1",
         "treatment": "cove-critical",
-        "mappedFiniteCells": 1898,
+        "mappedFiniteCells": 954,
         "supportedCells": 0,
-        "unsupportedCells": 1898
+        "unsupportedCells": 954
       },
       {
         "id": "cusp-157286-3-1",
         "treatment": "mapped",
-        "mappedFiniteCells": 32,
-        "supportedCells": 32,
+        "mappedFiniteCells": 15,
+        "supportedCells": 15,
         "unsupportedCells": 0
       },
       {
         "id": "cusp-157286-4-1",
         "treatment": "usace-state",
-        "mappedFiniteCells": 1295,
-        "supportedCells": 1295,
+        "mappedFiniteCells": 652,
+        "supportedCells": 652,
         "unsupportedCells": 0
       },
       {
         "id": "cusp-157286-5-1",
         "treatment": "mapped",
-        "mappedFiniteCells": 82,
-        "supportedCells": 81,
-        "unsupportedCells": 1
+        "mappedFiniteCells": 39,
+        "supportedCells": 39,
+        "unsupportedCells": 0
       },
       {
         "id": "cusp-157419-1-1",
         "treatment": "mapped",
-        "mappedFiniteCells": 107,
-        "supportedCells": 46,
-        "unsupportedCells": 61
+        "mappedFiniteCells": 54,
+        "supportedCells": 23,
+        "unsupportedCells": 31
       },
       {
         "id": "cusp-157420-1-1",
         "treatment": "mapped",
-        "mappedFiniteCells": 152,
-        "supportedCells": 152,
+        "mappedFiniteCells": 77,
+        "supportedCells": 77,
         "unsupportedCells": 0
       },
       {
         "id": "cusp-157421-1-1",
         "treatment": "mapped",
-        "mappedFiniteCells": 160,
-        "supportedCells": 152,
-        "unsupportedCells": 8
+        "mappedFiniteCells": 79,
+        "supportedCells": 75,
+        "unsupportedCells": 4
       },
       {
         "id": "cusp-157422-1-1",
         "treatment": "mapped",
-        "mappedFiniteCells": 117,
-        "supportedCells": 104,
-        "unsupportedCells": 13
+        "mappedFiniteCells": 60,
+        "supportedCells": 53,
+        "unsupportedCells": 7
       },
       {
         "id": "cusp-157423-1-1",
         "treatment": "mapped",
-        "mappedFiniteCells": 423,
-        "supportedCells": 244,
-        "unsupportedCells": 179
+        "mappedFiniteCells": 209,
+        "supportedCells": 122,
+        "unsupportedCells": 87
       },
       {
         "id": "cusp-157424-1-1",
         "treatment": "mapped",
-        "mappedFiniteCells": 323,
-        "supportedCells": 272,
-        "unsupportedCells": 51
+        "mappedFiniteCells": 165,
+        "supportedCells": 138,
+        "unsupportedCells": 27
       },
       {
         "id": "cusp-157425-1-1",
         "treatment": "mapped",
-        "mappedFiniteCells": 542,
-        "supportedCells": 351,
-        "unsupportedCells": 191
+        "mappedFiniteCells": 268,
+        "supportedCells": 175,
+        "unsupportedCells": 93
       },
       {
         "id": "jones-creek-outlet",
         "treatment": "gated-headwall",
-        "mappedFiniteCells": 119,
-        "supportedCells": 119,
+        "mappedFiniteCells": 60,
+        "supportedCells": 60,
         "unsupportedCells": 0
       },
       {
         "id": "harborside-frontage",
         "treatment": "ortho-reviewed",
-        "mappedFiniteCells": 1038,
-        "supportedCells": 930,
-        "unsupportedCells": 108
+        "mappedFiniteCells": 514,
+        "supportedCells": 461,
+        "unsupportedCells": 53
       },
       {
         "id": "cedar-street-return",
         "treatment": "ortho-reviewed",
+        "mappedFiniteCells": 258,
+        "supportedCells": 166,
+        "unsupportedCells": 92
+      },
+      {
+        "id": "marine-place-east",
+        "treatment": "existing-profile",
         "mappedFiniteCells": 508,
-        "supportedCells": 321,
-        "unsupportedCells": 187
+        "supportedCells": 508,
+        "unsupportedCells": 0
+      },
+      {
+        "id": "veterans-north",
+        "treatment": "existing-profile",
+        "mappedFiniteCells": 267,
+        "supportedCells": 267,
+        "unsupportedCells": 0
+      },
+      {
+        "id": "veterans-south",
+        "treatment": "existing-profile",
+        "mappedFiniteCells": 96,
+        "supportedCells": 96,
+        "unsupportedCells": 0
+      },
+      {
+        "id": "north-street-higher-face",
+        "treatment": "existing-profile",
+        "mappedFiniteCells": 32,
+        "supportedCells": 32,
+        "unsupportedCells": 0
+      },
+      {
+        "id": "north-street-pvc",
+        "treatment": "existing-profile",
+        "mappedFiniteCells": 10,
+        "supportedCells": 10,
+        "unsupportedCells": 0
       }
     ]
   },
@@ -317,10 +347,16 @@
     "2022_USGS_NJ_18TWK8672_BareEarth_1mGrid.tif",
     "2022_USGS_NJ_18TWK8673_BareEarth_1mGrid.tif"
   ],
-  "conditionedDemSha256": "cddb5bf5fc033087f4857c403c1e0278697c7394b52a47f6480a2fe9fee8aa3c",
-  "controlsSha256": "c1e278d78325ba5b48885b2bb19525a1052ef5ff4984556764779453ff0a9a70",
-  "pixelsLoweredByGateScenarioFill": 1700,
+  "conditionedDemSha256": "5a3b6afef48e18ce05e5aadf758d8ebaaf93717e5b2a918ae5b68fd7619a0a6b",
+  "conditionedDemFile": "highlands_conditioned_navd88_ft.tif",
+  "wallStatusFile": "bulkhead_status_1ft.tif",
+  "wallStatusSha256": "207c9f1de20733dec9716258db5f65977b492576c63d433b3f194678e11e0f1d",
+  "nativeTerrainResolutionM": 1,
+  "demStorageIncrementFt": 0.01,
+  "indexedControlsSha256": "bf39fb20a738b22d7c8c507dee962cce40bcc477f40ed778c42b194436d3a24e",
+  "controlsSha256": "a4f5c29ae775afec85a1da2bec87f91fcf3c0ceba66c2b417ef7064fd0e3dd89",
+  "pixelsLoweredByGateScenarioFill": 1750,
   "pixelsLoweredByGateScenarioOutlet": 0,
-  "pixelsLoweredByPossiblePipeFill": 38314,
-  "pixelsLoweredByPossiblePipeOutlet": 44990
+  "pixelsLoweredByPossiblePipeFill": 37588,
+  "pixelsLoweredByPossiblePipeOutlet": 43825
 }

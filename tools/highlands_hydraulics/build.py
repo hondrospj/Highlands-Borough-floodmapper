@@ -1,9 +1,10 @@
-"""Build auditable half-foot surface and directed gravity-pipe controls for Highlands."""
+"""Build auditable one-foot surface and directed gravity-pipe controls for Highlands."""
 import argparse
 import gzip
 import json
 from pathlib import Path
 import subprocess
+from shutil import copyfile
 
 import numpy as np
 from osgeo import gdal, osr
@@ -21,7 +22,7 @@ HEAD_KEY = {"outlet": "outletStage", "openGateFill": "failedGateFill", "openGate
 def as_tenths(a, *, ceil=False):
     out = np.full(a.shape, MISSING, np.int16)
     ok = np.isfinite(a)
-    values = a[ok].astype(np.float64) * 10
+    values = np.rint(a[ok].astype(np.float64) * 100) / 10
     out[ok] = np.clip(np.ceil(values) if ceil else np.rint(values), -32767, 32766)
     return out
 
@@ -95,7 +96,7 @@ def pipe_seeds(records, ground, surface):
 
 
 def pool(ground, grids, mask):
-    """Select a real co-located half-foot sample within each five-foot display pixel.
+    """Select a real co-located one-foot sample within each five-foot display pixel.
 
     Earliest base activation wins, then lowest ground. Never splice a low point
     on one side of a wall to a spill threshold on the other. Upland ground is
@@ -143,24 +144,36 @@ def build(work, src, out):
     if src:
         ground = t.make_terrain(src, work)
     else:
-        ground = gdal.Open(str(work / "bare_earth_navd88_ft.tif")).ReadAsArray()
+        ds = gdal.Open(str(work / "bare_earth_navd88_ft.tif"))
+        if ds.GetGeoTransform() != t.GRID or (ds.RasterYSize, ds.RasterXSize) != t.SHAPE or not ds.GetSpatialRef().IsSame(t.srs(6527)):
+            raise ValueError("Cached terrain does not match the one-foot model grid")
+        ground = ds.ReadAsArray()
     ground[ground == t.NO_DATA] = np.nan
+    np.round(ground, 2, out=ground)
     wall_status = np.zeros(t.SHAPE, dtype=np.uint8)
     crest, bulk_audit = condition_bulkheads(ground, t.GRID, "EPSG:6527", status_out=wall_status)
-    status_path = work / "bulkhead_status_0p5ft.tif"
+    status_path = work / "bulkhead_status_1ft.tif"
     t.write_tif(status_path, wall_status, dtype=gdal.GDT_Byte, nodata=255)
     status_ds = gdal.Open(str(status_path), gdal.GA_Update)
-    status_ds.GetRasterBand(1).SetDescription("0 no mapped wall; 1 mapped, crest unresolved; 2 terrain-estimated crest; 3 documented nominal crest")
+    status_ds.GetRasterBand(1).SetDescription("0 no mapped wall; 1 mapped, crest unresolved; 2 terrain-estimated crest; 3 documented nominal crest; 4 survey profile; 5 approximate plan callout")
     status_ds = None
+    copyfile(status_path, out / status_path.name)
     del wall_status
     if crest.shape != ground.shape:
         raise ValueError("Bulkhead crest and terrain grids differ")
+    np.round(crest, 2, out=crest)
     valid = np.isfinite(ground)
     barrier = np.isfinite(crest) & valid
     raised = barrier & (crest > ground)
     routing = np.fmax(ground, crest)
     routing[~valid] = t.NO_DATA
-    t.write_tif(work / "highlands_conditioned_navd88_ft.tif", routing)
+    dem_path = out / "highlands_conditioned_navd88_ft.tif"
+    t.write_tif(dem_path, routing)
+    with gdal.Open(str(dem_path), gdal.GA_Update) as ds:
+        ds.SetMetadataItem("VERTICAL_DATUM", "NAVD88")
+        ds.SetMetadataItem("NATIVE_TERRAIN_SPACING", "1 metre")
+        ds.SetMetadataItem("MODEL_CELL_SPACING", "1 US survey foot")
+        ds.GetRasterBand(1).SetDescription("Ground with supported bulkhead and seawall crests, ft NAVD88")
     physical = np.empty(t.SHAPE, np.int16)
     for start in range(0, t.SHAPE[0], 128):
         tile = slice(start, start + 128)
@@ -203,7 +216,10 @@ def build(work, src, out):
              "boundaryCells":int(boundary.sum()),"boundarySource":t.WATER_SOURCE,
              "bulkheadCells":int(barrier.sum()),"raisedCells":int(raised.sum()),"bulkheads":bulk_audit,
              "pipes":pipe_audit,"terrainSourceFiles":[v["originalFilename"] for v in survey],
-             "conditionedDemSha256":t.digest(work / "highlands_conditioned_navd88_ft.tif"),
+             "conditionedDemSha256":t.digest(dem_path),
+             "conditionedDemFile":dem_path.name, "wallStatusFile":status_path.name,
+             "wallStatusSha256":t.digest(status_path), "nativeTerrainResolutionM":1, "demStorageIncrementFt":0.01,
+             "indexedControlsSha256":t.digest(out / "controls.index.gz"),
              "controlsSha256":t.digest(out / "controls.i16.gz"),
              "pixelsLoweredByGateScenarioFill":int(np.sum(mask & (controls[:,:,5] < controls[:,:,3]))),
              "pixelsLoweredByGateScenarioOutlet":int(np.sum(mask & (controls[:,:,6] < controls[:,:,4]))),

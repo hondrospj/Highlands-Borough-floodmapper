@@ -62,7 +62,7 @@ native=gdal.Open(str(work/'bulkhead_status_1ft.tif')).ReadAsArray()
 native=native[t.BUFFER:t.BUFFER+height*5,t.BUFFER:t.BUFFER+width*5]
 classes=native.reshape(height,5,width,5).max(axis=(1,3))
 overlay=np.zeros((height,width,4),np.uint8)
-for code,rgb in [(1,(170,105,33)), (2,(112,58,92)), (3,(24,52,55))]:
+for code,rgb in [(1,(170,105,33)), (2,(112,58,92)), (3,(24,52,55)), (4,(24,52,55)), (5,(24,52,55))]:
     shown=np.asarray(Image.fromarray((classes==code).astype(np.uint8)*255).filter(ImageFilter.MaxFilter(3)))>0
     overlay[shown]=[*rgb,255]
 def png_base64(im):

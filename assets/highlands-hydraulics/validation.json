@@ -1,80 +1,80 @@
 {
   "checkedRisingStages": 201,
-  "landDisplayPixels": 788408,
+  "landDisplayPixels": 788424,
   "unitOfAreaSqFt": 25,
   "comparisons": [
     {
       "stageFt": 3.0,
-      "legacyWetLandPixels": 6001,
-      "revisedSurfaceWetLandPixels": 3850,
+      "legacyWetLandPixels": 6012,
+      "revisedSurfaceWetLandPixels": 3611,
       "additionalPossibleBackflowPixels": 0,
-      "incrementalOpenGateWetLandPixels": 658,
-      "landPixelsLosingFlooding": 2596,
-      "landPixelsGainingFlooding": 445
+      "incrementalOpenGateWetLandPixels": 621,
+      "landPixelsLosingFlooding": 2768,
+      "landPixelsGainingFlooding": 367
     },
     {
       "stageFt": 4.0,
-      "legacyWetLandPixels": 16011,
-      "revisedSurfaceWetLandPixels": 13029,
-      "additionalPossibleBackflowPixels": 328,
-      "incrementalOpenGateWetLandPixels": 136,
-      "landPixelsLosingFlooding": 3744,
-      "landPixelsGainingFlooding": 762
+      "legacyWetLandPixels": 16027,
+      "revisedSurfaceWetLandPixels": 12627,
+      "additionalPossibleBackflowPixels": 310,
+      "incrementalOpenGateWetLandPixels": 125,
+      "landPixelsLosingFlooding": 4090,
+      "landPixelsGainingFlooding": 690
     },
     {
       "stageFt": 5.0,
-      "legacyWetLandPixels": 124033,
-      "revisedSurfaceWetLandPixels": 105759,
+      "legacyWetLandPixels": 124050,
+      "revisedSurfaceWetLandPixels": 104302,
       "additionalPossibleBackflowPixels": 0,
       "incrementalOpenGateWetLandPixels": 0,
-      "landPixelsLosingFlooding": 21578,
-      "landPixelsGainingFlooding": 3304
+      "landPixelsLosingFlooding": 22787,
+      "landPixelsGainingFlooding": 3039
     },
     {
       "stageFt": 6.0,
-      "legacyWetLandPixels": 186403,
-      "revisedSurfaceWetLandPixels": 180444,
-      "additionalPossibleBackflowPixels": 499,
+      "legacyWetLandPixels": 186420,
+      "revisedSurfaceWetLandPixels": 179485,
+      "additionalPossibleBackflowPixels": 459,
       "incrementalOpenGateWetLandPixels": 0,
-      "landPixelsLosingFlooding": 8430,
-      "landPixelsGainingFlooding": 2471
+      "landPixelsLosingFlooding": 9154,
+      "landPixelsGainingFlooding": 2219
     },
     {
       "stageFt": 8.0,
-      "legacyWetLandPixels": 276892,
-      "revisedSurfaceWetLandPixels": 272913,
+      "legacyWetLandPixels": 276908,
+      "revisedSurfaceWetLandPixels": 272348,
       "additionalPossibleBackflowPixels": 0,
       "incrementalOpenGateWetLandPixels": 0,
-      "landPixelsLosingFlooding": 5964,
-      "landPixelsGainingFlooding": 1985
+      "landPixelsLosingFlooding": 6566,
+      "landPixelsGainingFlooding": 2006
     },
     {
       "stageFt": 9.6,
-      "legacyWetLandPixels": 320550,
-      "revisedSurfaceWetLandPixels": 319913,
+      "legacyWetLandPixels": 320566,
+      "revisedSurfaceWetLandPixels": 319632,
       "additionalPossibleBackflowPixels": 0,
       "incrementalOpenGateWetLandPixels": 0,
-      "landPixelsLosingFlooding": 1449,
-      "landPixelsGainingFlooding": 812
+      "landPixelsLosingFlooding": 1652,
+      "landPixelsGainingFlooding": 718
     }
   ],
   "illustrativeTide": {
     "risingStageFt": 4.0,
     "precedingPeakFt": 5.5,
     "fallingStageFt": 4.0,
-    "wetLandPixelsOnRise": 13029,
-    "wetLandPixelsOnEbb": 82976,
-    "wetLandPixelsOnEbbWithPossiblePipes": 64545,
-    "wetLandPixelsOnEbbWithOpenGate": 64545,
-    "landPixelsWetOnlyOnEbb": 69947
+    "wetLandPixelsOnRise": 12627,
+    "wetLandPixelsOnEbb": 79708,
+    "wetLandPixelsOnEbbWithPossiblePipes": 61634,
+    "wetLandPixelsOnEbbWithOpenGate": 61634,
+    "landPixelsWetOnlyOnEbb": 67081
   },
   "sandyMarks": [
     {
       "id": 6143,
       "site": "NJMON07330",
       "observedWaterFt": 11.0,
-      "groundFt": 5.4,
-      "fillFt": 5.4,
+      "groundFt": 5.5,
+      "fillFt": 5.5,
       "wetAtSeaBrightSandyGaugePeak": true,
       "wetAtLocalHighWaterMark": true
     },
@@ -82,8 +82,8 @@
       "id": 6144,
       "site": "NJMON07331",
       "observedWaterFt": 10.9,
-      "groundFt": 5.5,
-      "fillFt": 5.5,
+      "groundFt": 5.6,
+      "fillFt": 5.6,
       "wetAtSeaBrightSandyGaugePeak": true,
       "wetAtLocalHighWaterMark": true
     },
@@ -119,10 +119,32 @@
   "sandyEvent": "Sea Bright gauge peak 9.56 ft NAVD88 vs local surveyed marks at two sites; checks wet locations, not fitted depths or timing.",
   "sandyGaugeSource": "https://pubs.usgs.gov/sir/2016/5085/sir20165085.pdf",
   "limitations": "No contemporaneous ebb time series or operation log was supplied for individual pipes, pumps or protected basins.",
-  "halfFootCellsWithRaisedSurfaceSpill": 123589,
+  "engineeringProfileChecks": {
+    "marine-place-east": {
+      "minimumFt": 10.34,
+      "maximumFt": 10.5
+    },
+    "veterans-north": {
+      "minimumFt": 4.38,
+      "maximumFt": 5.39
+    },
+    "veterans-south": {
+      "minimumFt": 3.48,
+      "maximumFt": 4.9
+    },
+    "north-street-higher-face": {
+      "minimumFt": 7.5,
+      "maximumFt": 7.5
+    },
+    "north-street-pvc": {
+      "minimumFt": 5.5,
+      "maximumFt": 5.5
+    }
+  },
+  "oneFootCellsWithRaisedSurfaceSpill": 41785,
   "jonesCreekPoolFillNavd88Ft": {
-    "surface": 3.4,
-    "possiblePipes": 3.4,
+    "surface": 3.6,
+    "possiblePipes": 3.6,
     "gateOpen": 2.1
   }
 }

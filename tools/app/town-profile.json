@@ -167,7 +167,8 @@
         "width": 1476,
         "height": 1638
       },
-      "hydraulicControlsPath": "./assets/highlands-hydraulics/controls.index.gz?v=2262f0b6980d"
+      "hydraulicControlsPath": "./assets/highlands-hydraulics/controls.index.gz?v=bf39fb20a738",
+      "tidePredictionsPath": "./assets/highlands-hydraulics/sea-bright-tides.json?v=ce0b1c756334"
     },
     "addressLookup": {
       "title": "Find a Highlands Address",

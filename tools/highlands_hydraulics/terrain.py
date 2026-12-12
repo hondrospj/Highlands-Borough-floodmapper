@@ -1,4 +1,4 @@
-"""Prepare buffered, half-foot NJ State Plane terrain and an independent tidal boundary."""
+"""Prepare buffered, one-foot NJ State Plane terrain and an independent tidal boundary."""
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -13,7 +13,7 @@ INPUTS = Path(__file__).resolve().parent / "inputs"
 NO_DATA = -9999.
 # The display grid is fixed by the mapper. Allow routes around the town line.
 WIDTH, HEIGHT, BUFFER = 1476, 1638, 300
-CELL_FT = 0.5
+CELL_FT = 1.0
 SIDE = int(5 / CELL_FT)
 PAD = int(BUFFER / CELL_FT)
 GRID = (629945. - BUFFER, CELL_FT, 0., 575195. + BUFFER, 0., -CELL_FT)

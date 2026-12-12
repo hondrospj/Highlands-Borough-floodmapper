@@ -48,7 +48,8 @@ def condition_bulkheads(ground_ft, geotransform, crs="EPSG:6527", status_out=Non
     means there is no supported additional crest at that cell. The calling
     surface solver should take fmax(ground, crest), preserving terrain nodata.
     Optional uint8 status_out receives 0 for background/nodata, 1 for unresolved
-    mapped cells, 2 for a terrain proxy, and 3 for the nominal USACE state wall.
+    mapped cells, 2 for a terrain proxy, 3 for the nominal USACE state wall, 4 for an existing survey profile,
+    and 5 for an approximate existing-condition plan callout.
     """
     geo = geotransform
     if len(geo) != 6 or geo[1] <= 0 or geo[5] >= 0 or geo[2] or geo[4]:
@@ -57,10 +58,12 @@ def condition_bulkheads(ground_ft, geotransform, crs="EPSG:6527", status_out=Non
         raise ValueError("Wall conditioning needs cell spacing at or below native 1 m")
     ground = np.asarray(ground_ft)
     crest = np.full(ground.shape, np.nan, dtype=np.float32)
-    inventory = json.loads(INVENTORY.read_text())["features"]
+    profiles = json.loads(INVENTORY.with_name("crest-profiles.geojson").read_text())["features"]
+    inventory = json.loads(INVENTORY.read_text())["features"] + profiles
     # Reduce repeat samples within a cell to the lowest supported crest.
     # A separately documented crest takes priority at a shared endpoint.
-    candidates = {"localTerrain": {}, "gateAbutments": {}, "reportedStateWall": {}}
+    candidates = {"localTerrain": {}, "gateAbutments": {}, "reportedStateWall": {},
+                  "planCallout": {}, "surveyProfile": {}}
     mapped = set()
     prior_review = []
     for feature in inventory:
@@ -72,7 +75,8 @@ def condition_bulkheads(ground_ft, geotransform, crs="EPSG:6527", status_out=Non
         xs, ys = transform("EPSG:4326", crs, vertex[:, 0], vertex[:, 1])
         supported_cells = set()
         feature_cells = set()
-        for x1, y1, x2, y2 in zip(xs, ys, xs[1:], ys[1:]):
+        station = 0.0
+        for j, (x1, y1, x2, y2) in enumerate(zip(xs, ys, xs[1:], ys[1:])):
             dx, dy = x2 - x1, y2 - y1
             length = math.hypot(dx, dy)
             if length <= 0:
@@ -83,11 +87,22 @@ def condition_bulkheads(ground_ft, geotransform, crs="EPSG:6527", status_out=Non
             x, y = np.linspace(x1, x2, count), np.linspace(y1, y2, count)
             floor, row, col = _sample(ground, x, y, geo)
             valid = np.isfinite(floor)
+            if info.get("replacedIntervalsFt"):
+                along = station + np.linspace(0, length, count)
+                for start, end in info["replacedIntervalsFt"]:
+                    valid &= (along < start) | (along > end)
+            station += length
             cells = row * ground.shape[1] + col
             feature_cells.update(cells[valid].tolist())
             if role == "cove-critical":
                 continue
-            if role == "usace-state":
+            if role == "existing-profile":
+                elevations = info["crestFtNAVD88"]
+                if len(elevations) != len(xs) or not np.all(np.isfinite(elevations)):
+                    raise ValueError(f"Invalid crest profile for {feature['id']}")
+                heights = np.linspace(elevations[j], elevations[j + 1], count)
+                mode = "surveyProfile" if info["evidence"] == "survey-profile" else "planCallout"
+            elif role == "usace-state":
                 heights = np.full(count, info["crestNavd88Ft"], dtype=np.float32)
                 mode = "reportedStateWall"
             elif role == "gated-headwall":
@@ -134,7 +149,8 @@ def condition_bulkheads(ground_ft, geotransform, crs="EPSG:6527", status_out=Non
         if status_out.dtype != np.uint8 or status_out.shape != ground.shape:
             raise ValueError("status_out must be a uint8 array with the terrain shape")
         status_out.fill(0)
-        for indices, code in [(mapped, 1), (accepted, 2), (candidates["reportedStateWall"], 3)]:
+        for indices, code in [(mapped, 1), (accepted, 2), (candidates["reportedStateWall"], 3),
+                              (candidates["planCallout"], 5), (candidates["surveyProfile"], 4)]:
             status_out.flat[np.fromiter(indices, dtype=np.intp)] = code
     raised = sum(float(crest.flat[i]) > float(ground.flat[i]) for i in accepted)
     report = {
@@ -143,11 +159,12 @@ def condition_bulkheads(ground_ft, geotransform, crs="EPSG:6527", status_out=Non
         "njdepHistoricalSourceFeatures": len({f["properties"]["originalFid"] for f in inventory if f["properties"]["source"] == "NJDEP Shore Type"}),
         "mappedFiniteCells": len(mapped), "supportedCrestCells": len(accepted), "raisedSurfaceCells": raised,
         "reportedStateWallCells": len(candidates["reportedStateWall"]),
-        "terrainProxyOnlyCells": len(accepted) - len(candidates["reportedStateWall"]),
+        "terrainProxyOnlyCells": len(accepted.difference(candidates["reportedStateWall"], candidates["planCallout"], candidates["surveyProfile"])),
+        "surveyProfileCells": len(candidates["surveyProfile"]), "approximatePlanCrestCells": len(candidates["planCallout"]),
         "gateAbutmentProxyCells": len(candidates["gateAbutments"]),
         "gateAbutmentProxyNavd88Ft": round(min(candidates["gateAbutments"].values()), 3) if candidates["gateAbutments"] else None,
         "orthoReviewedAdditionalOrUpdatedFeatures": sum(f["properties"]["source"] == "NJOGIS 2025 review" for f in inventory),
-        "unresolvedMappedFiniteCells": len(mapped - accepted), "individuallySurveyedCrestCells": 0,
+        "unresolvedMappedFiniteCells": len(mapped - accepted), "mappedEngineeringProfiles": len(profiles),
         "features": prior_review,
     }
     return crest, report

@@ -1,0 +1,255 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "id": "marine-place-east",
+      "properties": {
+        "site": "Marine Place East",
+        "role": "existing-profile",
+        "source": "https://highlandsnj.gov/wp-content/uploads/2025/02/Marine-Place-East-Plans.pdf",
+        "sheet": "C-202, existing survey base",
+        "evidence": "survey-profile",
+        "crestFtNAVD88": [
+          10.46,
+          10.44,
+          10.45,
+          10.45,
+          10.44,
+          10.46,
+          10.49,
+          10.49,
+          10.49,
+          10.49,
+          10.5,
+          10.44,
+          10.34
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -73.99051455,
+            40.40726315
+          ],
+          [
+            -73.99047183,
+            40.407245134
+          ],
+          [
+            -73.990314058,
+            40.407178598
+          ],
+          [
+            -73.990204831,
+            40.407132534
+          ],
+          [
+            -73.990129101,
+            40.407100596
+          ],
+          [
+            -73.990001913,
+            40.407046957
+          ],
+          [
+            -73.989897056,
+            40.407002736
+          ],
+          [
+            -73.98987895,
+            40.4069951
+          ],
+          [
+            -73.989827095,
+            40.406973333
+          ],
+          [
+            -73.989691021,
+            40.406916214
+          ],
+          [
+            -73.989532593,
+            40.406849711
+          ],
+          [
+            -73.989368333,
+            40.40678076
+          ],
+          [
+            -73.98924198,
+            40.40672772
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "veterans-north",
+      "properties": {
+        "site": "Veterans Park",
+        "role": "existing-profile",
+        "source": "https://highlandsnj.gov/wp-content/uploads/2024/07/240725_Permit-Set-Signed.pdf",
+        "sheet": "3, existing conditions",
+        "evidence": "survey-profile",
+        "crestFtNAVD88": [
+          5.39,
+          5,
+          4.85,
+          4.9,
+          4.38,
+          4.82,
+          4.93,
+          4.99,
+          4.76,
+          4.87,
+          4.93
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -73.982720002,
+            40.399635621
+          ],
+          [
+            -73.982707313,
+            40.399582498
+          ],
+          [
+            -73.982680908,
+            40.399530876
+          ],
+          [
+            -73.982647304,
+            40.399475908
+          ],
+          [
+            -73.982608136,
+            40.399411632
+          ],
+          [
+            -73.982577612,
+            40.399365972
+          ],
+          [
+            -73.982547774,
+            40.399319002
+          ],
+          [
+            -73.982507792,
+            40.399253906
+          ],
+          [
+            -73.982425118,
+            40.39919246
+          ],
+          [
+            -73.982376329,
+            40.399154132
+          ],
+          [
+            -73.982340604,
+            40.399126459
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "veterans-south",
+      "properties": {
+        "site": "Veterans Park",
+        "role": "existing-profile",
+        "source": "https://highlandsnj.gov/wp-content/uploads/2024/07/240725_Permit-Set-Signed.pdf",
+        "sheet": "3, existing conditions",
+        "evidence": "survey-profile",
+        "crestFtNAVD88": [
+          3.48,
+          4.84,
+          4.9,
+          4.57
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -73.982252061,
+            40.399061505
+          ],
+          [
+            -73.982192517,
+            40.399020452
+          ],
+          [
+            -73.982137514,
+            40.39898117
+          ],
+          [
+            -73.982077732,
+            40.398914951
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "north-street-higher-face",
+      "properties": {
+        "site": "North Street",
+        "role": "existing-profile",
+        "source": "https://highlandsnj.gov/public-notice-11-20-2026/",
+        "sheet": "Appendix B sheets 17 and 18",
+        "evidence": "approximate-plan-callout",
+        "crestFtNAVD88": [
+          7.5,
+          7.5
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -73.984231082,
+            40.403204675
+          ],
+          [
+            -73.984147027,
+            40.403181139
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "north-street-pvc",
+      "properties": {
+        "site": "North Street",
+        "role": "existing-profile",
+        "source": "https://highlandsnj.gov/public-notice-11-20-2026/",
+        "sheet": "Appendix B sheets 17 and 18",
+        "evidence": "approximate-plan-callout",
+        "crestFtNAVD88": [
+          5.5,
+          5.5
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -73.984093836,
+            40.403132774
+          ],
+          [
+            -73.984066084,
+            40.403123213
+          ]
+        ]
+      }
+    }
+  ]
+}

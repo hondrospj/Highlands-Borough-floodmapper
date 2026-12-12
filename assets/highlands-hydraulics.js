@@ -5,9 +5,9 @@
   const UNREACHABLE = 32767;
   const FIELDS = 7;
   const pipeNote = "Green marks locations where the pipe and gate assumptions change flood depth. Select a green location to compare surface flow, possible storm-drain connections, and those same connections with the Jones Creek tide gate stuck open.";
-  const baselineNote = "The baseline routes the tide over terrain and bulkheads. Some mapped wall heights are estimated from nearby terrain, and others remain unresolved. Green shows sensitivity to mapped pipes and the Jones Creek gate. Unmapped structures and unknown pump or valve operation can change flooding outside the green areas.";
+  const baselineNote = "The baseline routes the tide across a one-foot elevation grid that includes documented wall heights at Marine Place, Veterans Park and North Street. The map displays five-foot cells. Some mapped wall heights are estimated from nearby terrain, and others remain unresolved. Green shows sensitivity to mapped pipes and the Jones Creek gate. Unmapped structures and unknown pump or valve operation can change flooding outside the green areas.";
   const planeNote = "3D places all map colors at the gauge tide level. Green shows uncertain flooding. Select a location for the local depth of ponded water.";
-  const drainageNote = "As the tide rises, the map reduces the local water level on developed land. A low area fills only when the tide reaches its entry elevation. On the ebb, basins can retain water up to the outlet elevation, and a timed release can keep previously flooded areas wet. Both are bounded by water that reached the area. The model uses up to 25 hours of continuous readings or forecasts. Release timing is a modeling assumption.";
+  const drainageNote = "As the tide rises, the map reduces the local water level on developed land. A low area fills only when the tide reaches its entry elevation. On the ebb, basins can retain water up to the outlet elevation, and storm surge can keep previously flooded areas wet into the next rise. The adjustment peaks six hours after a moderate or major surge crest and expires at eight hours. Both are bounded by water that reached the area. The model uses up to 25 hours of continuous readings or forecasts. Release timing is a modeling assumption.";
 
   const HISTORY_HOURS = 25;
   const HOUR_MS = 3600000;
@@ -23,7 +23,7 @@
     return Math.max(0, minorWeight + 0.25 * moderateWeight);
   }
 
-  function ebbForHistory(history, thresholds) {
+  function ebbForHistory(history) {
     const current = history.at(-1);
     const epsilon = 0.025;
     const prior = history.slice(0, -1).reverse();
@@ -42,18 +42,79 @@
     const hours = (current.time - crest.time) / HOUR_MS;
     const timedCrest = sawAscent || crest.row.isOfficialCrestFrame ||
       (crest.row.isHistoricalCrestOnly && crest.row.crestTimeKnown);
-    const amplitude = crest.level >= thresholds.major ? 1.5 : crest.level >= thresholds.moderate ? 0.75 : 0;
-    const progress = hours <= 6 ? hours / 6 : (8 - hours) / 2;
-    const addition = timedCrest && hours > 0 && hours < 8 ? amplitude * progress ** 2 * (3 - 2 * progress) : 0;
-    return {level: crest.level, hours, timedCrest, addition};
+    return {level: crest.level, hours, timedCrest};
   }
 
-  function routedWater(history, thresholds, maximumStage) {
+  function predictedTideFt(time, extrema) {
+    const minute = time / 60000;
+    let left = 0, right = extrema.length;
+    while (left < right) {
+      const mid = (left + right) >>> 1;
+      if (extrema[mid][0] < minute) left = mid + 1;
+      else right = mid;
+    }
+    const before = extrema[left - 1], after = extrema[left];
+    if (after?.[0] === minute) return after[1] / 1000;
+    if (!before || !after || before[2] === after[2] || after[0] - before[0] > 540) return null;
+    const fraction = (minute - before[0]) / (after[0] - before[0]);
+    return (before[1] + (after[1] - before[1]) * (1 - Math.cos(Math.PI * fraction)) / 2) / 1000;
+  }
+
+  function localObservation(row) {
+    if (!row || row.isLewesSurrogate || missing(row)) return false;
+    if (!row.observedDate && !row.observationInterval && !row[NATIVE_HISTORY] &&
+        !String(row.source || "").startsWith("usgs-")) return false;
+    if (row?.sourceStationId) return String(row.sourceStationId) === "01407600";
+    return Boolean(row?.observedDate && row[NATIVE_HISTORY]?.some(r => r.sourceStationId === "01407600"));
+  }
+
+  function hasSurge(sample, extrema, navdOffset) {
+    const {row, level, time} = sample;
+    if (Number.isFinite(row?.tideMllwFt)) return level - navdOffset - row.tideMllwFt > 0.005;
+    if (Number.isFinite(row?.surgeFt)) return row.surgeFt > 0.005;
+    if (!extrema || !localObservation(row)) return false;
+    const tide = predictedTideFt(time, extrema);
+    return tide !== null && level - navdOffset - tide >= 0.5;
+  }
+
+  function surgeForHistory(history, thresholds, extrema, navdOffset) {
+    const current = history.at(-1);
+    if (history.length < 2 || !hasSurge(current, extrema, navdOffset)) return null;
+    const cutoff = current.time - 8 * HOUR_MS;
+    const lag = crest => {
+      if (crest.level < thresholds.moderate || crest.level <= current.level ||
+          !hasSurge(crest, extrema, navdOffset)) return null;
+      const hours = (current.time - crest.time) / HOUR_MS;
+      const u = hours <= 6 ? hours / 6 : (8 - hours) / 2;
+      const amplitude = crest.level >= thresholds.major ? 1.5 : 0.75;
+      return {level: crest.level, time: crest.time, hours, addition: amplitude * u * u * (3 - 2 * u)};
+    };
+    let low = current.level, high = null;
+    for (let i = history.length - 2; i >= 0; i--) {
+      const point = history[i];
+      if (high && point.level < high.level - 0.025) {
+        const found = lag(high);
+        if (found) return found;
+        high = null;
+        low = point.level;
+      }
+      if (!high && point.time <= cutoff) break;
+      low = Math.min(low, point.level);
+      if (point.level > low + 0.025 && (!high || point.level > high.level)) {
+        if (point.time <= cutoff) break;
+        high = point;
+      }
+    }
+    return high && (high.row.isOfficialCrestFrame || (high.row.isHistoricalCrestOnly && high.row.crestTimeKnown))
+      ? lag(high) : null;
+  }
+
+  function routedWater(history, thresholds, maximumStage, extrema = null, navdOffset = -2.13) {
     const exact = level => Math.min(maximumStage, level);
     const levels = history.map(sample => 10 * exact(sample.level));
     const water = storageHistory(levels);
     const stage = water.stage / 10;
-    const ebb = ebbForHistory(history, thresholds);
+    const ebb = ebbForHistory(history);
     const elapsed = ebb?.timedCrest ? ebb.hours : Infinity;
     let remaining = 1;
     if (ebb) {
@@ -64,12 +125,13 @@
     const admissionHead = 10 * (stage - remaining * fillingPenalty(stage, thresholds));
     const developedHeads = levels.map(level => level - 10 * fillingPenalty(level / 10, thresholds));
     const developedStorage = storageHistory(levels, developedHeads);
-    const crestLevel = ebb ? exact(ebb.level) : 0;
-    const delayedHead = water.stage + 10 * (ebb?.addition || 0);
+    const lag = surgeForHistory(history, thresholds, extrema, navdOffset);
+    const crestLevel = lag ? exact(lag.level) : 0;
+    const delayedHead = water.stage + 10 * (lag?.addition || 0);
     const developedCrestHead = 10 * (crestLevel - fillingPenalty(crestLevel, thresholds));
     const crest = 10 * crestLevel;
     return {
-      ...water, ebb, admissionHead,
+      ...water, ebb, lag, admissionHead,
       // A cache hit needs the same retention history, current admission and timed ebb.
       key: JSON.stringify([developedStorage.turns, admissionHead, Boolean(ebb), crest, delayedHead]),
       depth(ground, fill, outlet, developed) {
@@ -78,7 +140,7 @@
         if (developed && water.stage >= fill) {
           head = ebb && admissionHead > ground ? water.stage : admissionHead;
         }
-        if (ebb?.addition > 0 && crest >= fill) {
+        if (lag?.addition > 0 && crest >= fill) {
           head = Math.max(head, Math.min(delayedHead, developed ? developedCrestHead : crest));
         }
         return Math.max(0, head - ground);
@@ -278,7 +340,7 @@
   }
 
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = {storageHistory, timedHistory, routedWater, fillingPenalty, ebbForHistory,
+    module.exports = {storageHistory, timedHistory, routedWater, fillingPenalty, ebbForHistory, predictedTideFt, surgeForHistory,
       evaluate, paint, decodeGrid, decodeIndexedGrid, paintIndexed, NATIVE_HISTORY, CANONICAL_HISTORY};
     return;
   }
@@ -325,6 +387,19 @@
     };
     const thresholds = TOWN_CONFIG.thresholds.navd88;
     let loading, fields, indices, query, developedCells;
+    let extrema, tideRequest, retryTidesAfter = 0;
+    async function loadTides() {
+      if (extrema || Date.now() < retryTidesAfter) return;
+      if (!tideRequest) {
+        const url = new URL(TOWN_CONFIG.overlays.tidePredictionsPath, APP_BASE);
+        tideRequest = fetchJson(url.href, {timeoutMs: 6000}).then(data => {
+          if (data.station !== "8531804" || data.datum !== "MLLW" || !Array.isArray(data.extrema) || data.extrema.length < 2)
+            throw new Error("Invalid Sea Bright astronomical predictions");
+          extrema = data.extrema;
+        }).catch(() => { retryTidesAfter = Date.now() + 60000; }).finally(() => { tideRequest = null; });
+      }
+      await tideRequest;
+    }
     function fieldOffset(cell) { return (indices ? indices[cell] : cell) * FIELDS; }
     function load() {
       if (!loading) {
@@ -346,14 +421,14 @@
       const exact = getStageValue(entry) ?? stage;
       if (!Number.isFinite(exact)) return null;
       const history = timedHistory(entry, series, exact, getStageValue, entryTimeMs);
-      return routedWater(history, thresholds, MAX_STAGE);
+      return routedWater(history, thresholds, MAX_STAGE, extrema, TOWN_CONFIG.datums.navd88OffsetFromMllwFt);
     }
     const cache = new Map();
     let queue = Promise.resolve();
     async function overlay(mode, stage, phase, entry, series, isCurrent) {
+      await Promise.all([load(), localObservation(entry) ? loadTides() : null]);
       const water = waterLevels(stage, entry, series);
       if (!water) return null;
-      await load();
       if (isCurrent && !isCurrent()) return null;
       const key = mode + "|" + water.key;
       const render = async () => {
