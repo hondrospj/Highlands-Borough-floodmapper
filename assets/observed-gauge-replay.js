@@ -1,6 +1,7 @@
 // Add measured quarter-hour replay to the native hourly-maximum archive reader.
 (() => {
   const installNativeReader = installDailyObservationReader;
+  const hydraulicHistory = Symbol.for("highlands.nativeGaugeHistory");
   installDailyObservationReader = function () {
     installNativeReader();
     const nativeDate = ensureObservedArchiveForDate;
@@ -127,7 +128,7 @@
     ensureObservedArchiveForDate = async function (date) {
       const generation = archiveGeneration;
       const result = await nativeDate(date);
-      if (generation === archiveGeneration && (usesBucketMaxima || getTimelineIntervalMinutes() === 15)) {
+      if (generation === archiveGeneration) {
         await loadRange(date, date);
       }
       return result;
@@ -188,17 +189,25 @@
       quarter = value;
       try { return build(); } finally { quarter = previous; }
     }
+    function withGaugeHistory(day, rows) {
+      if (!day || day.isHistoricalCrestOnly || day.isLewesSurrogate || !rows.length) return rows;
+      const previous = getObservedDayRecord(addDaysToDateKey(day.date, -1));
+      const native = (previous ? quarterData(previous).readings : []).concat(quarterData(day).readings);
+      if (!native.length) return rows;
+      return rows.map(row => ({...row, [hydraulicHistory]: native}));
+    }
     getObservedSourceHoursForDay = (day, options) => {
       if (!quarter || !day || !needsDetail(day.date, day)) return nativeSource(day, options);
       const {slots, readings} = quarterData(day);
-      if (!options?.includeNativeLive) return applyObservedCrestToSource(day, slots);
-      if (usesBucketMaxima) return applyObservedCrestToSource(day, readings);
+      if (!options?.includeNativeLive) return withGaugeHistory(day, applyObservedCrestToSource(day, slots));
+      if (usesBucketMaxima) return withGaugeHistory(day, applyObservedCrestToSource(day, readings));
       const byTime = new Map(slots.map(row => [entryTimeMs(row), row]));
       for (const row of readings) byTime.set(entryTimeMs(row), row);
-      return applyObservedCrestToSource(day, Array.from(byTime.values()).sort((a, b) => entryTimeMs(a) - entryTimeMs(b)));
+      const chronological = Array.from(byTime.values()).sort((a, b) => entryTimeMs(a) - entryTimeMs(b));
+      return withGaugeHistory(day, applyObservedCrestToSource(day, chronological));
     };
     buildObservedCanonicalSeries = (day, date) => withCadence(quarter ?? (currentTimelineIntervalMinutes === 15),
-      () => nativeSeries(day, date));
+      () => withGaugeHistory(day, nativeSeries(day, date)));
     getQuarterHourExportEntries = (...args) => withCadence(true, () => nativeQuarterExport(...args));
     getDownloadFrameItems = scope => withCadence((scope || getDownloadScopeValue()) === 'current'
       ? getTimelineIntervalMinutes() === 15 : getDownloadIntervalValue() === '15min', () => nativeDownload(scope));

@@ -7,9 +7,84 @@
   const pipeNote = "Green marks locations where the pipe and gate assumptions change flood depth. Select a green location to compare surface flow, possible storm-drain connections, and those same connections with the Jones Creek tide gate stuck open.";
   const baselineNote = "The baseline routes the tide over terrain and bulkheads. Some mapped wall heights are estimated from nearby terrain, and others remain unresolved. Green shows sensitivity to mapped pipes and the Jones Creek gate. Unmapped structures and unknown pump or valve operation can change flooding outside the green areas.";
   const planeNote = "3D places all map colors at the gauge tide level. Green shows uncertain flooding. Select a location for the local depth of ponded water.";
-  const drainageNote = "A low area fills only when the tide reaches its entry elevation. On the ebb it can retain water above the tide until it drains to its outlet elevation. The model starts dry, uses up to 25 hours of continuous readings or forecasts in the selected series, and starts over after a gap. Ponding shows potential storage. Pipe capacities, pump schedules, and emptying times are unknown.";
+  const drainageNote = "As the tide rises, the map reduces the local water level on developed land. A low area fills only when the tide reaches its entry elevation. On the ebb, basins can retain water up to the outlet elevation, and a timed release can keep previously flooded areas wet. Both are bounded by water that reached the area. The model uses up to 25 hours of continuous readings or forecasts. Release timing is a modeling assumption.";
 
   const HISTORY_HOURS = 25;
+  const HOUR_MS = 3600000;
+  const NATIVE_HISTORY = Symbol.for("highlands.nativeGaugeHistory");
+  const CANONICAL_HISTORY = Symbol("highlands.canonicalTimeline");
+
+  // Same three-point curve and release fractions as Avalon. Heights are local
+  // NAVD88 feet here, with entry and outlet calculations in tenths of a foot.
+  function fillingPenalty(stage, {minor, moderate, major}) {
+    if (stage < minor || stage >= major) return 0;
+    const minorWeight = (stage - moderate) * (stage - major) / ((minor - moderate) * (minor - major));
+    const moderateWeight = (stage - minor) * (stage - major) / ((moderate - minor) * (moderate - major));
+    return Math.max(0, minorWeight + 0.25 * moderateWeight);
+  }
+
+  function ebbForHistory(history, thresholds) {
+    const current = history.at(-1);
+    const epsilon = 0.025;
+    const prior = history.slice(0, -1).reverse();
+    const trendLevel = current.nativeLevel ?? current.level;
+    const trend = prior.find(sample => Math.abs(sample.level - trendLevel) > epsilon);
+    if (!trend || trend.level < trendLevel) return null;
+    let crest = null, sawAscent = false;
+    for (const sample of prior) {
+      if (crest && sample.level < crest.level - epsilon) {
+        sawAscent = true;
+        break;
+      }
+      if (!crest || sample.level > crest.level) crest = sample;
+    }
+    if (!crest || crest.level <= current.level) return null;
+    const hours = (current.time - crest.time) / HOUR_MS;
+    const timedCrest = sawAscent || crest.row.isOfficialCrestFrame ||
+      (crest.row.isHistoricalCrestOnly && crest.row.crestTimeKnown);
+    const amplitude = crest.level >= thresholds.major ? 1.5 : crest.level >= thresholds.moderate ? 0.75 : 0;
+    const progress = hours <= 6 ? hours / 6 : (8 - hours) / 2;
+    const addition = timedCrest && hours > 0 && hours < 8 ? amplitude * progress ** 2 * (3 - 2 * progress) : 0;
+    return {level: crest.level, hours, timedCrest, addition};
+  }
+
+  function routedWater(history, thresholds, maximumStage) {
+    const exact = level => Math.min(maximumStage, level);
+    const levels = history.map(sample => 10 * exact(sample.level));
+    const water = storageHistory(levels);
+    const stage = water.stage / 10;
+    const ebb = ebbForHistory(history, thresholds);
+    const elapsed = ebb?.timedCrest ? ebb.hours : Infinity;
+    let remaining = 1;
+    if (ebb) {
+      if (elapsed <= 0.25) remaining = stage < thresholds.moderate ? 2 / 3 : 1 / 2;
+      else if (elapsed <= 0.5) remaining = stage < thresholds.moderate ? 1 / 3 : 0;
+      else remaining = 0;
+    }
+    const admissionHead = 10 * (stage - remaining * fillingPenalty(stage, thresholds));
+    const developedHeads = levels.map(level => level - 10 * fillingPenalty(level / 10, thresholds));
+    const developedStorage = storageHistory(levels, developedHeads);
+    const crestLevel = ebb ? exact(ebb.level) : 0;
+    const delayedHead = water.stage + 10 * (ebb?.addition || 0);
+    const developedCrestHead = 10 * (crestLevel - fillingPenalty(crestLevel, thresholds));
+    const crest = 10 * crestLevel;
+    return {
+      ...water, ebb, admissionHead,
+      // A cache hit needs the same retention history, current admission and timed ebb.
+      key: JSON.stringify([developedStorage.turns, admissionHead, Boolean(ebb), crest, delayedHead]),
+      depth(ground, fill, outlet, developed) {
+        if (fill === MISSING || fill === UNREACHABLE) return 0;
+        let head = developed ? developedStorage.surface(fill, outlet) : water.surface(fill, outlet);
+        if (developed && water.stage >= fill) {
+          head = ebb && admissionHead > ground ? water.stage : admissionHead;
+        }
+        if (ebb?.addition > 0 && crest >= fill) {
+          head = Math.max(head, Math.min(delayedHead, developed ? developedCrestHead : crest));
+        }
+        return Math.max(0, head - ground);
+      }
+    };
+  }
 
   // During any monotone interval, the endpoint produces the same storage as all
   // intermediate heads. On a falling limb its starting crest is retained as well.
@@ -26,17 +101,31 @@
 
   // Each routed threshold pair shares a hydraulic head across its grid cells.
   // Heights and tide levels are expressed in tenths of a foot until presentation.
-  function storageHistory(levels) {
-    const turns = compactLevels(levels);
-    const peak = Math.max(...turns), stage = turns[turns.length - 1], cache = new Map();
+  function storageHistory(levels, heads = null) {
+    // On developed land the penalty starts abruptly at minor. Keep a turn
+    // when either the raw tide or the effective local head changes direction.
+    const steps = [];
+    const source = heads ? levels : compactLevels(levels);
+    for (const [i, tide] of source.entries()) {
+      const head = heads?.[i] ?? tide;
+      const last = steps.at(-1), before = steps.at(-2);
+      if (last?.[0] === tide && last[1] === head) continue;
+      if (before) {
+        const direction = Math.sign(tide - last[0]);
+        if (direction && Math.sign(last[0] - before[0]) === direction &&
+            Math.sign(last[1] - before[1]) === direction && Math.sign(head - last[1]) === direction) steps.pop();
+      }
+      steps.push([tide, head]);
+    }
+    const peak = Math.max(...source), stage = source.at(-1), cache = new Map();
     function surface(fill, outlet) {
       if (fill === MISSING || fill === UNREACHABLE || fill > peak) return -Infinity;
-      if (stage >= fill && outlet <= fill) return stage;
+      if (!heads && stage >= fill && outlet <= fill) return stage;
       const key = (fill + 32768) * 65536 + outlet + 32768;
       if (cache.has(key)) return cache.get(key);
       let water = -Infinity;
-      for (const tide of turns) {
-        if (tide >= fill && water < tide) water = tide;
+      for (const [tide, head] of steps) {
+        if (tide >= fill && water < head) water = head;
         if (tide < water && outlet !== UNREACHABLE && outlet !== MISSING) {
           water = Math.min(water, Math.max(tide, outlet));
         }
@@ -44,50 +133,70 @@
       cache.set(key, water);
       return water;
     }
-    return {stage, peak, turns, surface};
+    return {stage, peak, turns: steps, surface};
   }
 
-  function hourlyLimit(row) {
+  function intervalMinutes(row) {
+    if (row?.observationInterval === "instantaneous") return 30;
     const minutes = Number(row?.timelineIntervalMinutes);
     if (minutes > 0 && minutes <= 60) return minutes;
     return row?.observationInterval === "15min" ? 15 : 60;
   }
 
   function missing(row) {
-    return !row || row.isDailyPeakOnly || row.isMissingObservedHour || row.isMissingTimelineFrame;
+    return !row || row.isDailyPeakOnly || row.isDailyMaximum || row.isMissingObservedHour || row.isMissingTimelineFrame;
   }
 
-  function eventHistory(entry, series, stage, levelOf, timeOf) {
-    if (missing(entry) || !Array.isArray(series) || !series.length) return [stage];
-    const time = timeOf(entry);
-    if (!Number.isFinite(time)) return [stage];
-    let index = series.indexOf(entry);
-    if (index < 0) index = series.findIndex(row => timeOf(row) === time && levelOf(row) === stage);
-    if (index < 0 || missing(series[index])) return [stage];
-    const levels = [stage];
-    let later = series[index], laterTime = time;
-    for (let i = index - 1; i >= 0; --i) {
-      const row = series[i];
-      if (missing(row)) break;
-      const water = levelOf(row), date = timeOf(row);
-      if (!Number.isFinite(water) || !Number.isFinite(date) || time - date > HISTORY_HOURS * 3600000) break;
-      const gap = laterTime - date;
-      if (gap <= 0 || gap > Math.max(hourlyLimit(row), hourlyLimit(later)) * 60000 + 1000) break;
-      if (later.sourceStationId && row.sourceStationId && later.sourceStationId !== row.sourceStationId) break;
-      if (later.observationEventId && row.observationEventId && later.observationEventId !== row.observationEventId) break;
-      levels.push(water);
-      later = row;
-      laterTime = date;
+  function timedHistory(entry, series, stage, levelOf, timeOf) {
+    const current = {row: entry, level: stage, time: entry ? timeOf(entry) : NaN};
+    if (missing(entry) || !Number.isFinite(current.time)) return [current];
+    const rows = new Map();
+    const native = entry[NATIVE_HISTORY] || [];
+    const nativeStart = native.length ? timeOf(native[0]) : Infinity;
+    const nativeEnd = native.length ? timeOf(native.at(-1)) : -Infinity;
+    const exact = native.find(row => timeOf(row) === current.time && Number.isFinite(levelOf(row)) &&
+      (!entry.sourceStationId || row.sourceStationId === entry.sourceStationId));
+    if (exact) current.nativeLevel = levelOf(exact);
+    for (const list of [entry.hydraulicAntecedents, series, entry[CANONICAL_HISTORY], native]) {
+      if (!Array.isArray(list)) continue;
+      for (const row of list) {
+        const time = timeOf(row);
+        if (!Number.isFinite(time) || time >= current.time || current.time - time > HISTORY_HOURS * HOUR_MS) continue;
+        // Inside the native record the actual readings establish the crest and
+        // outages. Time-bucket maxima cannot bridge a missing measurement.
+        if (list !== native && time >= nativeStart && time <= nativeEnd &&
+            !(entry.sourceStationId && row.sourceStationId && entry.sourceStationId !== row.sourceStationId)) continue;
+        rows.set(time, {row, time, level: levelOf(row)});
+      }
     }
-    return levels.reverse();
+    const history = [current];
+    let later = current, station = entry.sourceStationId, event = entry.observationEventId;
+    for (const sample of Array.from(rows.values()).sort((a, b) => b.time - a.time)) {
+      const {row, time, level} = sample;
+      if (missing(row) || !Number.isFinite(level)) break;
+      const gap = later.time - time;
+      const limits = [intervalMinutes(row), intervalMinutes(later.row)];
+      const maxGap = row.observationInterval === "instantaneous" || later.row.observationInterval === "instantaneous"
+        ? 30 : Math.min(...limits);
+      if (gap > maxGap * 60000 + 1000) break;
+      if (station && row.sourceStationId && station !== row.sourceStationId) break;
+      if (event && row.observationEventId && event !== row.observationEventId) break;
+      station ||= row.sourceStationId;
+      event ||= row.observationEventId;
+      history.push(sample);
+      later = sample;
+    }
+    return history.reverse();
   }
 
-  function evaluate(fields, offset, water) {
+  function evaluate(fields, offset, water, developed = false) {
     const ground = fields[offset];
     if (ground === MISSING) return null;
-    const model = Math.max(0, water.surface(fields[offset + 1], fields[offset + 2]) - ground);
-    const possible = Math.max(0, water.surface(fields[offset + 3], fields[offset + 4]) - ground);
-    const gateOpen = Math.max(0, water.surface(fields[offset + 5], fields[offset + 6]) - ground);
+    const depth = (fill, outlet) => water.depth ? water.depth(ground, fill, outlet, developed)
+      : Math.max(0, water.surface(fill, outlet) - ground);
+    const model = depth(fields[offset + 1], fields[offset + 2]);
+    const possible = depth(fields[offset + 3], fields[offset + 4]);
+    const gateOpen = depth(fields[offset + 5], fields[offset + 6]);
     return {model: model / 10, possible: possible / 10, gateOpen: gateOpen / 10,
       uncertain: Math.abs(model - possible) > 1e-6 || Math.abs(model - gateOpen) > 1e-6};
   }
@@ -98,19 +207,14 @@
     return i;
   }
 
-  function paint(fields, rgba, water, mode, palette) {
+  function paint(fields, rgba, water, mode, palette, developed = false, developedCells = null) {
     const {depthColors, depthBreaks, stageColors, thresholds, uncertain} = palette;
     for (let i = 0, p = 0; i < fields.length; i += FIELDS, p += 4) {
-      const ground = fields[i];
-      if (ground === MISSING) continue;
-      const model = Math.max(0, water.surface(fields[i + 1], fields[i + 2]) - ground);
-      const possible = Math.max(0, water.surface(fields[i + 3], fields[i + 4]) - ground);
-      const gateOpen = Math.max(0, water.surface(fields[i + 5], fields[i + 6]) - ground);
-      let color;
-      if (Math.abs(model - possible) > 1e-6 || Math.abs(model - gateOpen) > 1e-6) color = uncertain;
-      else if (model <= 1e-6) continue;
-      else if (mode === "depth") color = depthColors[band(model / 10, depthBreaks)];
-      else color = stageColors[band(fields[i + 1] / 10, thresholds)];
+      const result = evaluate(fields, i, water, developedCells ? developedCells[p / 4] : developed);
+      if (!result || (!result.uncertain && result.model <= 1e-8)) continue;
+      const color = result.uncertain ? uncertain : mode === "depth"
+        ? depthColors[band(result.model, depthBreaks)]
+        : stageColors[band(fields[i + 1] / 10, thresholds)];
       rgba[p] = color[0];
       rgba[p + 1] = color[1];
       rgba[p + 2] = color[2];
@@ -160,16 +264,52 @@
 
   // All cells in a class have identical ground and fill/outlet elevations for
   // every scenario. Evaluate each class once, then copy its exact RGBA bytes.
-  function paintIndexed(fields, indices, rgba, water, mode, palette) {
+  function paintIndexed(fields, indices, rgba, water, mode, palette, developedCells = null) {
     const colors = new Uint32Array(fields.length / FIELDS);
     paint(fields, new Uint8Array(colors.buffer), water, mode, palette);
+    const developed = new Uint32Array(colors.length);
+    if (developedCells) paint(fields, new Uint8Array(developed.buffer), water, mode, palette, true);
     const pixels = new Uint32Array(rgba.buffer, rgba.byteOffset, indices.length);
-    for (let i = 0; i < pixels.length; ++i) pixels[i] = colors[indices[i]];
+    if (developedCells) {
+      for (let i = 0; i < pixels.length; ++i) pixels[i] = (developedCells[i] ? developed : colors)[indices[i]];
+    } else {
+      for (let i = 0; i < pixels.length; ++i) pixels[i] = colors[indices[i]];
+    }
   }
 
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = {storageHistory, eventHistory, evaluate, paint, decodeGrid, decodeIndexedGrid, paintIndexed};
+    module.exports = {storageHistory, timedHistory, routedWater, fillingPenalty, ebbForHistory,
+      evaluate, paint, decodeGrid, decodeIndexedGrid, paintIndexed, NATIVE_HISTORY, CANONICAL_HISTORY};
     return;
+  }
+
+  const sampleTimeline = sampleCanonicalHydraulicSeries;
+  sampleCanonicalHydraulicSeries = function (entries, minutes) {
+    const result = sampleTimeline(entries, minutes);
+    if ((minutes ?? getTimelineIntervalMinutes()) === 60) {
+      for (const entry of result) entry[CANONICAL_HISTORY] = entries;
+    }
+    return result;
+  };
+
+  async function loadDevelopedCells(width, height) {
+    const url = new URL("./assets/hydraulic-penalty/HighlandsDevelopedMask5ft.png", APP_BASE);
+    const image = await getDrainageRasterImage(url.href);
+    if (!image || image.naturalWidth !== width || image.naturalHeight !== height) {
+      throw new Error("The Highlands developed-land mask does not match the flood grid.");
+    }
+    const canvas = document.createElement("canvas");
+    canvas.width = width; canvas.height = height;
+    try {
+      const ctx = canvas.getContext("2d", {willReadFrequently: true});
+      ctx.drawImage(image, 0, 0);
+      const pixels = ctx.getImageData(0, 0, width, height).data;
+      const mask = new Uint8Array(width * height);
+      for (let i = 0; i < mask.length; ++i) mask[i] = isDevelopedRasterPixel(pixels, 4 * i);
+      return mask;
+    } finally {
+      canvas.width = canvas.height = 0;
+    }
   }
 
   const originalFactory = createHydraulicCatalogAdapter;
@@ -183,15 +323,18 @@
       thresholds: [TOWN_CONFIG.thresholds.navd88.moderate, TOWN_CONFIG.thresholds.navd88.major],
       uncertain: [99, 212, 113]
     };
-    let loading, fields, indices, query;
+    const thresholds = TOWN_CONFIG.thresholds.navd88;
+    let loading, fields, indices, query, developedCells;
     function fieldOffset(cell) { return (indices ? indices[cell] : cell) * FIELDS; }
     function load() {
       if (!loading) {
         const url = new URL(TOWN_CONFIG.overlays.hydraulicControlsPath, APP_BASE);
-        loading = fetch(url).then(async response => {
+        const grid = fetch(url).then(async response => {
           if (url.pathname.endsWith(".index.gz")) ({fields, indices} = await decodeIndexedGrid(response, width * height));
           else fields = await decodeGrid(response, width * height);
-        })
+        });
+        loading = Promise.all([grid, loadDevelopedCells(width, height)])
+          .then(([, mask]) => { developedCells = mask; })
           .catch(error => { loading = null; throw error; });
       }
       return loading;
@@ -202,8 +345,8 @@
     function waterLevels(stage, entry, series) {
       const exact = getStageValue(entry) ?? stage;
       if (!Number.isFinite(exact)) return null;
-      const levels = eventHistory(entry, series, exact, getStageValue, entryTimeMs);
-      return storageHistory(levels.map(level => Math.min(MAX_STAGE, level) * 10));
+      const history = timedHistory(entry, series, exact, getStageValue, entryTimeMs);
+      return routedWater(history, thresholds, MAX_STAGE);
     }
     const cache = new Map();
     let queue = Promise.resolve();
@@ -212,7 +355,7 @@
       if (!water) return null;
       await load();
       if (isCurrent && !isCurrent()) return null;
-      const key = mode + "|" + water.turns.join(",");
+      const key = mode + "|" + water.key;
       const render = async () => {
         if (isCurrent && !isCurrent()) return null;
         if (cache.has(key)) {
@@ -226,8 +369,8 @@
         try {
           const ctx = canvas.getContext("2d");
           const raster = ctx.createImageData(width, height);
-          if (indices) paintIndexed(fields, indices, raster.data, water, mode, colors);
-          else paint(fields, raster.data, water, mode, colors);
+          if (indices) paintIndexed(fields, indices, raster.data, water, mode, colors, developedCells);
+          else paint(fields, raster.data, water, mode, colors, false, developedCells);
           ctx.putImageData(raster, 0, 0);
           const url = await canvasToDrainageObjectUrl(canvas);
           const record = {url, filename: "Highlands-" + mode + ".png", modelStageFt: water.stage / 10, reachedPeakFt: water.peak / 10};
@@ -251,8 +394,9 @@
       const point = latLngToWorldFilePixel(lat, lon, width, height);
       if (!point) return null;
       await load();
-      const offset = fieldOffset(point.y * width + point.x);
-      return fields[offset] === MISSING ? null : {offset, elevation: fields[offset] / 10};
+      const cell = point.y * width + point.x;
+      const offset = fieldOffset(cell);
+      return fields[offset] === MISSING ? null : {offset, elevation: fields[offset] / 10, developed: developedCells[cell] === 1};
     }
 
     const frameWaters = new WeakMap();
@@ -261,7 +405,7 @@
       if (!frame || !Number.isInteger(point?.offset) || !fields) return null;
       if (!frameWaters.has(frame)) frameWaters.set(frame, waterLevels(frame.stage, frame.entry, frame.series));
       const water = frameWaters.get(frame);
-      return water && evaluate(fields, point.offset, water);
+      return water && evaluate(fields, point.offset, water, point.developed);
     }
 
     // The shared road and parcel tools also use the coverage/ground channels of the point grid.
@@ -307,7 +451,8 @@
       let uncertain = 0;
       for (const [y, spans] of footprint.rows) for (const [start, end] of spans) {
         for (let x = start; x < end; ++x) {
-          const value = evaluate(fields, fieldOffset(y * width + x), water);
+          const cell = y * width + x;
+          const value = evaluate(fields, fieldOffset(cell), water, developedCells[cell] === 1);
           if (value?.uncertain) ++uncertain;
         }
       }

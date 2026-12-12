@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { gzipSync } = require("node:zlib");
-const { evaluate, eventHistory, storageHistory, paint, decodeGrid } = require("../assets/highlands-hydraulics.js");
+const { evaluate, timedHistory, routedWater, fillingPenalty, storageHistory, paint, decodeGrid, NATIVE_HISTORY, CANONICAL_HISTORY } = require("../assets/highlands-hydraulics.js");
 const fields = Int16Array.from([
   10, 50, 35, 50, 35, 50, 35,           // Basin behind a wall, spill at 3.5 ft.
   10, 50, 35, 15, 15, 15, 15,           // An open pipe would change entry and drainage.
@@ -38,7 +38,7 @@ test("the possible pipe can admit or drain water and both overlays flag the same
 function peak(stages, index, mutate = () => {}) {
   const rows = stages.map((level,i) => ({level, time: i * 900000, timelineIntervalMinutes: 15}));
   mutate(rows);
-  return Math.max(...eventHistory({...rows[index]}, rows, rows[index].level, r => r.level, r => r.time));
+  return Math.max(...timedHistory({...rows[index]}, rows, rows[index].level, r => r.level, r => r.time).map(sample => sample.level));
 }
 test("only the continuous history that precedes the selected sample can supply a peak", () => {
   assert.equal(peak([7,2,4,4,3,2], 5), 7);
@@ -65,7 +65,7 @@ test("outbound-only pipe never refills a basin during a sub-crest tide or small 
 });
 test("earlier storms outside the 25-hour history cannot wet a basin", () => {
   const rows=Array.from({length:28}, (_,i)=>({level:i===0 ? 8 : 2,time:i * 3600000,timelineIntervalMinutes:60}));
-  assert.equal(Math.max(...eventHistory(rows.at(-1),rows,2,r=>r.level,r=>r.time)),2);
+  assert.equal(Math.max(...timedHistory(rows.at(-1), rows, 2, r => r.level, r => r.time).map(sample => sample.level)),2);
 });
 
 test("Jones Creek stuck-open sensitivity is independent of the normal-gate pipe case", () => {
@@ -98,5 +98,98 @@ test("the published class grid preserves all seven fields, point depths and both
     paint(raw, original, water, mode, palette);
     paintIndexed(indexed.fields, indexed.indices, result, water, mode, palette);
     assert.deepEqual(result, original);
+  }
+});
+
+const floodThresholds = {minor: 3.07, moderate: 4.07, major: 5.07};
+const historyAtHours = pairs => pairs.map(([hours, level]) => ({time: hours * 3600000, level, row: {}}));
+const waterAt = pairs => routedWater(historyAtHours(pairs), floodThresholds, 20);
+function near(actual, expected) {
+  assert.ok(Math.abs(actual - expected) < 1e-8, `Expected ${expected}, got ${actual}`);
+}
+
+test("Avalon's developed-land curve uses Highlands' exact thresholds and local entry elevations", () => {
+  const knots = [[3.0699, 0], [3.07, 1], [4.07, .25], [5.07, 0]];
+  const connected = Int16Array.of(10, 20, 20, 20, 20, 20, 20);
+  for (const [stage, deduction] of knots) {
+    near(fillingPenalty(stage, floodThresholds), deduction);
+    const rising = waterAt([[-1, 1], [0, stage]]);
+    near(evaluate(connected, 0, rising, true).model, stage - 1 - deduction);
+    near(evaluate(connected, 0, rising, false).model, stage - 1);
+  }
+  const walled = Int16Array.of(12, 45, 45, 45, 45, 45, 45);
+  near(evaluate(walled, 0, waterAt([[-1, 2], [0, 4.49]]), true).model, 0);
+  assert.ok(evaluate(walled, 0, waterAt([[-1, 2], [0, 4.5]]), true).model > 0);
+});
+
+test("15- and 30-minute releases admit developed land in steps", () => {
+  const street = Int16Array.of(28, 28, 28, 28, 28, 28, 28);
+  const at = hours => waterAt([[-1, 3], [0, 3.8], [hours, 3.19]]);
+  near(evaluate(street, 0, at(.25), true).model, 0);
+  near(evaluate(street, 0, at(.5), true).model, .39);
+  near(evaluate(street, 0, at(.75), true).model, .39);
+  near(evaluate(street, 0, at(.25), false).model, .39);
+});
+
+test("the smooth ebb peaks at six hours, expires at eight and stops on a new rise", () => {
+  const direct = Int16Array.of(10, 30, 30, 30, 30, 30, 30);
+  const at = (crest, age, stage = 3.4) => waterAt([[-1, 3], [0, crest], [age, stage]]);
+  for (const [crest, age, addition] of [[4.069,6,0], [4.07,3,.375], [4.07,6,.75],
+      [5.069,6,.75], [5.07,6,1.5], [5.07,7,.75], [5.07,8,0]]) {
+    near(at(crest, age).ebb.addition, addition);
+  }
+  near(evaluate(direct, 0, at(5.07, 6), true).model, 3.9);
+  // A later rising limb does not restart the previous crest's release.
+  const rising = waterAt([[-1, 3], [0, 5.07], [5, 3.2], [6, 3.4]]);
+  assert.equal(rising.ebb, null);
+  near(evaluate(direct, 0, rising).model, 2.4);
+  assert.equal(waterAt([[0, 5.1], [6, 3.4]]).ebb.addition, 0, "No clock for a crest at the edge of history");
+});
+
+test("delayed water is limited by the crest, can stay behind a wall and cannot wet an unreached path", () => {
+  const split = Int16Array.of(10, 51, 45, 55, 45, 55, 45);
+  const ebb = waterAt([[-1, 3], [0, 5.2], [6, 4.8]]);
+  const depths = evaluate(split, 0, ebb, true);
+  near(depths.model, 4.2);
+  near(depths.possible, 0);
+  assert.equal(depths.uncertain, true);
+  near(evaluate(split, 0, waterAt([[-1, 3], [0, 5.2], [9, 3]])).model, 3.5);
+  const developed = Int16Array.of(15, 42, 25, 42, 25, 42, 25);
+  const moderate = waterAt([[-1, 3], [0, 4.22], [6, 4.1]]);
+  near(evaluate(developed, 0, moderate, true).model, 4.22 - fillingPenalty(4.22, floodThresholds) - 1.5);
+  near(evaluate(developed, 0, moderate, false).model, 2.72);
+});
+
+test("hourly playback keeps native crest timestamps, respects gaps and skips daily peaks as history", () => {
+  const row = (minutes, level, extras = {}) => ({time: minutes * 60000, level,
+    timelineIntervalMinutes: 60, sourceStationId: "01407600", ...extras});
+  const native = (minutes, level) => row(minutes, level, {observationInterval: "instantaneous"});
+  const rows = [row(-60, 4), row(0, 4.8), row(60, 3.7)];
+  const end = {...rows[2], [NATIVE_HISTORY]: [native(-6, 4.7), native(12, 5.09), native(24, 4.6), native(42, 4.1)]};
+  const read = e => timedHistory(e, rows, e.level, r => r.level, r => r.time);
+  assert.deepEqual(read(end).map(r => r.level), [4.7, 5.09, 4.6, 4.1, 3.7]);
+  const ebb = routedWater(read(end), floodThresholds, 20).ebb;
+  assert.equal(ebb.level, 5.09);
+  near(ebb.hours, .8);
+  assert.deepEqual(read({...end, [CANONICAL_HISTORY]: [row(45, null, {isMissingTimelineFrame: true})]}).map(r => r.level), [3.7]);
+  const placeholder = row(30, null, {isMissingTimelineFrame: true});
+  assert.deepEqual(read({...end, [CANONICAL_HISTORY]: [placeholder]}).map(r => r.level), read(end).map(r => r.level));
+  const outage = {...end, [NATIVE_HISTORY]: [native(12, 5.09), native(48, 4)]};
+  assert.deepEqual(read(outage).map(r => r.level), [4, 3.7]);
+  assert.deepEqual(read({...end, isDailyMaximum: true}).map(r => r.level), [3.7]);
+  assert.deepEqual(read({...end, sourceStationId: "other"}).map(r => r.level), [3.7]);
+});
+
+test("indexed painting preserves developed and undeveloped colors for the same control class", () => {
+  const {paintIndexed} = require("../assets/highlands-hydraulics.js");
+  const control = Int16Array.of(25, 25, 25, 25, 25, 25, 25);
+  const mask = Uint8Array.of(1, 0);
+  const rgba = new Uint8Array(8);
+  const water = waterAt([[-1, 2], [0, 3.07]]);
+  for (const mode of ["depth", "dynamic"]) {
+    rgba.fill(0);
+    paintIndexed(control, Uint16Array.of(0, 0), rgba, water, mode, palette, mask);
+    assert.deepEqual([...rgba], mode === "depth"
+      ? [0,0,0,0,1,2,3,225] : [0,0,0,0,10,20,30,225]);
   }
 });
