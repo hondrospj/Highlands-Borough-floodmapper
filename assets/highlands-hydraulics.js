@@ -289,28 +289,21 @@
 
     const legend = document.getElementById("legendBody");
     if (legend) {
-      const details = document.createElement("details");
-      details.className = "highlands-hydraulic-info";
-      const summary = document.createElement("summary");
-      summary.textContent = "Bulkheads, drains and map limits";
-      const info = document.createElement("p");
-      info.textContent = baselineNote + " " + planeNote;
-      details.append(summary, info);
       const viewNote = document.createElement("p");
       viewNote.className = "highlands-plane-note";
       viewNote.textContent = planeNote;
       const style = document.createElement("style");
-      style.textContent = ".highlands-hydraulic-info{font-size:.78rem;line-height:1.3;margin:.3rem 0}.highlands-hydraulic-info summary{cursor:pointer}.highlands-hydraulic-info p,.highlands-plane-note{margin:.35rem 0}.highlands-plane-note{display:none;font-size:.78rem;line-height:1.3}body[data-map-view-mode='3d'] .highlands-plane-note{display:block}";
+      style.textContent = ".highlands-plane-note{margin:.35rem 0;display:none;font-size:.78rem;line-height:1.3}body[data-map-view-mode='3d'] .highlands-plane-note{display:block}";
       document.head.append(style);
-      legend.append(details, viewNote);
+      legend.append(viewNote);
     }
     const gaugeStatus = formatNsiImpactStatus;
     formatNsiImpactStatus = (properties, stage) => gaugeStatus(properties, stage).replace("Current water is", "The gauge level is");
     const structureKey = document.querySelector("#structuralImpactsKey > span");
     if (structureKey) structureKey.textContent = "Markers compare the gauge level with floor elevations. Close means 6 in below to 1.2 in above the floor.";
     HELP_COPY.layers.body += "<p>Structural markers compare the gauge level with floor elevations. Use Flood Depth for local routing and ponding.</p>";
-    HELP_COPY.depthLegend.body = "<p>Blue shows modeled water depth above ground. Darker blue means deeper water.</p><p>" + pipeNote + "</p><p>" + baselineNote + "</p><p>" + drainageNote + "</p>";
-    HELP_COPY.stageLegend.body = "<p>Stage colors classify each wet cell by the tide needed to reach it through a connected path. A basin can remain wet below that tide during ebb.</p><p>" + pipeNote + "</p><p>" + baselineNote + "</p>";
+    HELP_COPY.depthLegend.body = "<p>Blue shows modeled water depth above ground. Darker blue means deeper water.</p><p>" + pipeNote + "</p><p>" + baselineNote + "</p><p>" + drainageNote + "</p><p>" + planeNote + "</p>";
+    HELP_COPY.stageLegend.body = "<p>Stage colors classify each wet cell by the tide needed to reach it through a connected path. A basin can remain wet below that tide during ebb.</p><p>" + pipeNote + "</p><p>" + baselineNote + "</p><p>" + planeNote + "</p>";
     HELP_COPY.overlay.body += "<p>" + drainageNote + "</p><p>" + planeNote + "</p>";
     buildNotes = raw => raw > MAX_STAGE ? "The hydraulic model is limited to " + MAX_STAGE + " ft NAVD88." : "";
     return {...shared, getHydraulicOverlayRecord: overlay, getHydraulicQueryGrid: getDepthQueryGrid, sample,

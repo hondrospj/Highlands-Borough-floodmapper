@@ -1,0 +1,56 @@
+/* Persistent selection status, separate from temporary notifications. */
+#floodFrameStatus {
+  position: fixed;
+  left: 50%;
+  bottom: var(--flood-status-bottom, 190px);
+  transform: translateX(-50%);
+  width: min(540px, calc(100vw - 40px));
+  box-sizing: border-box;
+  padding: 9px 13px;
+  border: 1px solid rgba(255,255,255,.3);
+  border-radius: 10px;
+  background: #162235;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+  z-index: 1500;
+  pointer-events: none;
+}
+#floodFrameStatus[hidden] { display: none !important; }
+#floodFrameStatus[data-state="error"] { background: #631f26; }
+
+/* Keep the notice above the dock, with room for the floating reading when possible. */
+@media (max-height: 360px) {
+  html.county-compact #floodFrameStatus {
+    bottom: clamp(calc(var(--phone-dock-edge, 114px) + 8px),
+      calc(var(--phone-dock-edge, 114px) + 48px), calc(100dvh - var(--phone-popup-top, 66px) - 28px));
+    width: min(440px, calc(100vw - 32px));
+    padding: 5px 8px;
+    font-size: 12px;
+    line-height: 1.25;
+    z-index: 6150;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 280px) and (min-width: 500px) {
+  html.county-compact[data-nww-phone] #floodFrameStatus {
+    --notice-dock-margin: max(0px, calc((100vw - var(--cm-left, 8px) - var(--cm-right, 8px) - var(--phone-dock-max, 650px)) / 2));
+    top: var(--phone-popup-top, 66px);
+    bottom: auto;
+    left: calc(var(--cm-left, 8px) + var(--notice-dock-margin) + var(--phone-reading-width, 180px) + 18px);
+    right: calc(var(--cm-right, 8px) + var(--notice-dock-margin) + 8px);
+    width: auto;
+    max-height: calc(100dvh - var(--phone-popup-top, 66px) - var(--phone-dock-edge, 114px) - 4px);
+    overflow: auto;
+    overflow-wrap: anywhere;
+    overscroll-behavior: contain;
+    padding: 4px 8px;
+    transform: none;
+  }
+
+  html.county-compact[data-nww-phone] #floodFrameStatus[tabindex="0"] {
+    pointer-events: auto;
+  }
+}
