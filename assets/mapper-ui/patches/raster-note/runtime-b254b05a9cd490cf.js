@@ -4336,12 +4336,152 @@ function setDatumHelpOpen(isOpen) {
       }
     }
 
-    function preloadAroundHour(index) {
-      // Full-resolution composites are loaded only for the selected frame.
+    let dateWarmup = null;
+    let dateWarmTimer = null;
+    let dateWarmIdle = null;
+    let dateWarmRequest = null;
+
+    // Normal navigation always owns the next request. Keep completed work only
+    // while its exact source series and overlay are still selected.
+    function interruptDateWarmup() {
+      clearTimeout(dateWarmTimer);
+      if (dateWarmIdle != null) window.cancelIdleCallback(dateWarmIdle);
+      dateWarmTimer = dateWarmIdle = null;
+      dateWarmRequest?.abort();
     }
 
-    function scheduleOverlayCatalogWarmup(index) {
-      // The selected frame is loaded on demand by the map renderer.
+    function warmDateKey(entry) {
+      if (entry?.returnIntervalYears) return formatTimelineDayLabel(entry);
+      return entry?.observedDate || getExportDayKeyFromDate(getEntryESTDate(entry));
+    }
+
+    function orderDateWarmSlots(job, index) {
+      job.days ||= job.timeline.map(warmDateKey);
+      const otherDays = currentDataMode === "forecast" || currentDataMode === "return-interval";
+      const same = [], rest = [];
+      for (let distance=1; distance < job.timeline.length; distance++) {
+        for (const i of [index+distance,index-distance]) {
+          const entry = job.timeline[i];
+          if (!entry || job.done.has(i)) continue;
+          if (job.days[i] === job.day) same.push(i);
+          else if (otherDays) rest.push(i);
+        }
+      }
+      job.pending = same.concat(rest);
+    }
+
+    function scheduleDateWarmSlot(job, delay = 550) {
+      if (dateWarmTimer != null || dateWarmIdle != null || dateWarmRequest ||
+          job !== dateWarmup || (job.orderFrom == null && !job.pending.length) || document.hidden) return;
+      dateWarmTimer = setTimeout(() => {
+        dateWarmTimer = null;
+        if (typeof window.requestIdleCallback === "function") {
+          dateWarmIdle = window.requestIdleCallback(() => {
+            dateWarmIdle = null;
+            runDateWarmSlot(job);
+          }, {timeout: 1600});
+        } else runDateWarmSlot(job);
+      }, delay);
+    }
+
+    async function runDateWarmSlot(job) {
+      if (job !== dateWarmup || document.hidden || playTimer ||
+          job.token !== lastRenderToken || job.generation !== selectionGeneration || floodFrameState !== "ready") return;
+      if (exportInProgress || navigator.scheduling?.isInputPending?.()) {
+        scheduleDateWarmSlot(job);
+        return;
+      }
+      if (job.orderFrom != null) {
+        orderDateWarmSlots(job,job.orderFrom);
+        job.orderFrom = null;
+      }
+      const index = job.pending.shift(), entry = job.timeline[index];
+      if (!entry) return;
+      const controller = new AbortController();
+      dateWarmRequest = controller;
+      const timeout = setTimeout(() => controller.abort(),8000);
+      const alive = () => !document.hidden && !playTimer && !exportInProgress && !controller.signal.aborted && job === dateWarmup &&
+        job.token === lastRenderToken && job.generation === selectionGeneration &&
+        job.timeline === currentSeriesHours && job.raw === currentRawSeriesHours && job.mode === currentOverlayMode;
+      try {
+        const stage = getOverlayStage(getStageValue(entry));
+        if (stage != null && alive()) {
+          const asset = job.mode === "depth" && getPhysicsAssetForEntry(entry);
+          const phase = getHydraulicPhaseForEntry(entry,index,job.timeline);
+          if (asset) {
+            const url = getPhysicsDisplayRecord(asset,job.mode)?.url;
+            if (url) await warmFloodAsset(url,job,controller.signal);
+          } else {
+            await warmTownFrame(job,entry,stage,phase,controller.signal,alive);
+          }
+        }
+        if (alive()) job.done.add(index);
+      } catch {
+        // A selected frame retains its normal resolver and retry policy.
+      } finally {
+        clearTimeout(timeout);
+        dateWarmRequest = null;
+        if (dateWarmup) scheduleDateWarmSlot(dateWarmup);
+      }
+    }
+
+    async function warmFloodAsset(url,job,signal) {
+      if (job.urls.has(url)) return;
+      const response = await fetch(url,{signal,priority:"low",mode:"cors",cache:"default"});
+      if (!response.ok) { await response.body?.cancel(); return; }
+      // Read through to the HTTP cache without creating full-size decoded images.
+      if (response.body) {
+        const reader = response.body.getReader();
+        try { while (!(await reader.read()).done) {} } finally { reader.releaseLock(); }
+      } else await response.arrayBuffer();
+      if (!signal.aborted) job.urls.add(url);
+    }
+
+    function preloadAroundHour(index) {
+      interruptDateWarmup();
+      const timeline = currentSeriesHours, raw = currentRawSeriesHours, mode = currentOverlayMode;
+      const day = warmDateKey(timeline[index]);
+      let job = dateWarmup;
+      if (!job || job.timeline !== timeline || job.raw !== raw || job.mode !== mode) {
+        if (job) for (const saved of job.records.values()) saved.release();
+        job = dateWarmup = {timeline,raw,mode,day,done:new Set(),urls:new Set(),records:new Map(),bytes:0,pending:[]};
+      }
+      job.day = day;
+      job.token = lastRenderToken;
+      job.generation = selectionGeneration;
+      job.done.add(index);
+      job.pending = [];
+      job.orderFrom = null;
+      if (playTimer || navigator.connection?.saveData || !day) return;
+      job.orderFrom = index;
+      scheduleDateWarmSlot(job);
+    }
+
+    function scheduleOverlayCatalogWarmup(index) { preloadAroundHour(index); }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) interruptDateWarmup();
+      else if (floodFrameState === "ready" && currentSeriesHours[currentHourIndex]) preloadAroundHour(currentHourIndex);
+    });
+    async function warmTownFrame(job,entry,stage,phase,signal,alive) {
+      // All Highlands times share one grid. Save the resulting encoded PNG;
+      // expansion into a full decoded map image is reserved for selection.
+      const record = await getHydraulicOverlayRecord(job.mode,stage,phase,entry,job.raw,alive);
+      if (!record?.url || !alive() || job.records.has(entry)) return;
+      const bytes = floodCompositeBlobSizes.get(record.url) || 256 * 1024;
+      job.records.set(entry,{record,bytes,release:retainRasterObjectUrl(record.url)});
+      job.bytes += bytes;
+      while (job.bytes > 32*1024*1024 || job.records.size > 400) {
+        const [first,saved] = job.records.entries().next().value;
+        saved.release();
+        job.bytes -= saved.bytes;
+        job.records.delete(first);
+      }
+    }
+
+    function getDateWarmRecord(mode,entry,series) {
+      if (!dateWarmup || mode !== dateWarmup.mode || series !== dateWarmup.raw) return null;
+      return dateWarmup.records.get(entry)?.record || null;
     }
 
     function scheduleHistoricalTopTideWarmup() {
@@ -4965,12 +5105,14 @@ function normalizeBoundaryRingsFromArcGIS(rings, sourceWkid = 3857) {
     function markInitialFloodFrameReady() {
       if (document.body.dataset.initialFloodFrame === "ready") return;
       document.body.dataset.initialFloodFrame = "ready";
+      scheduleStartupTasks();
       document.body.dataset.initialFloodFrameReadyAt = performance.now().toFixed(1);
     }
 
     function markInitialFloodFrameFailed() {
       if (document.body.dataset.initialFloodFrame === "ready") return;
       document.body.dataset.initialFloodFrame = "failed";
+      scheduleStartupTasks();
       document.body.dataset.initialFloodFrameReadyAt = performance.now().toFixed(1);
     }
 
@@ -8838,6 +8980,7 @@ function findClosestExportEntryForSlot(entries, slotMs, usedKeys = new Set(), to
     }
 
     function cancelPendingFloodFrame(invalidate = true) {
+      interruptDateWarmup();
       if (invalidate) ++lastRenderToken;
       cancelTimelineSelection();
       requestedTimelineSelection = null;
@@ -9934,8 +10077,6 @@ function formatSelectedObservedDate(dateStr) {
       btn.type = "button";
       btn.className = options.extraClass ? `top-tide-item ${options.extraClass}` : "top-tide-item";
       btn.dataset.floodDate = event.dateKey || "";
-      btn.addEventListener("pointerenter", () => prefetchRankedFlood(event), {once: true});
-      btn.addEventListener("focus", () => prefetchRankedFlood(event), {once: true});
       btn.dataset.sourceType = event.sourceType || "unknown";
       if (event.surrogateSource) btn.dataset.surrogateSource = event.surrogateSource;
       btn.classList.toggle("active", currentViewType === "top-tide" && currentTopTideIndex === idx);
@@ -10214,6 +10355,7 @@ function formatSelectedObservedDate(dateStr) {
           match = await prepared.record;
         }
         if (token !== lastRenderToken) return;
+        if (!match) match = getDateWarmRecord(mode,entry,series);
         if (!match) match = await getHydraulicOverlayRecord(mode, stageValue, phase, entry, series,
           () => token === lastRenderToken);
         if (token !== lastRenderToken) return;
@@ -10364,6 +10506,7 @@ function formatSelectedObservedDate(dateStr) {
     }
 
     async function renderHour(index, { playback = null, observedSelection = null, forecastSelection = null } = {}) {
+      interruptDateWarmup();
       cancelTimelineSelection();
       const previousSeries = currentSeriesHours;
       const preparedSelection = forecastSelection || observedSelection;
@@ -11480,14 +11623,14 @@ function populateCalendarSelectors() {
 
       if (!playback) {
         commit();
-        await renderCalendar();
-        if (generation !== selectionGeneration || token !== lastRenderToken) return false;
       } else if (!series[index]) {
         return failPlaybackDay();
       }
       const observedSelection = playback ? { series, rawSeries, commit } : null;
       const rendered = await renderHour(index, { playback, observedSelection });
       if (rendered === false || generation !== selectionGeneration) return false;
+      if (!playback) await renderCalendar();
+      if (generation !== selectionGeneration) return false;
       renderTopTides();
       } finally {
         if (loadObservedDay.pendingSelection?.generation === generation) loadObservedDay.pendingSelection = null;
@@ -11584,12 +11727,12 @@ function populateCalendarSelectors() {
 
       observedMonthKeys = buildObservedMonthKeysFromDays(getObservedDays());
       populateCalendarSelectors();
-      await renderCalendar();
-      if (floodSelectionToken !== lastRenderToken || generation !== selectionGeneration) return false;
       const rendering = renderHour(currentHourIndex);
       // renderHour creates its own render token synchronously.
       floodSelectionToken = lastRenderToken;
       await rendering;
+      if (floodSelectionToken !== lastRenderToken || generation !== selectionGeneration) return false;
+      await renderCalendar();
       if (floodSelectionToken !== lastRenderToken || generation !== selectionGeneration) return false;
       renderTopTides();
       scheduleHistoricalTopTideWarmup();
@@ -11785,8 +11928,6 @@ function populateCalendarSelectors() {
       setFloodFrameStatus(loadingMessage, "info");
       await warmBackgroundData();
       if (generation !== selectionGeneration) return;
-      await renderCalendar();
-      if (generation !== selectionGeneration) return;
 
       const defaultDate = preferredObservedDate || getLatestObservedDate();
       if (defaultDate) {
@@ -11888,42 +12029,12 @@ function populateCalendarSelectors() {
         topTideEvents = buildTopTideEvents();
         renderTopTides();
       };
-      const crests = loadHistoricalTopTides().then(rank).catch(error =>
-        console.warn("Historical crest list will retry when selected.", error));
-      Promise.all([crests, warmRankedFloodArchive()]).then(() => {
+      // A click can share either metadata request. Only the clicked event
+      // gets a raster; the ranking itself needs just crest and archive indexes.
+      return loadHistoricalTopTides().then(rank).catch(() => {}).then(() => {
         if (generation !== archiveGeneration) return;
-        rank();
-        if (topTideEvents.length) prefetchRankedFlood(topTideEvents[0]);
+        return warmRankedFloodArchive().then(rank);
       }).catch(error => console.warn("Flood archive will retry when selected.", error));
-    }
-
-    function prefetchRankedFlood(event) {
-      if (!event?.dateKey) return;
-      const generation = archiveGeneration;
-      const interval = getTimelineIntervalMinutes();
-      const mode = currentOverlayMode;
-      const key = [generation, event.dateKey, event.peakStage, mode, interval].join("|");
-      if (prefetchRankedFlood.key === key) return;
-      prefetchRankedFlood.key = key;
-      warmRankedFloodArchive().then(async () => {
-        if (generation !== archiveGeneration) return;
-        await ensureObservedArchiveForDate(event.dateKey);
-        if (generation !== archiveGeneration || prefetchRankedFlood.key !== key || mode !== currentOverlayMode) return;
-        // Use the same dated tide history and renderer as the selected event.
-        // A rounded, slack-stage preview would build a different raster.
-        const detailed = buildTopTideEvents(event.dateKey).find(item => item.dateKey === event.dateKey);
-        if (!detailed) return;
-        const canonical = detailed.canonicalSeries?.length ? detailed.canonicalSeries : [detailed.entry];
-        const displayed = detailed.series?.length ? detailed.series : canonical;
-        const index = getPeakHourIndex(displayed), entry = displayed[index];
-        const stage = getOverlayStage(getStageValue(entry));
-        if (stage == null) return;
-        const phase = getHydraulicPhaseForEntry(entry, index, displayed);
-        const record = await getHydraulicOverlayRecord(mode, stage, phase, entry, canonical);
-        if (record?.url) await preloadImage(record.url, "low");
-      }).catch(() => {
-        if (prefetchRankedFlood.key === key) prefetchRankedFlood.key = null;
-      });
     }
 
     function scheduleBackgroundDataWarmup() {
@@ -11932,6 +12043,30 @@ function populateCalendarSelectors() {
       // reuse the same in-flight response without delaying map interaction.
       document.body.dataset.backgroundDataWarmup = "index-download-only";
       preloadObservedArchiveIndexText().catch(() => null);
+    }
+
+    let backgroundStartupGeneration = -1;
+    function scheduleStartupTasks() {
+      const generation = archiveGeneration;
+      if (generation === backgroundStartupGeneration) return;
+      backgroundStartupGeneration = generation;
+      const tasks = [
+        () => activateDeferredMapLayers(),
+        () => startNwsAlertRefresh(),
+        () => loadMunicipalBoundary(),
+        () => scheduleTopTidesListWarmup(),
+        () => { if (currentDataMode === "forecast") scheduleForecastCatalogWarmup(); },
+        () => scheduleBackgroundDataWarmup()
+      ];
+      async function next() {
+        if (generation !== archiveGeneration) return;
+        if (!document.hidden && floodFrameState !== "loading" && !exportInProgress) {
+          try { await tasks.shift()(); } catch (error) { console.warn("Deferred mapper data could not load.",error); }
+        }
+        if (tasks.length) window.setTimeout(next,180);
+      }
+      // Yield a paint before even the lightest deferred map layer starts.
+      waitForInitialFramePaint().then(() => window.setTimeout(next,0));
     }
 
     function waitForInitialFramePaint() {
@@ -11972,7 +12107,6 @@ function populateCalendarSelectors() {
 
     async function reloadAll({ openedAt } = {}) {
       const generation = ++selectionGeneration;
-      checkNwsAlerts().catch(error => console.warn("Flood alert refresh failed.", error));
       ++archiveGeneration;
       ++lastRenderToken;
       stopPlayback();
@@ -12020,7 +12154,6 @@ function populateCalendarSelectors() {
       currentViewType = "forecast";
       updateDataModeButtons();
       renderTopTides();
-      scheduleTopTidesListWarmup();
       await loadForecast(null, { selectCurrent: true, forceRefresh: true, deferPhysicsCatalog: true, generation, openedAt });
       if (floodSelectionToken !== lastRenderToken) return false;
       if (generation !== selectionGeneration) return;
@@ -12028,11 +12161,8 @@ function populateCalendarSelectors() {
         await renderHour(currentHourIndex);
       } finally {
         if (document.body.dataset.initialFloodFrame === "loading") markInitialFloodFrameFailed();
-        await waitForInitialFramePaint();
-        activateDeferredMapLayers();
+        scheduleStartupTasks();
       }
-      scheduleForecastCatalogWarmup();
-      scheduleBackgroundDataWarmup();
     }
 
     function updatePlayPauseButton() {
@@ -12086,7 +12216,7 @@ function populateCalendarSelectors() {
       const valid = () => nextPlaybackRaster === prepared && generation === playbackGeneration &&
         timeline === currentSeriesHours && series === currentRawSeriesHours && mode === currentOverlayMode;
       prepared.record = Promise.resolve().then(() => valid() ?
-        getHydraulicOverlayRecord(mode, stage, phase, entry, series, valid) : null
+        (getDateWarmRecord(mode,entry,series) || getHydraulicOverlayRecord(mode, stage, phase, entry, series, valid)) : null
       ).then(record => {
         if (!record || !valid()) return null;
         prepared.release = retainRasterObjectUrl(record.url);
@@ -12127,7 +12257,9 @@ function populateCalendarSelectors() {
     }
 
     function stopPlayback(options = {}) {
+      const wasPlaying = Boolean(playTimer);
       clearPlaybackTimer();
+      if (wasPlaying && floodFrameState === "ready" && currentSeriesHours[currentHourIndex]) preloadAroundHour(currentHourIndex);
       if (options.resetDayGuard !== false) playbackObservedDaysAdvanced = 0;
       playbackPausedForConfirmation = false;
       if (options.closePrompt !== false) setPlaybackStillThereOpen(false);
@@ -15860,7 +15992,7 @@ document.querySelectorAll("#downloadExtentControl button[data-extent]").forEach(
       document.body.dataset.initialFloodFrame = "loading";
       document.body.dataset.deferredMapLayers = "waiting";
       ensureMap();
-      const boundaryReady = loadMunicipalBoundary().catch(() => {});
+
       setOpacityText();
       updateDatumUI();
       updateObservedResolutionUI();
@@ -15914,8 +16046,15 @@ document.querySelectorAll("#downloadExtentControl button[data-extent]").forEach(
         fitSnapshotTimeText();
         scheduleMapTitleFit();
       });
-      startNwsAlertRefresh();
-      await Promise.all([reloadAll({ openedAt }), boundaryReady]);
+      try {
+        await reloadAll({ openedAt });
+      } catch (error) {
+        if (document.body.dataset.initialFloodFrame === "loading") {
+          floodFrameState = "failed";
+          markInitialFloodFrameFailed();
+        }
+        throw error;
+      }
     }
 
     function applyMobileObservedOrdering() {
