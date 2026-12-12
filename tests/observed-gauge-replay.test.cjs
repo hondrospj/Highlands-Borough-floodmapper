@@ -121,7 +121,7 @@ test('the canonical second pass and export preserve a 36-minute gauge outage', a
   assert.equal(at('30').isMissingTimelineFrame, true);
   assert.equal(at('45').observationQuality, 'I');
   assert.equal(at('45').navd88StageFt, 1.625);
-  assert.match(ctx.formatTimelineBubbleText(at('45')), /Interpolated/);
+  assert.equal(ctx.formatTimelineBubbleText(at('45')), '6 PM');
   assert.doesNotMatch(ctx.formatTimelineBubbleText(at('00')), /Interpolated/);
   const range = {startMs: Date.parse(`${date}T23:00Z`), endMs: Date.parse(`${date}T23:45Z`)};
   const rows = ctx.getQuarterHourExportEntries([{observedDate: date, exportSourceMode: 'observed'}], range);

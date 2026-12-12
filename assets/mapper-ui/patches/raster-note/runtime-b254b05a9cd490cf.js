@@ -8876,10 +8876,7 @@ function findClosestExportEntryForSlot(entries, slotMs, usedKeys = new Set(), to
         : freshness?.state === "expired"
           ? `Forecast coverage ended ${formatFixedESTFromUtc(freshness.timestamp, true)}. Select Forecast to check for an update.`
           : "";
-      const crestSource = currentFloodLayer?._floodmapperFrame?.entry?.crestSourceLabel;
-      const crestNotice = currentDataMode === "observed" && crestSource
-        ? `Crest source: USGS ${crestSource}.` : "";
-      const message = [forecastNotice, crestNotice, status.dataset.frameMessage].filter(Boolean).join(" ");
+      const message = [forecastNotice, status.dataset.frameMessage].filter(Boolean).join(" ");
       const timeline = document.getElementById("timelineDock");
       const top = timeline?.getBoundingClientRect().top;
       if (Number.isFinite(top)) status.style.setProperty("--flood-status-bottom", `${Math.max(24, window.innerHeight - top + 70)}px`);
@@ -10092,9 +10089,7 @@ function formatSelectedObservedDate(dateStr) {
         cell.textContent = value;
         btn.appendChild(cell);
       }
-      const crestSource = event.entry?.crestSourceLabel;
-      if (crestSource) btn.title = `Crest source: USGS ${crestSource}`;
-      btn.setAttribute("aria-label", `#${event.rank} ${event.title}, ${stage}${crestSource ? `. ${btn.title}` : ""}`);
+      btn.setAttribute("aria-label", `#${event.rank} ${event.title}, ${stage}`);
       btn.addEventListener("click", () => {
         const closesDrawer = btn.closest("#topTidesModalList") && document.body.classList.contains("mobile-controls-open");
         // Close the parent before restoring focus from the child, so the
@@ -10315,8 +10310,7 @@ function formatSelectedObservedDate(dateStr) {
                 ? `USGS crest • ${getDatumLabel()}`
                 : `${classifyFloodStage(rawStage) === "none" ? "No flooding" : `${classifyFloodStage(rawStage).charAt(0).toUpperCase() + classifyFloodStage(rawStage).slice(1)} flooding`} • ${getDatumLabel()}`;
         const stationNote = currentDataMode !== "observed" ? "" : entry?.sourceStationId === String(TOWN_CONFIG?.observed?.usgsGaugeId || TOWN_CONFIG?.site?.usgsGaugeId || "") ? `${TOWN_CONFIG.site.gaugeName} USGS` : entry?.sourceStationId === surrogateStationId() ? `${surrogateStationShort()} tide shape` : "";
-        const qualityNote = entry?.observationQuality === "I" || entry?.isInterpolatedTimelineFrame
-          ? "Interpolated" : entry?.observationQuality === "U" || entry?.observationQuality === "unknown"
+        const qualityNote = entry?.observationQuality === "U" || entry?.observationQuality === "unknown"
             ? "Sampling quality not recorded" : entry?.observationQuality === "C"
               ? (entry.isDailyPeakOnly && entry.peakTimeKnown === true ? "USGS storm-tide crest" : "Calibrated storm replay") : "";
         const peakNote = entry?.isDailyPeakOnly
@@ -12677,7 +12671,7 @@ function populateCalendarSelectors() {
     }
 
     function deferPropertyPopupUpdate(element, refresh) {
-      const active = element?.querySelector(".house-alert-cta:active, .property-help summary:active");
+      const active = element?.querySelector(".house-alert-cta:active, .point-forecast-action:active, .property-help summary:active");
       if (!active) return false;
       if (!pendingPropertyGestureUpdates.has(active)) {
         pendingPropertyGestureUpdates.add(active);
@@ -12697,7 +12691,7 @@ function populateCalendarSelectors() {
     function updatePropertyPopup(popup, html) {
       if (popup.getContent() === html) return;
       const element = popup.getElement?.();
-      const selector = ".house-alert-cta, .property-help summary";
+      const selector = ".house-alert-cta, .point-forecast-action, .property-help summary";
       // Leave the control connected until its pointer or keyboard gesture ends.
       if (deferPropertyPopupUpdate(element, () => {
         if (persistentFloodPopup === popup) updatePersistentDepthQueryPopup();
@@ -12714,6 +12708,12 @@ function populateCalendarSelectors() {
       }
     }
 
+    function buildPointDepthChartActionHtml() {
+      if (typeof getPointDepthChartTitle !== "function") return "";
+      return '<button class="point-forecast-action" type="button" aria-haspopup="dialog" data-focus-restore-key="point-forecast">' +
+        escapeTownAddressHtml(getPointDepthChartTitle()) + ' <span aria-hidden="true">↗</span></button>';
+    }
+
     function buildHouseAlertPopup(feature) {
       const p = feature?.properties || {};
       const address = escapeTownAddressHtml(p.address || `Selected ${TOWN_CONFIG.site.name} parcel`);
@@ -12721,6 +12721,7 @@ function populateCalendarSelectors() {
       return '<div class="house-alert-popup building-info-card">' +
         '<span class="house-alert-kicker">Building</span>' +
         '<h3>' + address + '</h3>' +
+        buildPointDepthChartActionHtml() +
         '<button class="house-alert-cta" type="button"' + focusRestoreKey + '>See Flood History &amp; Projections</button>' +
         '</div>';
     }
@@ -13156,6 +13157,7 @@ function populateCalendarSelectors() {
         '<div class="nsi-structure-grid">' +
           '<span>Occupied First-Floor Elevation</span><strong>' + (Number.isFinite(firstFloor) ? firstFloor.toFixed(1) + ' ft NAVD88' : '—') + '</strong>' +
         '</div>' +
+        buildPointDepthChartActionHtml() +
         '<div class="house-alert-note">Estimate</div>' +
         '</div>';
     }
@@ -13500,6 +13502,7 @@ function populateCalendarSelectors() {
         : `<p class="house-alert-note" role="status">${loading ? "" : currentFloodLayer?._worldFileAffine ? "Parcel depth and area are unavailable for this frame." : "Parcel depth and area are not available for this mapper."}</p>`;
       return '<div class="house-alert-popup building-info-card parcel-area-popup">' +
         '<span class="house-alert-kicker">Parcel Flooding</span><h3>' + address + '</h3>' + facts +
+        buildPointDepthChartActionHtml() +
         '<button class="house-alert-cta" data-property-profile="parcel" type="button">See Parcel Flood Projections</button></div>';
     }
 
@@ -14081,7 +14084,7 @@ function populateCalendarSelectors() {
       const value = formatDepthQueryValue(depth);
       return '<div class="depth-query-popup" role="status" aria-live="polite">' +
         '<h3>' + getDepthQueryPopupHeading() + '</h3><div class="depth-query-value">' +
-        buildDepthQueryValueHtml(value) + '</div></div>';
+        buildDepthQueryValueHtml(value) + '</div>' + buildPointDepthChartActionHtml() + '</div>';
     }
 
     function readDisplayedPointDepth(latlng, sample, { useRenderedFlood = true } = {}) {
@@ -14120,8 +14123,7 @@ function populateCalendarSelectors() {
         return;
       }
       const depth = readDisplayedPointDepth(context.latlng, context.sample, options);
-      popup.setContent(buildDepthQueryPopupHtml(depth));
-      popup.update();
+      updatePropertyPopup(popup, buildDepthQueryPopupHtml(depth));
     }
 
     function openDepthQueryPopup(latlng, sample) {

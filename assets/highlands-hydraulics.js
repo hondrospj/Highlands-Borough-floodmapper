@@ -7,9 +7,7 @@
   const FREE_OUTLET = MISSING + 1;
   const FIELDS = 7;
   const WET_EPSILON_FT = 1e-8;
-  const pipeNote = "Map colors include possible backup at 114 grates with a mapped route to tidal water. Select a location to compare with surface flow alone. A closed valve can trap runoff. Tide entering through that valve requires leakage or failure. The map assumes pressure can reach connected grates and does not measure valve condition or runoff.";
-  const baselineNote = "The baseline routes the tide across a one-foot elevation grid that includes documented wall heights at Marine Place, Veterans Park and North Street. The map displays five-foot cells. Some mapped wall heights are estimated from nearby terrain, and others remain unresolved. Unmapped structures and unknown pump or valve operation can change local flood depths.";
-  const planeNote = "3D places all map colors at the gauge tide level. Select a location for the local depth and any alternative pipe or gate depths.";
+  const UNCERTAIN_COLOR = [99, 212, 113];
   const drainageNote = "On a timed replay, tidal water must overtop the entry sill and travel along a connected route before an inland cell fills. The model assumes travel at 120 feet per minute along mapped at-grade streets and 30 feet per minute across other land. Overland inflow can raise water by up to 12 feet per hour on a street and 3 elsewhere. The grate scenario assumes up to 0.6 feet per hour, limited by the head above the ground. Water drains from the depth that actually arrived, at up to 1.2 feet per hour above the outlet and 0.8 feet per hour below it. Storm surge can prolong drainage. Timing is estimated. An isolated crest with no timing history shows potential extent at that level.";
 
   const HISTORY_HOURS = 25;
@@ -413,33 +411,44 @@
       const delay = travelMinutes(travel[TRAVEL_BANDS*cell]);
       const head = grates ? grates[2*cell] : UNREACHABLE;
       const arrival = grates ? travelMinutes(grates[2*cell+1]) : -1;
-      if (fields[offset] === MISSING || ((delay < 0 || fields[offset+1] === UNREACHABLE) && arrival < 0)) continue;
+      const pipeDelay = travelMinutes(travel[TRAVEL_BANDS*cell+1]);
+      const gateDelay = travelMinutes(travel[TRAVEL_BANDS*cell+2]);
+      if (fields[offset] === MISSING || Math.max(delay, arrival, pipeDelay, gateDelay) < 0) continue;
       const road = travel[TRAVEL_BANDS*cell+3] === 1, built = developed[cell] === 1;
-      const key = (id*65536 + delay*4)*4 + 2*Number(built) + Number(road);
+      // Delays are quarters of a minute. Each signed-int16 travel band fits in 13 bits after conversion.
+      const key = (((id*4 + 2*Number(built) + Number(road))*8192 + delay*4+4)*8192 + pipeDelay*4+4);
       let byGrate = lookup.get(key);
       if (!byGrate) lookup.set(key, byGrate = new Map());
-      const grateKey = (head+32768)*65536 + arrival*4+4;
+      const grateKey = ((head+32768)*8192 + arrival*4+4)*8192 + gateDelay*4+4;
       let group = byGrate.get(grateKey);
       if (!group) {
-        groups.push({offset, delay, built, road, head, arrival});
+        groups.push({cell, offset, delay, built, road, head, arrival});
         group = groups.length;
         byGrate.set(grateKey, group);
       }
       ids[cell] = group;
     }
-    return {ids, groups};
+    return {ids, groups, travel, grates};
   }
 
   function paintTravel(fields, grouped, rgba, water, mode, palette) {
     const colors = new Uint32Array(grouped.groups.length+1);
     const bytes = new Uint8Array(colors.buffer);
-    grouped.groups.forEach(({offset:i, delay, built, road, head, arrival}, j) => {
+    grouped.groups.forEach(({cell, offset:i, delay, built, road, head, arrival}, j) => {
       const surface = water.depthAt(fields[i],fields[i+1],fields[i+2],built,delay,road);
       const backup = grateDepth(fields,i,water,head,arrival);
       const depth = Math.max(surface,backup);
-      if (depth <= WET_EPSILON_FT) return;
-      const color = mode === "depth" ? palette.depthColors[band(depth,palette.depthBreaks)]
-        : palette.stageColors[band((backup > surface ? head : fields[i+1])/10,palette.thresholds)];
+      let color;
+      if (surface > WET_EPSILON_FT) {
+        color = mode === "depth" ? palette.depthColors[band(depth,palette.depthBreaks)]
+          : palette.stageColors[band((backup > surface ? head : fields[i+1])/10,palette.thresholds)];
+      } else {
+        if (backup <= WET_EPSILON_FT) {
+          const routes = travelPoint(fields,i,grouped.travel,cell,water,built,grouped.grates);
+          if (Math.max(routes.possible,routes.gateOpen) <= WET_EPSILON_FT) return;
+        }
+        color = UNCERTAIN_COLOR;
+      }
       const p = 4*(j+1);
       bytes[p]=color[0]; bytes[p+1]=color[1]; bytes[p+2]=color[2]; bytes[p+3]=225;
     });
@@ -457,8 +466,8 @@
     const {depthColors, depthBreaks, stageColors, thresholds} = palette;
     for (let i = 0, p = 0; i < fields.length; i += FIELDS, p += 4) {
       const result = evaluate(fields, i, water, developedCells ? developedCells[p / 4] : developed);
-      if (!result || result.model <= WET_EPSILON_FT) continue;
-      const color = mode === "depth"
+      if (!result || Math.max(result.model,result.possible,result.gateOpen) <= WET_EPSILON_FT) continue;
+      const color = result.model <= WET_EPSILON_FT ? UNCERTAIN_COLOR : mode === "depth"
         ? depthColors[band(result.model, depthBreaks)]
         : stageColors[band(fields[i + 1] / 10, thresholds)];
       rgba[p] = color[0];
@@ -709,108 +718,53 @@
       return query;
     };
 
-    const originalPointDepth = readDisplayedPointDepth;
-    readDisplayedPointDepth = function (latlng, point, options) {
-      const value = originalPointDepth(latlng, point, options);
-      const result = frameDepth(point);
-      if (floodFrameState === "ready" && map?.hasLayer(currentFloodLayer) && result?.uncertain) return result;
-      return value;
-    };
-    const originalPopup = buildDepthQueryPopupHtml;
-    buildDepthQueryPopupHtml = function (result) {
-      if (!result?.uncertain) return originalPopup(result);
-      return '<div class="depth-query-popup" role="status"><h3>Modeled Water Depths</h3>' +
-        '<dl><dt>Mapped depth including possible grate backup</dt><dd>' + formatWaterDepth(result.model) +
-        '</dd><dt>Surface flow alone</dt><dd>' + formatWaterDepth(result.surface) +
-        '</dd><dt>Directional pipe scenario</dt><dd>' + formatWaterDepth(result.possible) +
-        '</dd><dt>Directional pipes with Jones Creek gate stuck open</dt><dd>' + formatWaterDepth(result.gateOpen) + '</dd></dl></div>';
-    };
-
+    // Count actual modeled depths even when the map uses green for a conditional route.
     const measure = measureParcelFloodPixels;
     measureParcelFloodPixels = function (footprint, grid, context) {
-      const metrics = measure(footprint, grid, context);
       const frame = currentFloodLayer?._floodmapperFrame;
-      if (!frame || !fields) return metrics;
+      if (!frame || !fields) return measure(footprint, grid, context);
+      let covered = 0, wet = 0, deepest = -1;
       const water = waterLevels(frame.stage, frame.entry, frame.series);
-      let uncertain = 0;
+      if (!water) return measure(footprint, grid, context);
       for (const [y, spans] of footprint.rows) for (const [start, end] of spans) {
         for (let x = start; x < end; ++x) {
           const cell = y * width + x;
-          const value = travelPoint(fields, fieldOffset(cell), travelData, cell, water, developedCells[cell] === 1, grateData);
-          if (value?.uncertain) ++uncertain;
+          const value = travelPoint(fields,fieldOffset(cell),travelData,cell,water,developedCells[cell] === 1,grateData);
+          if (!value) continue;
+          ++covered;
+          if (value.model <= WET_EPSILON_FT) continue;
+          ++wet;
+          deepest = Math.max(deepest, band(value.model, DRAINAGE_DEPTH_BREAKS_FT));
         }
       }
-      return {...metrics, uncertain};
-    };
-    const parcelPopup = buildParcelAreaPopup;
-    buildParcelAreaPopup = function (feature, metrics, wait) {
-      const html = parcelPopup(feature, metrics, wait);
-      if (!metrics?.uncertain || !metrics.covered) return html;
-      const percentage = (100 * metrics.uncertain / metrics.covered).toFixed(1);
-      return html.replace('<button class="house-alert-cta"', '<p>Pipe or gate conditions affect depth on ' + percentage + '% of the modeled parcel area.</p><button class="house-alert-cta"');
+      return {total:footprint.total, covered, wet, deepest, unresolvedDepth:false};
     };
 
-    function surfaceLegend(root) {
-      if (!root) return;
-      const stage = root.querySelector(".stage-legend-scale");
-      if (stage) {
-        stage.querySelector(".stage-legend-uncertainty")?.remove();
-        stage.setAttribute("aria-label", "Flood stages from minor through moderate to major");
-        stage.style.setProperty("grid-template-columns", "1fr", "important");
+    async function pointDepthSeries(point, entries, history, isCurrent) {
+      await Promise.all([load(), entries.some(localObservation) ? loadTides() : null]);
+      const values = [];
+      for (const [index, entry] of entries.entries()) {
+        if (index % 16 === 0) {
+          await new Promise(resolve => setTimeout(resolve,0));
+          if (!isCurrent()) return [];
+        }
+        const water = entry.isMissingTimelineFrame || entry.isMissingObservedHour ? null : waterLevels(getStageValue(entry),entry,history);
+        values.push(water && travelPoint(fields,point.offset,travelData,point.cell,water,point.developed,grateData)?.model);
       }
-      const scale = root.querySelector(".depth-legend-scale, .export-depth-key-scale");
-      if ((stage || scale) && !root.querySelector(".highlands-grate-note")) {
-        const note = document.createElement("small");
-        note.className = "highlands-grate-note";
-        note.textContent = "Includes possible storm-grate backup.";
-        root.append(note);
-      }
-      if (!scale) return;
-      const labels = scale.querySelector(".depth-legend-labels, .export-depth-key-ends");
-      if (labels?.firstElementChild?.textContent === "Uncertain") labels.firstElementChild.remove();
-      labels?.classList.remove("export-depth-key-ends-three");
-      labels?.style.setProperty("display", "flex", "important");
-      labels?.style.setProperty("justify-content", "space-between", "important");
-      scale.setAttribute("aria-label", "Modeled flood depth from shallow to deep, including possible storm-grate backup");
-      const gradient = scale.querySelector(".depth-legend-gradient, .export-depth-key-gradient");
-      gradient?.style.setProperty("background", "linear-gradient(90deg," +
-        DRAINAGE_DEPTH_COLORS.map(rgb => "rgb(" + rgb.join(",") + ")").join(",") + ")", "important");
+      return values;
     }
-    const renderSharedLegend = renderLegend;
-    renderLegend = function (...args) {
-      renderSharedLegend(...args);
-      surfaceLegend(document.getElementById("legendList"));
-    };
-    const renderSharedExportLegend = updateExportLegend;
-    updateExportLegend = function (...args) {
-      renderSharedExportLegend(...args);
-      surfaceLegend(document.getElementById("exportLegendDock"));
-    };
-    surfaceLegend(document.getElementById("legendList"));
 
-    const legend = document.getElementById("legendBody");
-    if (legend) {
-      const viewNote = document.createElement("p");
-      viewNote.className = "highlands-plane-note";
-      viewNote.textContent = planeNote;
-      const style = document.createElement("style");
-      style.textContent = ".highlands-plane-note{margin:.35rem 0;display:none;font-size:.78rem;line-height:1.3}body[data-map-view-mode='3d'] .highlands-plane-note{display:block}";
-      document.head.append(style);
-      legend.append(viewNote);
-    }
     const gaugeStatus = formatNsiImpactStatus;
     formatNsiImpactStatus = (properties, stage) => gaugeStatus(properties, stage).replace("Current water is", "The gauge level is");
     const structureKey = document.querySelector("#structuralImpactsKey > span");
     if (structureKey) structureKey.textContent = "Markers compare the gauge level with floor elevations. Close means 6 in below to 1.2 in above the floor.";
     HELP_COPY.layers.body += "<p>Structural markers compare the gauge level with floor elevations. Use Flood Depth for local routing and ponding.</p>";
-    HELP_COPY.depthLegend.body = "<p>Blue shows modeled water depth above ground. Darker blue means deeper water.</p><p>" + pipeNote + "</p><p>" + baselineNote + "</p><p>" + drainageNote + "</p><p>" + planeNote + "</p>";
-    const inventoryLink = '<p><a href="https://github.com/hondrospj/Highlands-Borough-floodmapper/blob/main/docs/storm-grate-study.md" target="_blank" rel="noopener">View the townwide grate study and inventory map</a></p>';
-    HELP_COPY.depthLegend.body += inventoryLink;
-    HELP_COPY.stageLegend.body = "<p>Stage colors classify each wet cell by the tide needed to reach it through a connected path. A basin can remain wet below that tide during ebb.</p><p>" + pipeNote + "</p><p>" + baselineNote + "</p><p>" + planeNote + "</p>";
-    HELP_COPY.stageLegend.body += inventoryLink;
-    HELP_COPY.overlay.body += "<p>" + drainageNote + "</p><p>" + planeNote + "</p>";
+    const uncertaintyHelp = "<p>Green marks locations where flooding depends on a pipe or gate assumption. Once overland flow reaches a location, its color shows depth or flood stage.</p>";
+    HELP_COPY.depthLegend.body = "<p>Blue shows water depth above ground. Darker blue means deeper water.</p>" + uncertaintyHelp;
+    HELP_COPY.stageLegend.body = "<p>Stage colors show the tide needed to reach each flooded location. A basin can remain wet as the tide falls.</p>" + uncertaintyHelp;
+    HELP_COPY.overlay.body += "<p>" + drainageNote + "</p>";
     buildNotes = raw => raw > MAX_STAGE ? "The hydraulic model is limited to " + MAX_STAGE + " ft NAVD88." : "";
-    return {...shared, getHydraulicOverlayRecord: overlay, getHydraulicQueryGrid: getDepthQueryGrid, sample,
+    return {...shared, pointDepthSeries, getHydraulicOverlayRecord: overlay, getHydraulicQueryGrid: getDepthQueryGrid, sample,
       getOverlayStage: stage => Number.isFinite(stage) ? Math.min(MAX_STAGE, stage) : null,
       townDepth: point => frameDepth(point)?.model ?? null
     };
