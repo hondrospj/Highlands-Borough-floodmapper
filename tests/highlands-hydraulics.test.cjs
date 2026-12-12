@@ -10,8 +10,7 @@ const fields = Int16Array.from([
 ]);
 const palette = {
   depthColors: [[1,2,3],[4,5,6]], depthBreaks: [1],
-  stageColors: [[10,20,30],[40,50,60],[70,80,90]], thresholds: [3,4],
-  uncertain: [99,212,113]
+  stageColors: [[10,20,30],[40,50,60],[70,80,90]], thresholds: [3,4]
 };
 
 test("tide below the crest only fills the isolated basin when a preceding peak reached it", () => {
@@ -34,7 +33,7 @@ test("surface flooding keeps its depth or stage color when the pipe changes drai
     assert.deepEqual(Array.from(rgba.slice(4,8)), Array.from(rgba.slice(0,4)));
     const conditional = new Uint8Array(16);
     paint(fields, conditional, storageHistory([20]), mode, palette);
-    assert.deepEqual(Array.from(conditional.slice(4,8)), [99,212,113,225]);
+    assert.deepEqual(Array.from(conditional.slice(4,8)), [0,0,0,0]);
     assert.deepEqual(Array.from(conditional.slice(0,4)), [0,0,0,0]);
     assert.deepEqual(Array.from(rgba.slice(8)), new Array(8).fill(0));
   }
@@ -78,7 +77,7 @@ test("Jones Creek stuck-open sensitivity is independent of the normal-gate pipe 
   assert.deepEqual(evaluate(gate,0,water), {model:0, possible:0, gateOpen:2, uncertain:true});
   const rgba = new Uint8Array(4);
   paint(gate,rgba,water,"depth",palette);
-  assert.deepEqual([...rgba],[99,212,113,225]);
+  assert.deepEqual([...rgba],[0,0,0,0]);
 });
 
 test("the published class grid preserves all seven fields, point depths and both palettes", async () => {
@@ -106,7 +105,7 @@ test("the published class grid preserves all seven fields, point depths and both
 });
 
 const floodThresholds = {minor: 3.07, moderate: 4.07, major: 5.07};
-const historyAtHours = pairs => pairs.map(([hours, level]) => ({time: hours * 3600000, level, row: {surgeFt: 1}}));
+const historyAtHours = (pairs, surgeFt = 1) => pairs.map(([hours, level]) => ({time: hours * 3600000, level, row: {surgeFt}}));
 const waterAt = pairs => routedWater(historyAtHours(pairs), floodThresholds, 20);
 function near(actual, expected) {
   assert.ok(Math.abs(actual - expected) < 1e-8, `Expected ${expected}, got ${actual}`);
@@ -154,14 +153,32 @@ test("delayed water is limited by the crest, can stay behind a wall and cannot w
   const split = Int16Array.of(10, 51, 45, 55, 45, 55, 45);
   const ebb = waterAt([[-1, 3], [0, 5.2], [6, 4.8]]);
   const depths = evaluate(split, 0, ebb, true);
-  near(depths.model, 4.2);
+  near(depths.model, 3.8);
   near(depths.possible, 0);
   assert.equal(depths.uncertain, true);
-  near(evaluate(split, 0, waterAt([[-1, 3], [0, 5.2], [9, 3]])).model, 3.5);
+  near(evaluate(split, 0, waterAt([[-1, 3], [0, 5.2], [9, 3]])).model, 2);
   const developed = Int16Array.of(15, 42, 25, 42, 25, 42, 25);
   const moderate = waterAt([[-1, 3], [0, 4.22], [6, 4.1]]);
   near(evaluate(developed, 0, moderate, true).model, 4.22 - fillingPenalty(4.22, floodThresholds) - 1.5);
-  near(evaluate(developed, 0, moderate, false).model, 2.72);
+  near(evaluate(developed, 0, moderate, false).model, 4.1 - 1.5);
+});
+
+test("a lower pipe outlet can release stored water before the next surge-affected rise", () => {
+  const basin = Int16Array.of(10, 50, 48, 50, 21, 50, 21);
+  const rebound = waterAt([[-1, 3], [0, 5.5], [5, 1.7], [6, 2.5]]);
+  const depths = evaluate(basin, 0, rebound);
+  near(depths.model, 3);
+  near(depths.possible, 1.1);
+  near(depths.gateOpen, 1.1);
+});
+
+test("a disconnected depression drains through the ebb and stays dry on a sub-sill rebound", () => {
+  const basin = Int16Array.of(23, 46, 46, 40, 30, 36, 30);
+  const levels = [[0, 2], [1, 5], [2, 3], [3, 1.8], [4, 2.7], [5, 4.2]];
+  const at = end => routedWater(historyAtHours(levels.slice(0, end), 0), floodThresholds, 20);
+  near(evaluate(basin, 0, at(3)).model, .7);
+  for (const i of [4,5,6]) near(evaluate(basin, 0, at(i)).model, 0);
+  near(evaluate(basin, 0, at(6)).possible, 1.9);
 });
 
 test("hourly playback keeps native crest timestamps, respects gaps and skips daily peaks as history", () => {

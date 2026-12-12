@@ -3,12 +3,14 @@
   "use strict";
   const MISSING = -32768;
   const UNREACHABLE = 32767;
+  // Below every supported terrain or sill, for the freely receding tidal head.
+  const FREE_OUTLET = MISSING + 1;
   const FIELDS = 7;
   const WET_EPSILON_FT = 1e-8;
-  const pipeNote = "Green marks places where flooding occurs only with possible storm-drain flow or an open Jones Creek tide gate. Where surface flow reaches a street, its color follows the surface model. Select a location to compare depths whenever the scenarios differ.";
-  const baselineNote = "The baseline routes the tide across a one-foot elevation grid that includes documented wall heights at Marine Place, Veterans Park and North Street. The map displays five-foot cells. Some mapped wall heights are estimated from nearby terrain, and others remain unresolved. Unmapped structures and unknown pump or valve operation can change flooding outside the green areas.";
-  const planeNote = "3D places all map colors at the gauge tide level. Green shows possible flooding through pipes or the Jones Creek gate. Select a location for the local depth of ponded water.";
-  const drainageNote = "As the tide rises, the map reduces the local water level on developed land. A low area fills only when the tide reaches its entry elevation. On the ebb, basins can retain water up to the outlet elevation, and storm surge can keep previously flooded areas wet into the next rise. The adjustment peaks six hours after a moderate or major surge crest and expires at eight hours. Both are bounded by water that reached the area. The model uses up to 25 hours of continuous readings or forecasts. Release timing is a modeling assumption.";
+  const pipeNote = "Map colors show surface flooding. Select a location, including an unshaded street, to compare depths if storm drains allow tidal flow or the Jones Creek gate sticks open.";
+  const baselineNote = "The baseline routes the tide across a one-foot elevation grid that includes documented wall heights at Marine Place, Veterans Park and North Street. The map displays five-foot cells. Some mapped wall heights are estimated from nearby terrain, and others remain unresolved. Unmapped structures and unknown pump or valve operation can change local flood depths.";
+  const planeNote = "3D places all map colors at the gauge tide level. Select a location for the local depth and any alternative pipe or gate depths.";
+  const drainageNote = "As the tide rises, the map reduces the local water level on developed land. A low area fills only when the tide reaches its entry elevation. After a flow path disconnects, ordinary tidal flooding recedes with the falling water level. A qualifying storm surge can keep areas reached at the crest wet into the next rise. The adjustment peaks six hours after a moderate or major surge crest and expires at eight hours. Both are bounded by water that reached the area. The model uses up to 25 hours of continuous readings or forecasts. Release timing is a modeling assumption.";
 
   const HISTORY_HOURS = 25;
   const HOUR_MS = 3600000;
@@ -137,12 +139,21 @@
       key: JSON.stringify([developedStorage.turns, admissionHead, Boolean(ebb), crest, delayedHead]),
       depth(ground, fill, outlet, developed) {
         if (fill === MISSING || fill === UNREACHABLE) return 0;
-        let head = developed ? developedStorage.surface(fill, outlet) : water.surface(fill, outlet);
+        const outletHead = (developed ? developedStorage : water).surface(fill, outlet);
+        let head = outletHead;
         if (developed && water.stage >= fill) {
           head = ebb && admissionHead > ground ? water.stage : admissionHead;
         }
+        // An outlet sill describes where gravity flow stops. It does not establish
+        // a standing water level in every LiDAR depression for the whole replay.
+        // Track the low since the last entry so a sub-sill rebound cannot refill it.
+        head = Math.min(head, water.surface(fill, FREE_OUTLET));
         if (lag?.addition > 0 && crest >= fill) {
-          head = Math.max(head, Math.min(delayedHead, developed ? developedCrestHead : crest));
+          const crestHead = developed ? developedCrestHead : crest;
+          // Where the entry is closed, a lower outlet may already have released
+          // the water. A surge allowance cannot replace that lost volume.
+          const available = water.stage >= fill ? crestHead : Math.min(crestHead, outletHead);
+          head = Math.max(head, Math.min(delayedHead, available));
         }
         return Math.max(0, head - ground);
       }
@@ -271,11 +282,11 @@
   }
 
   function paint(fields, rgba, water, mode, palette, developed = false, developedCells = null) {
-    const {depthColors, depthBreaks, stageColors, thresholds, uncertain} = palette;
+    const {depthColors, depthBreaks, stageColors, thresholds} = palette;
     for (let i = 0, p = 0; i < fields.length; i += FIELDS, p += 4) {
       const result = evaluate(fields, i, water, developedCells ? developedCells[p / 4] : developed);
-      if (!result || (!result.uncertain && result.model <= WET_EPSILON_FT)) continue;
-      const color = result.model <= WET_EPSILON_FT ? uncertain : mode === "depth"
+      if (!result || result.model <= WET_EPSILON_FT) continue;
+      const color = mode === "depth"
         ? depthColors[band(result.model, depthBreaks)]
         : stageColors[band(fields[i + 1] / 10, thresholds)];
       rgba[p] = color[0];
@@ -383,8 +394,7 @@
     const colors = {
       depthColors: DRAINAGE_DEPTH_COLORS, depthBreaks: DRAINAGE_DEPTH_BREAKS_FT,
       stageColors: DRAINAGE_STAGE_COLORS,
-      thresholds: [TOWN_CONFIG.thresholds.navd88.moderate, TOWN_CONFIG.thresholds.navd88.major],
-      uncertain: [99, 212, 113]
+      thresholds: [TOWN_CONFIG.thresholds.navd88.moderate, TOWN_CONFIG.thresholds.navd88.major]
     };
     const thresholds = TOWN_CONFIG.thresholds.navd88;
     let loading, fields, indices, query, developedCells;
@@ -545,6 +555,38 @@
         .replace('<button class="house-alert-cta"', '<p>Pipe or gate conditions affect depth on ' + percentage + '% of the modeled parcel area.</p><button class="house-alert-cta"');
     };
 
+    function surfaceLegend(root) {
+      if (!root) return;
+      const stage = root.querySelector(".stage-legend-scale");
+      if (stage) {
+        stage.querySelector(".stage-legend-uncertainty")?.remove();
+        stage.setAttribute("aria-label", "Flood stages from minor through moderate to major");
+        stage.style.setProperty("grid-template-columns", "1fr", "important");
+      }
+      const scale = root.querySelector(".depth-legend-scale, .export-depth-key-scale");
+      if (!scale) return;
+      const labels = scale.querySelector(".depth-legend-labels, .export-depth-key-ends");
+      if (labels?.firstElementChild?.textContent === "Uncertain") labels.firstElementChild.remove();
+      labels?.classList.remove("export-depth-key-ends-three");
+      labels?.style.setProperty("display", "flex", "important");
+      labels?.style.setProperty("justify-content", "space-between", "important");
+      scale.setAttribute("aria-label", "Modeled surface flood depth from shallow to deep");
+      const gradient = scale.querySelector(".depth-legend-gradient, .export-depth-key-gradient");
+      gradient?.style.setProperty("background", "linear-gradient(90deg," +
+        DRAINAGE_DEPTH_COLORS.map(rgb => "rgb(" + rgb.join(",") + ")").join(",") + ")", "important");
+    }
+    const renderSharedLegend = renderLegend;
+    renderLegend = function (...args) {
+      renderSharedLegend(...args);
+      surfaceLegend(document.getElementById("legendList"));
+    };
+    const renderSharedExportLegend = updateExportLegend;
+    updateExportLegend = function (...args) {
+      renderSharedExportLegend(...args);
+      surfaceLegend(document.getElementById("exportLegendDock"));
+    };
+    surfaceLegend(document.getElementById("legendList"));
+
     const legend = document.getElementById("legendBody");
     if (legend) {
       const viewNote = document.createElement("p");
@@ -566,10 +608,7 @@
     buildNotes = raw => raw > MAX_STAGE ? "The hydraulic model is limited to " + MAX_STAGE + " ft NAVD88." : "";
     return {...shared, getHydraulicOverlayRecord: overlay, getHydraulicQueryGrid: getDepthQueryGrid, sample,
       getOverlayStage: stage => Number.isFinite(stage) ? Math.min(MAX_STAGE, stage) : null,
-      townDepth: point => {
-        const result = frameDepth(point);
-        return result && (result.model > WET_EPSILON_FT || !result.uncertain) ? result.model : null;
-      }
+      townDepth: point => frameDepth(point)?.model ?? null
     };
   };
 })();
