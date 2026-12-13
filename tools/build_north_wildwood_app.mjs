@@ -1,15 +1,18 @@
 import fs from 'node:fs';
+import {createHash} from 'node:crypto';
 
 const root = new URL('../', import.meta.url);
 const read = name => fs.readFileSync(new URL(name, root), 'utf8');
 const town = JSON.parse(read('tools/app/town-profile.json'));
+const catalogPath = town.config.overlays.rasterCatalogPath;
+const catalogHash = createHash('sha256').update(read(catalogPath)).digest('hex');
+town.config.overlays.rasterCatalogPath += '?v=' + catalogHash.slice(0,16);
 const embeddedJson = value => JSON.stringify(value).replace(/[<&]/g, char =>
   char === '<' ? '\\u003c' : '\\u0026');
 const htmlEscape = value => String(value).replace(/[&<>"']/g, char =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const values = {
   'profile': embeddedJson(town.config),
-  'bathtub-land': embeddedJson(JSON.parse(read('assets/highlands-hydraulics/bathtub-land.json'))),
   'webcams': embeddedJson(town.webcams),
   'page-title': htmlEscape(town.config.pageTitle),
   'town-name': htmlEscape(town.config.site.name),

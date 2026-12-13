@@ -167,10 +167,7 @@
         "width": 1476,
         "height": 1638
       },
-      "hydraulicControlsPath": "./assets/highlands-hydraulics/controls.index.gz?v=bf39fb20a738",
-      "travelTimePath": "./assets/highlands-hydraulics/travel-seconds-road.i16.gz?v=b6df92ff46fc",
-      "grateSurchargePath": "./assets/highlands-hydraulics/grate-surcharge.i16.gz?v=5850c8eef7bd",
-      "tidePredictionsPath": "./assets/highlands-hydraulics/sea-bright-tides.json?v=ce0b1c756334"
+      "rasterCatalogPath": "./assets/highlands-rasters/catalog.json"
     },
     "addressLookup": {
       "title": "Find a Highlands Address",
@@ -260,7 +257,7 @@
     },
     "staticSiteBase": "https://hondrospj.github.io/Highlands-Borough-floodmapper/",
     "compatibility": {
-      "hydraulicCatalog": "highlands-controls-v1",
+      "hydraulicCatalog": "highlands-static-v1",
       "buildingsCoverage": "municipality-only"
     }
   },

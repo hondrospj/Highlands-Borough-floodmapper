@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { gzipSync } = require("node:zlib");
-const { evaluate, timedHistory, routedWater, fillingPenalty, storageHistory, paint, decodeGrid, NATIVE_HISTORY, CANONICAL_HISTORY } = require("../assets/highlands-hydraulics.js");
+const { evaluate, timedHistory, routedWater, fillingPenalty, storageHistory, paint, decodeGrid, NATIVE_HISTORY, CANONICAL_HISTORY } = require("../tools/highlands_hydraulics/model.cjs");
 const fields = Int16Array.from([
   10, 50, 35, 50, 35, 50, 35,           // Basin behind a wall, spill at 3.5 ft.
   10, 50, 35, 15, 15, 15, 15,           // An open pipe would change entry and drainage.
@@ -83,7 +83,7 @@ test("Jones Creek stuck-open sensitivity is independent of the normal-gate pipe 
 test("the published class grid preserves all seven fields, point depths and both palettes", async () => {
   const {readFileSync} = require("node:fs");
   const {join} = require("node:path");
-  const {decodeIndexedGrid, paintIndexed} = require("../assets/highlands-hydraulics.js");
+  const {decodeIndexedGrid, paintIndexed} = require("../tools/highlands_hydraulics/model.cjs");
   const dir = join(__dirname, "../assets/highlands-hydraulics");
   const {columns, rows} = JSON.parse(readFileSync(join(dir, "manifest.json")));
   const cells = columns * rows;
@@ -202,7 +202,7 @@ test("hourly playback keeps native crest timestamps, respects gaps and skips dai
 });
 
 test("indexed painting preserves developed and undeveloped colors for the same control class", () => {
-  const {paintIndexed} = require("../assets/highlands-hydraulics.js");
+  const {paintIndexed} = require("../tools/highlands_hydraulics/model.cjs");
   const control = Int16Array.of(25, 25, 25, 25, 25, 25, 25);
   const mask = Uint8Array.of(1, 0);
   const rgba = new Uint8Array(8);
@@ -224,7 +224,7 @@ test("surge at both ends of a continuous history is required for delayed drainag
   delete history[1].row.tideMllwFt;
   history.at(-1).row = {};
   assert.equal(model().lag, null);
-  const {predictedTideFt} = require("../assets/highlands-hydraulics.js");
+  const {predictedTideFt} = require("../tools/highlands_hydraulics/model.cjs");
   near(predictedTideFt(3 * 3600000, [[0,0,0],[360,4000,1]]), 2);
   assert.equal(predictedTideFt(3 * 3600000, [[0,0,0],[600,4000,1]]), null);
   const extrema = [[-360,3400,0],[0,6200,1],[360,3000,0]];
@@ -237,7 +237,7 @@ test("surge at both ends of a continuous history is required for delayed drainag
 });
 
 test("a pulse must clear the sill and travel the route before an inland cell fills", () => {
-  const {travelWater, travelMinutes} = require("../assets/highlands-hydraulics.js");
+  const {travelWater, travelMinutes} = require("../tools/highlands_hydraulics/model.cjs");
   const shape = [[0,2], [10,4], [20,4], [30,2], [40,2], [60,2]];
   const at = index => travelWater(shape.slice(0,index+1).map(([minute,level]) =>
     ({time:minute*60000,level,row:{surgeFt:0}})), floodThresholds, 20);
@@ -252,7 +252,7 @@ test("a pulse must clear the sill and travel the route before an inland cell fil
 });
 
 test("ebb releases only stored water and a sub-sill rebound cannot rewet a dry cell", () => {
-  const {travelWater} = require("../assets/highlands-hydraulics.js");
+  const {travelWater} = require("../tools/highlands_hydraulics/model.cjs");
   const shape=[[0,0],[10,4],[40,4],[50,0],[65,0],[160,0],[190,2.8]];
   const at=n=>travelWater(shape.slice(0,n).map(([minute,level]) =>
     ({time:minute*60000,level,row:{surgeFt:0}})),floodThresholds,20);
@@ -263,7 +263,7 @@ test("ebb releases only stored water and a sub-sill rebound cannot rewet a dry c
 });
 
 test("stored water drains at the above-outlet and below-outlet rates during the ebb", () => {
-  const {travelWater} = require("../assets/highlands-hydraulics.js");
+  const {travelWater} = require("../tools/highlands_hydraulics/model.cjs");
   const history = [[0,4],[60,4],[61,0],[76,0],[181,0],[196,0],[241,0]];
   const depths = history.map((_, i) => {
     const track = history.slice(0,i+1).map(([minute,level]) =>
@@ -278,7 +278,7 @@ test("stored water drains at the above-outlet and below-outlet rates during the 
 });
 
 test("a dated first reading after a gap and an isolated crest have distinct semantics", () => {
-  const {travelWater}=require("../assets/highlands-hydraulics.js");
+  const {travelWater}=require("../tools/highlands_hydraulics/model.cjs");
   const frame=row=>travelWater([{row,time:0,level:5}],floodThresholds,20);
   near(frame({}).depthAt(10,30,25,false,15),0);
   near(frame({isDailyPeakOnly:true}).depthAt(10,30,25,false,15),4);
@@ -286,7 +286,7 @@ test("a dated first reading after a gap and an isolated crest have distinct sema
 
 
 test("street storage fills faster only after admission; road and land keep separate traces and colors", () => {
-  const {travelWater, travelPoint, surfaceGroups, paintTravel, travelMinutes} = require("../assets/highlands-hydraulics.js");
+  const {travelWater, travelPoint, surfaceGroups, paintTravel, travelMinutes} = require("../tools/highlands_hydraulics/model.cjs");
   const data = Int16Array.of(10, 30, 30, 30, 30, 30, 30);
   const travel = Int16Array.of(60,60,60,1, 60,60,60,0);
   const grouping = surfaceGroups(data, Uint16Array.of(0,0), travel, Uint8Array.of(0,0));
@@ -314,7 +314,7 @@ test("street storage fills faster only after admission; road and land keep separ
 });
 
 test("grate backup requires positive head, fills gradually after arrival and releases stored water", () => {
-  const {travelWater, travelPoint, surfaceGroups, paintTravel} = require("../assets/highlands-hydraulics.js");
+  const {travelWater, travelPoint, surfaceGroups, paintTravel} = require("../tools/highlands_hydraulics/model.cjs");
   const fields = Int16Array.of(20,80,80,80,20,80,20);
   const slow = 300, missing = 32767;
   const grates = Int16Array.of(30,0, 30,slow, 40,0, missing,missing);
@@ -365,7 +365,7 @@ test("published grate inventory and grid agree on coverage and the four John and
 });
 
 test("solid uncertainty green starts at a quarter foot of bathtub depth on routed-dry land", () => {
-  const {paintBathtub} = require("../assets/highlands-hydraulics.js");
+  const {paintBathtub} = require("../tools/highlands_hydraulics/model.cjs");
   const ground = [10, 20, 21, -32768, -5];
   const fields = Int16Array.from(ground.flatMap(g => [g,32767,32767,32767,32767,32767,32767]));
   const indices = Uint16Array.of(0,0,1,2,3,0,4,0,0,0);
@@ -395,14 +395,11 @@ test("solid uncertainty green starts at a quarter foot of bathtub depth on route
   assert.deepEqual(paintAt(NaN).flat(),[...routed]);
 });
 
-test("embedded bathtub land coverage matches the registered display grid and source runs", () => {
+test("offline uncertainty land mask matches the registered display grid", () => {
   const fs = require("node:fs"), path = require("node:path");
   const root = path.join(__dirname,"..");
   const src = JSON.parse(fs.readFileSync(path.join(root,"assets/highlands-hydraulics/bathtub-land.json")));
-  const markup = fs.readFileSync(path.join(root,"index.html"),"utf8");
-  const embedded = JSON.parse(markup.match(/<script type="application\/json" id="highlandsBathtubLand">([^<]+)<\/script>/)[1]);
   const {columns,rows} = JSON.parse(fs.readFileSync(path.join(root,"assets/highlands-hydraulics/manifest.json")));
-  assert.deepEqual(src,embedded);
   assert.equal(src.width,columns); assert.equal(src.height,rows);
   assert.ok(src.landRuns.length > 0 && src.landRuns.length % 2 === 0);
   assert.ok(src.landRuns.every((n,i,a)=>Number.isInteger(n) && n>=0 && n<=rows*columns && (!i || n>a[i-1])));

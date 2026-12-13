@@ -68,7 +68,7 @@ for code,rgb in [(1,(170,105,33)), (2,(112,58,92)), (3,(24,52,55)), (4,(24,52,55
 def png_base64(im):
     out=io.BytesIO(); im.save(out,format='PNG'); return base64.b64encode(out.getvalue()).decode()
 out=(here/'review.template.html').read_text()
-for k,v in {'__EVALUATOR__':(repo/'assets/highlands-hydraulics.js').read_text(),
+for k,v in {'__EVALUATOR__':(here/'model.cjs').read_text(),
            '__CONTROL__':base64.b64encode((repo/'assets/highlands-hydraulics/controls.i16.gz').read_bytes()).decode(),
            '__BASE__':png_base64(base),'__LAND__':png_base64(Image.fromarray(land).convert('1')),
            '__WALLIMG__':png_base64(Image.fromarray(overlay)), '__STREET_LABELS__':json.dumps(labels)}.items():
