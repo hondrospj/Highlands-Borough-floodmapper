@@ -535,66 +535,49 @@ body:has(#contoursToggle[aria-busy="true"]) #contoursStatus{display:none!importa
             <button id="layersHelpBtn" class="help-btn" type="button" data-layer-help="layers" aria-label="About map layers" aria-haspopup="dialog" aria-controls="infoModal"><span class="help-glyph" aria-hidden="true"></span></button>
           </div>
           <div class="layer-list">
-            <details class="layer-group">
-              <summary>Buildings &amp; Property<span class="layer-group-icon" aria-hidden="true"></span></summary>
-              <div class="layer-group-options">
-                <div class="layer-item">
-                  <div id="nsiStructuresToggle" class="toggle" role="switch" tabindex="0" aria-checked="false" aria-label="Structural Impacts"></div>
-                  <div class="layer-meta">
-                    <div class="layer-name">Structural Impacts</div>
-                  </div>
-                </div>
-                <div class="layer-item" title="Show buildings in the current map view.">
-                  <div id="buildingsToggle" class="toggle" role="switch" tabindex="0" aria-checked="false" aria-label="Show buildings" title="Show buildings in the current map view."></div>
-                  <div class="layer-meta">
-                    <div class="layer-name">Buildings</div>
-                  </div>
-                </div>
-                <div class="layer-item">
-                  <div id="parcelsToggle" class="toggle" role="switch" tabindex="0" aria-checked="false" aria-label="Parcel Boundaries"></div>
-                  <div class="layer-meta">
-                    <div class="layer-name">Parcel Boundaries</div>
-                  </div>
-                </div>
+            <div class="layer-item">
+              <div id="satelliteToggle" class="toggle" role="switch" tabindex="0" aria-checked="false" aria-label="Show satellite imagery"></div>
+              <div class="layer-meta title-with-help">
+                <div class="layer-name">Satellite</div>
               </div>
-            </details>
-            <details class="layer-group">
-              <summary>Transportation<span class="layer-group-icon" aria-hidden="true"></span></summary>
-              <div class="layer-group-options">
-                <div class="layer-item">
-                  <div id="roadImpactsToggle" class="toggle" role="switch" tabindex="0" aria-checked="false" aria-label="Flooded Roads" aria-describedby="roadImpactsLayerNote"></div>
-                  <div class="layer-meta">
-                    <div class="layer-name">Flooded Roads</div>
-                    <div id="roadImpactsLayerNote" class="nww-layer-detail">Modeled water depth over 6 inches</div>
-                  </div>
-                </div>
-                <div class="layer-item">
-                  <div id="roadsToggle" class="toggle on" role="switch" tabindex="0" aria-checked="true" aria-label="Road Names"></div>
-                  <div class="layer-meta">
-                    <div class="layer-name">Road Names</div>
-                  </div>
-                </div>
+            </div>
+            <div class="layer-item" title="Show buildings in the current map view.">
+              <div id="buildingsToggle" class="toggle" role="switch" tabindex="0" aria-checked="false" aria-label="Show buildings" title="Show buildings in the current map view."></div>
+              <div class="layer-meta title-with-help">
+                <div class="layer-name">Buildings</div>
               </div>
-            </details>
-            <details class="layer-group">
-              <summary>Base Map<span class="layer-group-icon" aria-hidden="true"></span></summary>
-              <div class="layer-group-options button-grid-2" role="group" aria-label="Base map choices">
-                <button id="streetMapBtn" type="button" class="active" aria-pressed="true">Street Map</button>
-                <button id="satelliteToggle" type="button" aria-pressed="false">Satellite</button>
+            </div>
+            <div class="layer-item">
+              <div id="parcelsToggle" class="toggle" role="switch" tabindex="0" aria-checked="false" aria-label="Show parcels"></div>
+              <div class="layer-meta title-with-help">
+                <div class="layer-name">Parcels</div>
               </div>
-            <div id="highlandsTerrainLayers" class="layer-group-options"></div>
-            </details>
-            <details class="layer-group">
-              <summary>Live Conditions<span class="layer-group-icon" aria-hidden="true"></span></summary>
-              <div class="layer-group-options">
-                <div class="layer-item shorelysafe-camera-item" data-html2canvas-ignore="true">
-                  <div id="webcamsToggle" class="toggle" role="switch" tabindex="0" aria-checked="false" aria-label="Show cameras"></div>
-                  <div class="layer-meta">
-                    <div class="layer-name">Cameras</div>
-                  </div>
-                </div>
+            </div>
+
+            <div class="layer-item">
+              <div id="nsiStructuresToggle" class="toggle" role="switch" tabindex="0" aria-checked="false" aria-label="Show structural impacts: garage, crawlspace, first floor"></div>
+              <div class="layer-meta title-with-help">
+                <div class="layer-name">Structural Impacts</div>
               </div>
-            </details>
+            </div>
+            <div class="layer-item">
+              <div id="roadImpactsToggle" class="toggle" role="switch" tabindex="0" aria-checked="false" aria-label="Show roads with 6+ inches of water" title="Highlight roads with more than 0.5 ft of modeled water at the selected time"></div>
+              <div class="layer-meta title-with-help">
+                <div class="layer-name">Roads With 6+ Inches of Water</div>
+              </div>
+            </div>
+            <div class="layer-item">
+              <div id="roadsToggle" class="toggle on" role="switch" tabindex="0" aria-checked="true" aria-label="Show road names"></div>
+              <div class="layer-meta title-with-help">
+                <div class="layer-name">Road Names</div>
+              </div>
+            </div>
+            <div class="layer-item shorelysafe-camera-item" data-html2canvas-ignore="true">
+              <div id="webcamsToggle" class="toggle" role="switch" tabindex="0" aria-checked="false" aria-label="Show cameras"></div>
+              <div class="layer-meta title-with-help">
+                <div class="layer-name">Cameras</div>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -1149,40 +1132,6 @@ body:has(#contoursToggle[aria-busy="true"]) #contoursStatus{display:none!importa
 </template>
 <script id="modern-town-controls">
 (() => {
-  // The existing contours controller creates and binds its row before DOMContentLoaded.
-  document.addEventListener('DOMContentLoaded', () => {
-    const contours = document.getElementById('contoursToggle')?.closest('.layer-item');
-    if (contours) document.getElementById('highlandsTerrainLayers').append(contours);
-  }, { once: true });
-  const street = document.getElementById('streetMapBtn');
-  const satellite = document.getElementById('satelliteToggle');
-  if (street && satellite) {
-    const isSatellite = () => satellite.classList.contains('on');
-    const sync = () => {
-      const enabled = isSatellite();
-      for (const [button, selected] of [[street, !enabled], [satellite, enabled]]) {
-        button.classList.toggle('active', selected);
-        button.setAttribute('aria-pressed', String(selected));
-      }
-      satellite.removeAttribute('aria-checked');
-    };
-    new MutationObserver(records => {
-      if (records.some(r => r.attributeName === 'aria-checked' && satellite.hasAttribute('aria-checked') ||
-        r.attributeName === 'class' && satellite.classList.contains('active') !== isSatellite())) sync();
-    }).observe(satellite, {attributes: true, attributeFilter: ['class', 'aria-checked']});
-    for (const [button, choice] of [[street, false], [satellite, true]]) {
-      button.addEventListener('click', event => {
-        if (typeof setSatelliteEnabled !== 'function') return;
-        event.stopImmediatePropagation();
-        setSatelliteEnabled(choice);
-        sync();
-      }, true);
-      button.addEventListener('keydown', event => {
-        if (event.key === 'Enter' || event.key === ' ') event.stopImmediatePropagation();
-      }, true);
-    }
-    sync();
-  }
   const help = document.getElementById('observedCalendarHelpBtn');
   const note = document.getElementById('observedCalendarHelp');
   if (help && note) {
