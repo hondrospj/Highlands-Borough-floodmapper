@@ -251,30 +251,52 @@ test("a pulse must clear the sill and travel the route before an inland cell fil
   near(at(0).depthAt(10,15,15,false,5), 0);
 });
 
-test("ebb releases only stored water and a sub-sill rebound cannot rewet a dry cell", () => {
+test("ponded water survives a smaller reversal without recharging a closed basin", () => {
   const {travelWater} = require("../tools/highlands_hydraulics/model.cjs");
-  const shape=[[0,0],[10,4],[40,4],[50,0],[65,0],[160,0],[190,2.8]];
-  const at=n=>travelWater(shape.slice(0,n).map(([minute,level]) =>
+  const history = [[0,0],[10,4],[40,4],[50,0],[65,0],[160,0],[190,2.8],[400,0],[780,0],[800,2.8]];
+  const at = n => travelWater(history.slice(0,n).map(([minute,level]) =>
     ({time:minute*60000,level,row:{surgeFt:0}})),floodThresholds,20);
-  const d=n=>at(n).depthAt(20,30,28,false,0);
-  assert.ok(d(4)>0 && d(5)<d(4) && d(5)>0);
-  near(d(6),0);
-  near(d(7),0);
+  const d = n => at(n).depthAt(20,30,28,false,0);
+  assert.ok(d(4)>d(5) && d(5)>d(6) && d(6)>0);
+  near(d(7), .8*(1-(190-43)/720));
+  // The first downcrossing of 2.8 ft was at minute 43.
+  near(d(8), .8*(1-(400-43)/720));
+  near(d(9),0);
+  near(d(10),0);
+  near(at(8).depthAt(20,50,28,false,0),0);
 });
 
-test("stored water drains at the above-outlet and below-outlet rates during the ebb", () => {
+test("Avalon basin storage loses half in six hours and all in twelve from outlet downcrossing", () => {
   const {travelWater} = require("../tools/highlands_hydraulics/model.cjs");
-  const history = [[0,4],[60,4],[61,0],[76,0],[181,0],[196,0],[241,0]];
-  const depths = history.map((_, i) => {
-    const track = history.slice(0,i+1).map(([minute,level]) =>
-      ({time:minute*60000,level,row:{surgeFt:0}}));
-    return travelWater(track,floodThresholds,20).depthAt(10,30,20,false,0);
-  });
-  near(depths[1],3);
-  assert.ok(depths[3] > 1 && depths[4] < 1 && depths[5] > 0);
-  near(depths[2] - depths[3], 1.2 * 15/60);
-  near(depths[4] - depths[5], 0.8 * 15/60);
-  near(depths[6],0);
+  const history = [[0,4],[60,4],[61,0],[76,0],[181,0],[421,0],[781,0],[800,4],[860,4],[861,0],[1200,0]];
+  const water = travelWater(history.map(([minute,level]) =>
+    ({time:minute*60000,level,row:{surgeFt:0}})),floodThresholds,20);
+  const depth = (minute, stage, outlet=20) => {
+    water.selectTime(minute*60000, stage);
+    return water.depthAt(10,30,outlet,false,0);
+  };
+  near(depth(60,4),3);
+  near(depth(61,0) - depth(76,0),1.2*15/60);
+  // The tide crosses the 2-ft escape sill halfway between minutes 60 and 61.
+  near(depth(420.5,0),.5);
+  near(depth(780.5,0),0);
+  near(depth(420.5,0,10),0);
+  assert.ok(depth(1200,0)>.5); // A second admitted tide replenishes the basin.
+});
+
+test("a short grate pulse can retain only the depth it delivered before its outlet closed", () => {
+  const {travelWater} = require("../tools/highlands_hydraulics/model.cjs");
+  const history = [[0,4],[6,4],[7,0],[367,0],[727,0]];
+  const water = travelWater(history.map(([minute,level]) =>
+    ({time:minute*60000,level,row:{surgeFt:0}})),floodThresholds,20);
+  const depth = minute => {
+    water.selectTime(minute*60000, 0);
+    return water.depthAt(10,30,30,false,0,false,true);
+  };
+  // The grate delivers .01 ft/min for 6.25 minutes. The outside tide
+  // crosses the 3-ft sill at minute 6.25, with just .0625 ft in storage.
+  near(depth(366.25), .03125);
+  near(depth(726.25), 0);
 });
 
 test("a dated first reading after a gap and an isolated crest have distinct semantics", () => {

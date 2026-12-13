@@ -281,6 +281,19 @@
   const RELEASE_FT_PER_MIN = 1.2 / 60;
   const BELOW_OUTLET_FT_PER_MIN = 0.8 / 60;
 
+  // Avalon ec556ca: water trapped below a finite, positive escape sill
+  // loses its isolated depth linearly over 12 hours from the downcrossing.
+  const STORAGE_LOSS_MINUTES = 12 * 60;
+  function retainedAt(episodes, minute) {
+    let held = 0;
+    for (let i = episodes.length - 1; i >= 0; i--) {
+      const age = minute - episodes[i].minute;
+      if (age >= STORAGE_LOSS_MINUTES) break;
+      if (age >= 0) held = Math.max(held, episodes[i].depth * (1 - age / STORAGE_LOSS_MINUTES));
+    }
+    return held;
+  }
+
   function travelMinutes(referenceSeconds) {
     if (referenceSeconds === UNREACHABLE || referenceSeconds === MISSING) return -1;
     return Math.ceil(referenceSeconds / INFLOW_RATE_SCALE / 15) / 4;
@@ -331,7 +344,7 @@
       return {minute: (point.time-last.time)/60000, tide, developed: tide - penalty, lag};
     });
     const traces = new Map(), positions = new Map();
-    function update(depth, left, right, fraction, ground, fill, outletDepth, developed, fillRate) {
+    function update(depth, left, right, fraction, ground, fill, outletDepth, developed, fillRate, escape) {
       const duration = right.minute - left.minute;
       if (fraction <= 0 || duration <= 0) return depth;
       const delta = right.tide - left.tide;
@@ -344,15 +357,32 @@
         const ocean = left.tide + end*delta;
         // Surge can slow release of existing water, including into the next rise.
         // It never supplies a closed route. A free lower outlet can still drain.
-        const drainHead = open ? Math.max(head, ocean + lag - ground) :
+        // A sub-sill tide cannot support water in an isolated basin.
+        const drainHead = open ? Math.max(head, ocean + lag - ground) : left.tide + (start+end)*0.5*delta <= escape ? 0 :
           Math.min(ocean + lag - ground, Math.max(outletDepth, ocean - ground));
         return moveStorage(depth, duration*(end-start), head, drainHead, open, outletDepth, fillRate);
       };
-      if (crossing > 0 && crossing < fraction) {
-        depth = part(0, crossing, localDelta < 0);
-        return part(crossing, fraction, localDelta > 0);
+      const advance = (start, end) => {
+        depth = part(start, end, local + localDelta*(start+end)*0.5 > fill);
+      };
+      const outletCrossing = delta ? (escape - left.tide) / delta : -1;
+      const inletInside = crossing > 0 && crossing < fraction;
+      if (outletCrossing > 0 && outletCrossing < fraction && outletCrossing !== crossing) {
+        const cuts = inletInside
+          ? [Math.min(crossing, outletCrossing), Math.max(crossing, outletCrossing), fraction]
+          : [outletCrossing, fraction];
+        let start = 0;
+        for (const end of cuts) {
+          advance(start, end);
+          start = end;
+        }
+      } else if (inletInside) {
+        advance(0, crossing);
+        advance(crossing, fraction);
+      } else {
+        advance(0, fraction);
       }
-      return part(0, fraction, local + localDelta*fraction*.5 > fill);
+      return depth;
     }
     function depthAt(g, f, o, developed, delay, road = false, grate = false) {
       if (delay < 0 || g === MISSING || f === UNREACHABLE || f === MISSING || f > peak*10 + 1e-8) return 0;
@@ -377,16 +407,39 @@
       let byTerrain = traces.get(classKey);
       if (!byTerrain) traces.set(classKey, byTerrain = new Map());
       const key = terrainKey;
-      let depths = byTerrain.get(key);
-      if (!depths) {
-        depths = new Float64Array(track.length);
+      const basin = f > 0 && f <= 200 && o > 0 && o <= 200 && o > g;
+      const escape = basin ? o/10 : -Infinity;
+      let trace = byTerrain.get(key);
+      if (!trace) {
+        const depths = new Float64Array(track.length), episodes = [];
+        let recharged = false;
         for (let i=1; i<track.length; ++i) {
-          depths[i] = update(depths[i-1], track[i-1], track[i], 1, ground, fill, outletDepth, developed, fillRate);
+          const left = track[i-1], right = track[i], before = depths[i-1];
+          const advance = fraction => update(before, left, right, fraction, ground, fill, outletDepth, developed, fillRate, escape);
+          const free = advance(1);
+          if (basin && left.tide >= escape && right.tide < escape) {
+            const fraction = (left.tide - escape) / (left.tide - right.tide);
+            const minute = left.minute + fraction * (right.minute - left.minute);
+            const atSill = advance(fraction);
+            if (recharged || atSill > before + WET_EPSILON_FT) {
+              const trapped = Math.min(outletDepth, Math.max(atSill, retainedAt(episodes, minute)));
+              if (trapped > WET_EPSILON_FT) episodes.push({minute, depth: trapped});
+            }
+            recharged = false;
+          } else if (basin && free > before + WET_EPSILON_FT) {
+            // A smaller tide that never supplies new water cannot restart the clock.
+            recharged = true;
+          }
+          depths[i] = episodes.length ? Math.max(free, retainedAt(episodes, right.minute)) : free;
         }
-        byTerrain.set(key,depths);
+        trace = {depths, episodes};
+        byTerrain.set(key, trace);
       }
-      return pos.fraction === 1 ? depths[pos.i+1] : update(depths[pos.i], track[pos.i],
-        track[pos.i+1], pos.fraction, ground, fill, outletDepth, developed, fillRate);
+      const {depths, episodes} = trace;
+      if (pos.fraction === 1) return depths[pos.i+1];
+      const free = update(depths[pos.i], track[pos.i], track[pos.i+1],
+        pos.fraction, ground, fill, outletDepth, developed, fillRate, escape);
+      return episodes.length ? Math.max(free, retainedAt(episodes, minute)) : free;
     }
     return {stage, peak, key: JSON.stringify(track.map(p=>[p.minute,p.tide,p.developed,p.lag])), depthAt,
       selectTime(time, level) {

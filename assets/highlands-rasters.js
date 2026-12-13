@@ -8,7 +8,7 @@
   const planeNote =
     "3D places all map colors at the gauge tide level. Select a location for the local depth and any alternative pipe or gate depths.";
   const drainageNote =
-    "Forecast images follow each scenario’s tide history through time. Past images use representative rising, crest and falling tides. The falling image depends on the drop from the preceding crest. The model assumes travel at 120 feet per minute along mapped at-grade streets and 30 feet per minute across other land. Overland inflow can raise water by up to 12 feet per hour on a street and 3 elsewhere. The grate scenario assumes up to 0.6 feet per hour, limited by the head above the ground. Water drains from the depth that actually arrived, at up to 1.2 feet per hour above the outlet and 0.8 feet per hour below it. Timing is estimated. Peak-only records show the potential extent at the recorded level.";
+    "Forecast images follow each scenario’s tide history through time. Past images use representative rising, crest and falling tides. The falling image depends on the drop from the preceding crest. The model assumes travel at 120 feet per minute along mapped at-grade streets and 30 feet per minute across other land. Overland inflow can raise water by up to 12 feet per hour on a street and 3 elsewhere. The grate scenario assumes up to 0.6 feet per hour, limited by the head above the ground. When the falling tide drops below a basin outlet, trapped water drains over 12 hours. Half of that stored depth remains after six hours. A later tide can refill a basin if it reaches it. Timing is estimated. Peak-only records show the potential extent at the recorded level.";
 
   let archiveEbbDrops = [];
   function frameKey(level, phase, entry) {
