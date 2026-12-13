@@ -404,3 +404,19 @@ test("offline uncertainty land mask matches the registered display grid", () => 
   assert.ok(src.landRuns.length > 0 && src.landRuns.length % 2 === 0);
   assert.ok(src.landRuns.every((n,i,a)=>Number.isInteger(n) && n>=0 && n<=rows*columns && (!i || n>a[i-1])));
 });
+
+test("selected forecast time has the same storage as routing only the available history", () => {
+  const {travelWater} = require("../tools/highlands_hydraulics/model.cjs");
+  const thresholds = {minor:3.07, moderate:4.07, major:5.07};
+  const levels = [2, 2.8, 3.5, 4.4, 4.1, 3.5, 3.1, 2.6];
+  const history = levels.map((level,i)=>({level,time:i*900000,row:{timelineIntervalMinutes:15}}));
+  const full = travelWater(history,thresholds,20);
+  for (const i of [4,1,6,3,7]) {
+    const selected = history[i];
+    full.selectTime(selected.time,selected.level);
+    const prefix = travelWater(history.slice(0,i+1),thresholds,20);
+    for (const terrain of [[20,27,24,0.5,7.5,true],[25,33,30,0,1,false,true],[0,-5,0,0,0,false]]) {
+      assert.ok(Math.abs(full.depthAt(...terrain)-prefix.depthAt(...terrain))<1e-8);
+    }
+  }
+});

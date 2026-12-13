@@ -299,39 +299,44 @@
 
   // A gauge pulse is read at its upstream departure time. Integrate water already
   // received at each ground/sill/outlet tuple, independently of frame order or FPS.
+  // Attenuation describes nearby developed land. The routing grid already
+  // supplies the actual wall elevations, outlet sills and travel times.
+  function admissionPenalty(tide, thresholds) {
+    return tide < thresholds.minor ? Math.max(0, tide - (thresholds.minor - 1))
+      : fillingPenalty(tide, thresholds);
+  }
+
   function travelWater(history, thresholds, maximumStage, extrema = null, navdOffset = -2.13) {
-    const last = history.at(-1), stage = Math.min(last.level, maximumStage);
+    const last = history.at(-1);
+    let stage = Math.min(last.level, maximumStage), selectedMinute = 0;
     const peak = Math.min(maximumStage, Math.max(...history.map(p => p.level)));
     // A single undated or peak-only record has no duration. It is an equilibrium
     // scenario. A dated first observation after a gap starts inland storage dry.
     if (!Number.isFinite(last.time) || (history.length === 1 &&
         (last.row?.isDailyMaximum || last.row?.isDailyPeakOnly || last.row?.isHistoricalCrestOnly || last.row?.isOfficialCrestFrame))) {
-      const water = routedWater(history, thresholds, maximumStage, extrema, navdOffset);
-      return {stage, peak, key: "snapshot|" + stage, depthAt(g,f,o,b,delay,road,grate = false) {
-        if (grate) return delay < 0 || g === MISSING || f === MISSING || f === UNREACHABLE || stage*10 <= f ? 0 : Math.max(0,stage-g/10);
-        return g === MISSING ? 0 : water.depth(g,f,o,b) / 10;
+      return {stage, peak, key: "snapshot|" + stage, depthAt(g,f,o,developed,delay,road,grate = false) {
+        if (g === MISSING || f === MISSING || f === UNREACHABLE || delay < 0) return 0;
+        const head = stage - (grate ? 0 : developed) * admissionPenalty(stage, thresholds);
+        if (grate ? head * 10 <= f : head * 10 < f) return 0;
+        return Math.max(0, head - g/10);
       }};
     }
     const track = history.map((point, i) => {
       const tide = Math.min(maximumStage, point.level);
       const prefix = history.slice(0,i+1);
-      const ebb = ebbForHistory(prefix);
-      const hours = ebb?.timedCrest ? ebb.hours : Infinity;
-      const release = !ebb ? 1 : hours <= .25 ? (tide < thresholds.moderate ? 2/3 : .5)
-        : hours <= .5 && tide < thresholds.moderate ? 1/3 : 0;
-      // Join the minor-stage adjustment continuously to the lower tide.
-      const penalty = tide < thresholds.minor ? Math.max(0, tide - (thresholds.minor - 1))
-        : fillingPenalty(tide, thresholds);
+      // The same local resistance applies on either limb. Delayed inflow and
+      // the outlet storage balance, below, determine the water left on ebb.
+      const penalty = admissionPenalty(tide, thresholds);
       const lag = surgeForHistory(prefix, thresholds, extrema, navdOffset)?.addition || 0;
-      return {minute: (point.time-last.time)/60000, tide, developed: tide - release*penalty, lag};
+      return {minute: (point.time-last.time)/60000, tide, developed: tide - penalty, lag};
     });
     const traces = new Map(), positions = new Map();
     function update(depth, left, right, fraction, ground, fill, outletDepth, developed, fillRate) {
       const duration = right.minute - left.minute;
       if (fraction <= 0 || duration <= 0) return depth;
       const delta = right.tide - left.tide;
-      const local = developed ? left.developed : left.tide;
-      const localDelta = developed ? right.developed - local : delta;
+      const local = left.tide + developed * (left.developed - left.tide);
+      const localDelta = right.tide + developed * (right.developed - right.tide) - local;
       const crossing = localDelta ? (fill - local) / localDelta : -1;
       const part = (start, end, open) => {
         const head = local + end*localDelta - ground;
@@ -352,7 +357,7 @@
     function depthAt(g, f, o, developed, delay, road = false, grate = false) {
       if (delay < 0 || g === MISSING || f === UNREACHABLE || f === MISSING || f > peak*10 + 1e-8) return 0;
       if (!grate && delay === 0 && f <= 0) return Math.max(0, stage-g/10);
-      const minute = -delay;
+      const minute = selectedMinute-delay;
       if (minute <= track[0].minute) return 0;
       let pos = positions.get(delay);
       if (!pos) {
@@ -366,19 +371,31 @@
       }
       const ground=g/10, fill=f/10, outletDepth=Math.max(0,(o-g)/10);
       const fillRate = grate ? GRATE_FILL_FT_PER_MIN : road ? ROAD_FILL_FT_PER_MIN : LAND_FILL_FT_PER_MIN;
-      const key = (((g+32768)*65536 + f+32768)*65536 + o+32768)*8 + 4*Number(grate) + 2*Number(developed) + Number(road);
-      let depths = traces.get(key);
+      // Keep the full signed terrain triplet exactly representable in JS.
+      const terrainKey = ((g+32768)*65536 + f+32768)*65536 + o+32768;
+      const classKey = 4*Math.round(developed*8) + 2*Number(grate) + Number(road);
+      let byTerrain = traces.get(classKey);
+      if (!byTerrain) traces.set(classKey, byTerrain = new Map());
+      const key = terrainKey;
+      let depths = byTerrain.get(key);
       if (!depths) {
         depths = new Float64Array(track.length);
         for (let i=1; i<track.length; ++i) {
           depths[i] = update(depths[i-1], track[i-1], track[i], 1, ground, fill, outletDepth, developed, fillRate);
         }
-        traces.set(key,depths);
+        byTerrain.set(key,depths);
       }
       return pos.fraction === 1 ? depths[pos.i+1] : update(depths[pos.i], track[pos.i],
         track[pos.i+1], pos.fraction, ground, fill, outletDepth, developed, fillRate);
     }
-    return {stage, peak, key: JSON.stringify(track.map(p=>[p.minute,p.tide,p.developed,p.lag])), depthAt};
+    return {stage, peak, key: JSON.stringify(track.map(p=>[p.minute,p.tide,p.developed,p.lag])), depthAt,
+      selectTime(time, level) {
+        selectedMinute = (time-last.time)/60000;
+        if (selectedMinute < track[0].minute || selectedMinute > 0) throw Error("Time outside forcing series");
+        stage = this.stage = Math.min(maximumStage, level);
+        positions.clear();
+      }
+    };
   }
 
   function grateDepth(fields, i, water, head, delay) {

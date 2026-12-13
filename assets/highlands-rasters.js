@@ -8,23 +8,29 @@
   const planeNote =
     "3D places all map colors at the gauge tide level. Select a location for the local depth and any alternative pipe or gate depths.";
   const drainageNote =
-    "The map selects prebuilt images by tide height and phase. Each image uses representative filling and drainage timing. The model assumes travel at 120 feet per minute along mapped at-grade streets and 30 feet per minute across other land. Overland inflow can raise water by up to 12 feet per hour on a street and 3 elsewhere. The grate scenario assumes up to 0.6 feet per hour, limited by the head above the ground. Water drains from the depth that actually arrived, at up to 1.2 feet per hour above the outlet and 0.8 feet per hour below it. Timing is estimated. Peak-only records show the potential extent at the recorded level.";
+    "Forecast images follow each scenario’s tide history through time. Past images use representative rising, crest and falling tides. The falling image depends on the drop from the preceding crest. The model assumes travel at 120 feet per minute along mapped at-grade streets and 30 feet per minute across other land. Overland inflow can raise water by up to 12 feet per hour on a street and 3 elsewhere. The grate scenario assumes up to 0.6 feet per hour, limited by the head above the ground. Water drains from the depth that actually arrived, at up to 1.2 feet per hour above the outlet and 0.8 feet per hour below it. Timing is estimated. Peak-only records show the potential extent at the recorded level.";
 
+  let archiveEbbDrops = [];
   function frameKey(level, phase, entry) {
     if (!Number.isFinite(level)) return null;
+    if (entry?.highlandsForecastRun) {
+      return "forecast/"+entry.highlandsForecastRun+"/"+entry.highlandsScenario+"/"+entryTimeMs(entry)/1000;
+    }
     const tenths = Math.max(-50, Math.min(200, Math.floor(level * 10 + 0.5 + 1e-9)));
     const peakOnly =
       entry?.isDailyPeakOnly ||
       entry?.isHistoricalCrestOnly ||
       entry?.observationInterval === "crest" ||
       (entry?.isOfficialCrestFrame && !entry?.timeUtc);
-    const family = peakOnly
-      ? "peak"
-      : phase === "filling"
-        ? "rising"
-        : phase?.startsWith("draining")
-          ? "falling"
-          : "crest";
+    let family = peakOnly ? "peak" : phase === "filling" ? "rising" : "crest";
+    if (!peakOnly && phase?.startsWith("draining") && Number.isFinite(entry?.hydraulicCrestStageFt)) {
+      const drop = Math.max(0,entry.hydraulicCrestStageFt - level);
+      let closest = 0;
+      for (const candidate of archiveEbbDrops) {
+        if (Math.abs(candidate-drop) < Math.abs(closest-drop)) closest = candidate;
+      }
+      if (closest) family = "ebb-" + Math.round(10*closest);
+    }
     return family + "/" + tenths;
   }
 
@@ -32,7 +38,6 @@
   createHydraulicCatalogAdapter = function (format, palette) {
     if (format !== "highlands-static-v1") return originalFactory(format, palette);
     const shared = originalFactory("phase-v1", palette);
-    const bathtubToggle = document.getElementById("bathtubUncertaintyToggle");
     const { width, height } = TOWN_CONFIG.overlays.worldFileRasterSize;
     const manifestPath = TOWN_CONFIG.overlays.rasterCatalogPath;
     const base = manifestPath.slice(0, manifestPath.lastIndexOf("/") + 1);
@@ -45,10 +50,11 @@
     let catalogPromise, terrainPromise;
     function loadCatalog() {
       if (!catalogPromise)
-        catalogPromise = fetchJson(url(manifestPath), { timeoutMs: 15000 })
+        catalogPromise = fetchJson(url(manifestPath), { cache: "force-cache", timeoutMs: 15000 })
           .then((data) => {
-            if (data.version !== 1 || data.width !== width || data.height !== height)
+            if (data.version !== 2 || !Array.isArray(data.ebbDrops) || data.width !== width || data.height !== height)
               throw Error("Highlands raster catalog has the wrong grid.");
+            archiveEbbDrops = data.ebbDrops;
             return data;
           })
           .catch((error) => {
@@ -59,7 +65,7 @@
     }
 
     async function readPng(name, w, h) {
-      const img = await getDrainageRasterImage(url(base + name));
+      const img = await getDrainageRasterImage(url(name));
       if (img?.naturalWidth !== w || img.naturalHeight !== h)
         throw Error("Highlands query image is missing or has the wrong size.");
       const canvas = document.createElement("canvas");
@@ -77,8 +83,8 @@
     function terrain() {
       if (!terrainPromise)
         terrainPromise = Promise.all([
-          readPng("groups.png" + new URL(url(manifestPath)).search, width, height),
-          readPng("ground.png" + new URL(url(manifestPath)).search, width, height),
+          readPng(base + "groups.png" + new URL(url(manifestPath)).search, width, height),
+          readPng(base + "ground.png" + new URL(url(manifestPath)).search, width, height),
         ])
           .then(([groups, values]) => ({ groups, values, width, height }))
           .catch((error) => {
@@ -91,17 +97,26 @@
       const frame = currentFloodLayer?._floodmapperFrame;
       return frame && frameKey(frame.stage, frame.phase, frame.entry);
     }
+    const forecastBase = "./assets/highlands-forecast/";
+    async function lookup(key) {
+      if (key.startsWith("forecast/")) {
+        const [, run, scenario, seconds] = key.split("/");
+        const cat = window.highlandsForecastRuns?.get(run);
+        return {cat, record: cat?.frames[scenario+"/"+seconds], directory:forecastBase};
+      }
+      const cat = await loadCatalog();
+      return {cat, record:cat.frames[key], directory:base};
+    }
     const tables = new Map();
     async function loadTable(key) {
       if (!key) return null;
-      const cat = await loadCatalog();
-      const record = cat.frames[key];
+      const {cat, record, directory} = await lookup(key);
       if (!record) throw Error("Highlands depth lookup unavailable for this frame.");
       let saved = tables.get(key);
       if (!saved) {
         saved = {};
         tables.set(key, saved);
-        saved.ready = readPng("files/" + record.query + ".png", cat.queryWidth, cat.queryHeight)
+        saved.ready = readPng(directory + "files/" + record.query + ".png", cat.queryWidth, cat.queryHeight)
           .then((pixels) => (saved.pixels = pixels))
           .catch((error) => {
             if (tables.get(key) === saved) tables.delete(key);
@@ -133,14 +148,13 @@
     }
 
     async function overlay(mode, stage, phase, entry, series, isCurrent) {
+      if (!entry?.highlandsForecastRun) await loadCatalog();
       const key = frameKey((entry && getStageValue(entry)) ?? stage, phase, entry);
       if (!key) return null;
-      const show = bathtubToggle.checked;
-      const cat = await loadCatalog();
-      const record = cat.frames[key];
+      const {record,directory} = await lookup(key);
       if (!record?.[mode]) throw Error("No published Highlands raster for " + key + ".");
       if (isCurrent && !isCurrent()) return null;
-      const stem = base + "files/" + record[mode][Number(show)];
+      const stem = directory + "files/" + record[mode];
       // Decode a published raster before committing the time, with its original PNG as fallback.
       for (const ext of [".webp", ".png"]) {
         const src = url(stem + ext);
@@ -149,8 +163,9 @@
         if (img?.naturalWidth === width && img.naturalHeight === height)
           return {
             url: src,
-            filename: record[mode][Number(show)] + ext,
-            modelStageFt: Number(key.split("/")[1]) / 10,
+            filename: record[mode] + ext,
+            image: img,
+            modelStageFt: entry?.highlandsForecastRun ? getStageValue(entry) : Number(key.split("/")[1]) / 10,
           };
       }
       throw Error("The Highlands raster for this time could not load.");
@@ -231,81 +246,6 @@
           '% of the modeled parcel area.</p><button class="house-alert-cta"',
       );
     };
-
-    function surfaceLegend(root) {
-      if (!root) return;
-      const stage = root.querySelector(".stage-legend-scale");
-      const scale = root.querySelector(".depth-legend-scale, .export-depth-key-scale");
-      if ((stage || scale) && !root.querySelector(".highlands-grate-note")) {
-        const note = document.createElement("small");
-        note.className = "highlands-grate-note";
-        note.textContent = "Includes possible storm-grate backup.";
-        root.append(note);
-      }
-      // The shared legend already has the North Wildwood green key by default.
-      if (bathtubToggle.checked) return;
-      if (stage) {
-        stage.querySelector(".stage-legend-uncertainty")?.remove();
-        stage.setAttribute("aria-label", "Flood stages from minor through moderate to major");
-        stage.style.setProperty("grid-template-columns", "1fr", "important");
-      }
-      if (!scale) return;
-      const labels = scale.querySelector(".depth-legend-labels, .export-depth-key-ends");
-      if (labels?.firstElementChild?.textContent === "Uncertain") labels.firstElementChild.remove();
-      labels?.classList.remove("export-depth-key-ends-three");
-      labels?.style.setProperty("display", "flex", "important");
-      labels?.style.setProperty("justify-content", "space-between", "important");
-      scale.setAttribute(
-        "aria-label",
-        "Modeled flood depth from shallow to deep, including possible storm-grate backup",
-      );
-      const gradient = scale.querySelector(".depth-legend-gradient, .export-depth-key-gradient");
-      gradient?.style.setProperty(
-        "background",
-        "linear-gradient(90deg," +
-          DRAINAGE_DEPTH_COLORS.map((rgb) => "rgb(" + rgb.join(",") + ")").join(",") +
-          ")",
-        "important",
-      );
-    }
-    const renderSharedLegend = renderLegend;
-    renderLegend = function (...args) {
-      renderSharedLegend(...args);
-      surfaceLegend(document.getElementById("legendList"));
-    };
-    const renderSharedExportLegend = updateExportLegend;
-    updateExportLegend = function (...args) {
-      renderSharedExportLegend(...args);
-      surfaceLegend(document.getElementById("exportLegendDock"));
-    };
-    surfaceLegend(document.getElementById("legendList"));
-
-    let pendingComparisonRefresh;
-    bathtubToggle.addEventListener("change", () => {
-      stopPlayback();
-      interruptDateWarmup();
-      if (dateWarmup) {
-        for (const saved of dateWarmup.records.values()) saved.release();
-        dateWarmup = null;
-      }
-      discardNextPlaybackRaster();
-      delete document.getElementById("legendList").dataset.renderedLegendKey;
-      renderLegend();
-      updateExportLegend();
-      pendingComparisonRefresh?.disconnect();
-      // Let an in-flight date or scenario selection commit before repainting it.
-      const refresh = () => {
-        if (floodFrameState === "loading") return;
-        pendingComparisonRefresh?.disconnect();
-        pendingComparisonRefresh = null;
-        if (floodFrameState === "ready" && currentFloodLayer) {
-          renderHour(getTimelineNavigationIndex()).catch((error) => toast(error.message));
-        }
-      };
-      pendingComparisonRefresh = new MutationObserver(refresh);
-      pendingComparisonRefresh.observe(document.body, { attributes: true, attributeFilter: ["data-flood-frame"] });
-      refresh();
-    });
 
     const legend = document.getElementById("legendBody");
     if (legend) {

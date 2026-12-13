@@ -423,3 +423,12 @@ jobs:
     needs: update-forecast
     uses: ./.github/workflows/publish-cupajoe.yml
     secrets: inherit
+
+  publish-github-pages:
+    if: ${{ !inputs.defer_publication }}
+    needs: update-forecast
+    uses: ./.github/workflows/highlands-forecast-pages.yml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write

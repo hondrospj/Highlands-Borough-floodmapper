@@ -194,6 +194,23 @@ def stage(root):
     return info
 
 
+def record_forecast(root):
+    receipt = root / RECEIPT
+    info = json.loads(receipt.read_text())
+    site = root / "_site"
+    folder = site / "assets/highlands-forecast"
+    require((folder / "current.json").is_file(), "Missing generated forecast")
+    for item in folder.rglob("*"):
+        require(not item.is_symlink(), "Unexpected symlink in forecast images")
+        if item.is_file():
+            name = item.relative_to(site).as_posix()
+            require(name not in info["files"], "Generated forecast overwrote a reviewed asset")
+            info["files"][name] = digest(item)
+            info["staged_bytes"] += info["files"][name]["bytes"]
+    require(info["staged_bytes"] < MAX_SITE, "Forecast exceeds Pages capacity")
+    receipt.write_text(json.dumps(info, indent=2) + "\n")
+
+
 def artifact_metadata(info, artifact_id):
     require(re.fullmatch(r"[1-9][0-9]*", artifact_id), "Invalid uploaded artifact ID")
     item = api(f"/repos/{info['repository']}/actions/artifacts/{artifact_id}", attempts=6)
@@ -231,7 +248,8 @@ def verify_public(info, fetch=None):
         return {"sha256": h.hexdigest(), "bytes": size}
     fetch = fetch or default_fetch
     base = "https://hondrospj.github.io/" + info["repository"].split("/")[1] + "/"
-    for name in ("", "index.html", *DATA_FILES):
+    generated = ("assets/highlands-forecast/current.json",) if "assets/highlands-forecast/current.json" in info["files"] else ()
+    for name in ("", "index.html", *DATA_FILES, *generated):
         entry = info["files"][name or "index.html"]
         require(fetch(base + name + "?sha256=" + entry["sha256"]) == entry,
                 "Public Pages bytes do not match the reviewed artifact: " + (name or "/"))
@@ -284,6 +302,6 @@ def deploy(root):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("stage", "deploy"))
+    parser.add_argument("command", choices=("stage", "record-forecast", "deploy"))
     args = parser.parse_args()
-    {"stage": stage, "deploy": deploy}[args.command](Path.cwd())
+    {"stage": stage, "record-forecast": record_forecast, "deploy": deploy}[args.command](Path.cwd())

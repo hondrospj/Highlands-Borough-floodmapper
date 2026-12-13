@@ -24,15 +24,17 @@ def month_bounds(month):
     return [datetime(d.year, d.month, 1, tzinfo=LOCAL) for d in (first, following)]
 
 
-def fetch_month(month, sites):
+def fetch_month(month, sites, through=None):
     start, end = month_bounds(month)
+    if through is not None:
+        end = min(end, through)
     if end > datetime.now(LOCAL):
         raise ValueError('Only completed local calendar months can be archived')
     utc = lambda dt: dt.astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
     # Request an overlap because NWIS can normalize a DST boundary using the station's standard offset.
     # archive_month clips measurements back to the exact local calendar month.
     params = dict(format='json', sites=','.join(sites), parameterCd=PARAMETER,
-                  startDT=utc(start - timedelta(hours=3)), endDT=utc(end + timedelta(hours=3)), siteStatus='all')
+                  startDT=utc(start - timedelta(hours=3)), endDT=utc(min(end + timedelta(hours=3), through) if through else end + timedelta(hours=3)), siteStatus='all')
     req = Request(SERVICE + '?' + urlencode(params), headers={'Accept-Encoding': 'gzip',
                   'User-Agent': 'ShorelySafe-Floodmapper-Gauge-History/1.0'})
     for attempt in range(4):
@@ -51,7 +53,7 @@ def fetch_month(month, sites):
             time.sleep(2 ** (attempt + 1))
 
 
-def archive_month(root, site, month, series):
+def archive_month(root, site, month, series, through=None):
     start, end = month_bounds(month)
     readings = {}
     for item in series:
@@ -91,6 +93,16 @@ def archive_month(root, site, month, series):
         return 0
     payload = dict(site=site, parameterCd=PARAMETER, datum='NAVD88', unit='ft', scale=100,
                    days=days)
+    if through:
+        payload['partialThroughUtc'] = through.astimezone(timezone.utc).isoformat()
+        if dest.exists():
+            previous = json.loads(dest.read_text())
+            if previous.get('partialThroughUtc', '') > payload['partialThroughUtc']:
+                return sum(map(len, previous['days'].values()))
+            for day, prior in previous['days'].items():
+                combined = dict(prior)
+                combined.update(days.get(day, []))
+                days[day] = sorted(combined.items())
     dest.parent.mkdir(parents=True, exist_ok=True)
     content = json.dumps(payload, separators=(',', ':')) + '\n'
     with tempfile.NamedTemporaryFile('w', dir=dest.parent, delete=False) as output:
@@ -103,16 +115,20 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--month', help='YYYY-MM, default last completed calendar month')
     parser.add_argument('--if-missing', action='store_true', help='Skip an already archived month')
+    parser.add_argument('--current', action='store_true', help='Refresh this month through the current time')
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     config = json.loads((root / 'tools/app/town-profile.json').read_text())['config']
     site = config['site']['usgsGaugeId']
     if not re.fullmatch(r'\d{8}', site) or config['observed']['usgsParameterCd'] != PARAMETER:
         raise ValueError('Unexpected USGS site or parameter in mapper configuration')
-    month = args.month or (datetime.now(LOCAL).date().replace(day=1) - timedelta(days=1)).strftime('%Y-%m')
-    if args.if_missing and (root / 'data/gauge-history' / (month + '.json')).is_file():
+    now = datetime.now(LOCAL)
+    month = now.strftime('%Y-%m') if args.current else (args.month or (now.date().replace(day=1) - timedelta(days=1)).strftime('%Y-%m'))
+    dest = root / 'data/gauge-history' / (month + '.json')
+    if args.if_missing and dest.is_file() and 'partialThroughUtc' not in json.loads(dest.read_text()):
         return
-    count = archive_month(root, site, month, fetch_month(month, [site]))
+    through = now if args.current else None
+    count = archive_month(root, site, month, fetch_month(month, [site], through), through)
     print(f'{site} {month}: {count} measurements')
 
 

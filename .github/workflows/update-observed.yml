@@ -618,6 +618,10 @@ jobs:
         continue-on-error: true
         run: python3 tools/archive_gauge_month.py --if-missing
 
+      - name: Cache this month’s gauge readings for fast Past playback
+        continue-on-error: true
+        run: python3 tools/archive_gauge_month.py --current
+
       - name: Commit updated observed archive
         shell: bash
         run: |

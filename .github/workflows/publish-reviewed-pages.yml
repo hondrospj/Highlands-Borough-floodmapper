@@ -22,7 +22,7 @@ jobs:
   publish:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 55
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
@@ -39,6 +39,10 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /.shorelysafe/
+            /.github/actions/highlands-forecast/
+            /tools/highlands_hydraulics/
+            /tools/archive_gauge_month.py
+            /tools/app/town-profile.json
             /tools/refresh_contract.py
             /index.html
             /forecast.json
@@ -52,6 +56,9 @@ jobs:
             ${{ github.repository != 'hondrospj/Highlands-Borough-floodmapper' && '!/assets/hydraulic-connectivity-v1/' || '' }}
       - name: Validate reviewed source and stage the existing native mapper
         run: python3 .shorelysafe/publish_reviewed_pages.py stage
+      - uses: ./.github/actions/highlands-forecast
+      - name: Record generated forecast checksums
+        run: python3 .shorelysafe/publish_reviewed_pages.py record-forecast
       - name: Upload this attempt's uniquely named Pages artifact
         id: upload
         uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b

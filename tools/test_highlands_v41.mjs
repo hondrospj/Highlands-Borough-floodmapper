@@ -6,6 +6,7 @@ const index = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8')
 const config = JSON.parse(index.match(/<template id="floodmapperTownData">([\s\S]+?)<\/template>/)[1]);
 const script = id => index.match(new RegExp('<script id="' + id + '">([\\s\\S]+?)</script>'))[1];
 const startup = script('floodmapper-early-forecast');
+const producer = fs.readFileSync(new URL('./highlands_hydraulics/forecast_source.cjs',import.meta.url),'utf8');
 const reload = script('floodmapper-v41-reload');
 const issue = Date.parse('2026-11-24T06:00:00Z');
 const hour = 3600000;
@@ -61,7 +62,7 @@ async function start({ mutate, now = issue + 8.5 * hour, outage = false } = {}) 
     static now() { return now; }
   }
   const ctx = vm.createContext({
-    window, URL, AbortController, Date: TestDate,
+    window, URL, AbortController, AbortSignal, setTimeout, clearTimeout, Date: TestDate, module:{exports:{}},require:{},
     document: {getElementById: () => ({content: {textContent: JSON.stringify(config)}})},
     console: {warn() {}},
     fetch: async url => {
@@ -71,10 +72,23 @@ async function start({ mutate, now = issue + 8.5 * hour, outage = false } = {}) 
         json: async () => url === petssUrl ? petss : feed};
     },
   });
-  vm.runInContext(startup, ctx);
-  const {data, error} = await window.floodmapperStartupForecast.request;
-  assert.ifError(error);
-  return {ctx, data, petss, requests};
+  vm.runInContext(producer,ctx);
+  const data = await ctx.module.exports.selectForecast(config, async () => {
+    requests.push(petssUrl);
+    return petss;
+  },ctx.fetch);
+  if (data !== petss) {
+    const pack = {version:1,run:'a'.repeat(24),frames:{},forecast:data};
+    ctx.fetch = async input => {
+      assert.equal(new URL(input).pathname,'/highlands/assets/highlands-forecast/current.json');
+      return {ok:true,json:async()=>structuredClone(pack)};
+    };
+    vm.runInContext(startup,ctx);
+    const result = await window.floodmapperStartupForecast.request;
+    assert.ifError(result.error);
+    assert.equal(result.data.scenarioForecasts.mean.hours[0].highlandsForecastRun,pack.run);
+  }
+  return {ctx,data,petss,requests};
 }
 
 const {ctx, data, petss, requests} = await start();
@@ -106,7 +120,7 @@ vm.runInContext(reload, ctx);
 assert.equal(ctx.physicsManifestMatchesForecastCycle({}), false);
 assert.match(ctx.HELP_COPY.forecastType.body, /ShorelySafe V41/);
 assert.equal((await ctx.fetchJson(petssUrl, {cache: 'no-cache'})).sourceCycleUtc, formatTime(issue));
-assert.deepEqual(requests, [v41Url, v41Url]);
+assert.deepEqual(requests, [v41Url]);
 ctx.forecastData = petss;
 assert.equal(ctx.physicsManifestMatchesForecastCycle({}), true);
 assert.match(ctx.HELP_COPY.forecastType.body, /NOAA PETSS/);

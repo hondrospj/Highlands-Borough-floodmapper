@@ -1,0 +1,22 @@
+name: Build Highlands forecast image set
+description: Route each forecast scenario and stage its PNG, WebP and query rasters
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '24'
+    - name: Install offline raster encoders
+      shell: bash
+      run: npm ci --prefix tools/highlands_hydraulics --no-audit --no-fund
+    - name: Refresh the local gauge measurements used to initialize inland water
+      shell: bash
+      continue-on-error: true
+      run: python3 tools/archive_gauge_month.py --current
+    - name: Select the current Sea Bright forecast and render every quarter hour
+      shell: bash
+      run: |
+        node tools/highlands_hydraulics/forecast_source.cjs "$RUNNER_TEMP/highlands-forcing.json"
+        node tools/highlands_hydraulics/build_raster_catalog.cjs _site/assets/highlands-forecast "$RUNNER_TEMP/highlands-forcing.json"
+        node tools/highlands_hydraulics/verify_forecast.cjs _site/assets/highlands-forecast
+        test "$(du --apparent-size -sb _site | cut -f1)" -lt 1000000000

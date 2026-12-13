@@ -4452,7 +4452,9 @@ function setDatumHelpOpen(isOpen) {
       job.done.add(index);
       job.pending = [];
       job.orderFrom = null;
-      if (playTimer || navigator.connection?.saveData || !day) return;
+      // The static mapper preloads one next frame during playback. There is no
+      // reason to decode an entire day of full-size rasters while the map is idle.
+      if (TOWN_CONFIG?.overlays?.rasterCatalogPath || playTimer || navigator.connection?.saveData || !day) return;
       job.orderFrom = index;
       scheduleDateWarmSlot(job);
     }
@@ -8876,10 +8878,7 @@ function findClosestExportEntryForSlot(entries, slotMs, usedKeys = new Set(), to
         : freshness?.state === "expired"
           ? `Forecast coverage ended ${formatFixedESTFromUtc(freshness.timestamp, true)}. Select Forecast to check for an update.`
           : "";
-      const crestSource = currentFloodLayer?._floodmapperFrame?.entry?.crestSourceLabel;
-      const crestNotice = currentDataMode === "observed" && crestSource
-        ? `Crest source: USGS ${crestSource}.` : "";
-      const message = [forecastNotice, crestNotice, status.dataset.frameMessage].filter(Boolean).join(" ");
+      const message = [forecastNotice, status.dataset.frameMessage].filter(Boolean).join(" ");
       const timeline = document.getElementById("timelineDock");
       const top = timeline?.getBoundingClientRect().top;
       if (Number.isFinite(top)) status.style.setProperty("--flood-status-bottom", `${Math.max(24, window.innerHeight - top + 70)}px`);
@@ -10092,9 +10091,7 @@ function formatSelectedObservedDate(dateStr) {
         cell.textContent = value;
         btn.appendChild(cell);
       }
-      const crestSource = event.entry?.crestSourceLabel;
-      if (crestSource) btn.title = `Crest source: USGS ${crestSource}`;
-      btn.setAttribute("aria-label", `#${event.rank} ${event.title}, ${stage}${crestSource ? `. ${btn.title}` : ""}`);
+      btn.setAttribute("aria-label", `#${event.rank} ${event.title}, ${stage}`);
       btn.addEventListener("click", () => {
         const closesDrawer = btn.closest("#topTidesModalList") && document.body.classList.contains("mobile-controls-open");
         // Close the parent before restoring focus from the child, so the
@@ -10315,8 +10312,7 @@ function formatSelectedObservedDate(dateStr) {
                 ? `USGS crest • ${getDatumLabel()}`
                 : `${classifyFloodStage(rawStage) === "none" ? "No flooding" : `${classifyFloodStage(rawStage).charAt(0).toUpperCase() + classifyFloodStage(rawStage).slice(1)} flooding`} • ${getDatumLabel()}`;
         const stationNote = currentDataMode !== "observed" ? "" : entry?.sourceStationId === String(TOWN_CONFIG?.observed?.usgsGaugeId || TOWN_CONFIG?.site?.usgsGaugeId || "") ? `${TOWN_CONFIG.site.gaugeName} USGS` : entry?.sourceStationId === surrogateStationId() ? `${surrogateStationShort()} tide shape` : "";
-        const qualityNote = entry?.observationQuality === "I" || entry?.isInterpolatedTimelineFrame
-          ? "Interpolated" : entry?.observationQuality === "U" || entry?.observationQuality === "unknown"
+        const qualityNote = entry?.observationQuality === "U" || entry?.observationQuality === "unknown"
             ? "Sampling quality not recorded" : entry?.observationQuality === "C"
               ? (entry.isDailyPeakOnly && entry.peakTimeKnown === true ? "USGS storm-tide crest" : "Calibrated storm replay") : "";
         const peakNote = entry?.isDailyPeakOnly
@@ -10369,7 +10365,10 @@ function formatSelectedObservedDate(dateStr) {
         releaseRaster = retainRasterObjectUrl(overlayUrl);
         // The atlas resolver already downloaded this image to verify its URL.
         // Reuse it for the first frame without retaining every probed raster.
-        let initialImage = null;
+        // Give the selected layer ownership of a verified image. Its teardown
+        // may clear src, so keep it out of the shared image-reader cache.
+        let initialImage = match.image?.naturalWidth && !match.image.isConnected ? match.image : null;
+        if (initialImage) drainageRasterImageCache.delete(overlayUrl);
         if (document.body.dataset.initialFloodFrame === "loading") {
           if (startupOverlayCandidate?.url === overlayUrl) initialImage = startupOverlayCandidate.image;
           startupOverlayCandidate = null;
@@ -11246,7 +11245,21 @@ function formatSelectedObservedDate(dateStr) {
       }
 
 
-      await extendObservedArchiveThroughToday();
+      // Published gauge readings can be displayed while today's provisional
+      // readings arrive. Only wait when the archive has no usable day.
+      const usable = observedData?.days?.some(day => Number.isFinite(day.peakNAVD88));
+      const refresh = extendObservedArchiveThroughToday();
+      if (!usable) await refresh;
+      else refresh.then(changed => {
+        if (!changed || generation !== archiveGeneration) return;
+        observedMonthKeys = buildObservedMonthKeysFromDays(getObservedDays());
+        populateCalendarSelectors();
+        if (currentDataMode !== "observed" || currentViewType !== "observed-day" || playTimer ||
+            exportInProgress || loadObservedDay.pendingSelection || floodFrameState !== "ready" ||
+            selectedObservedDate !== getTodayNyDateKey()) return;
+        const shown = currentSeriesHours[currentHourIndex];
+        if (shown) loadObservedDay(selectedObservedDate, null, shown).catch(console.warn);
+      }).catch(console.warn);
       if (generation !== archiveGeneration) return false;
 
       if (!historicTopTideEntries.length) await loadHistoricalTopTides();

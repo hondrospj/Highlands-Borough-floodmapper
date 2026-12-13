@@ -14,14 +14,6 @@
     const parameter = getUsgsObservedParameterCd();
     if (!site || parameter !== '72279') return;
 
-    const nativeBubbleText = formatTimelineBubbleText;
-    formatTimelineBubbleText = entry => {
-      const time = nativeBubbleText(entry);
-      if (currentDataMode !== 'observed' || getTimelineIntervalMinutes() !== 15 ||
-          !(entry?.observationQuality === 'I' || entry?.isInterpolatedTimelineFrame)) return time;
-      return time + '<small style="display:block;font-size:10px;line-height:1.1">Interpolated</small>';
-    };
-
     const usesBucketMaxima = typeof buildObservedQuarterHourMaxima === 'function';
     let store;
     function currentStore() {
@@ -50,6 +42,7 @@
         cache.months.set(month, request);
       }
       const file = await request.promise;
+      if (file?.partialThroughUtc && request.expires === Infinity) request.expires = Date.now() + 15*60000;
       if (file?.site !== site || file.parameterCd !== parameter || file.datum !== 'NAVD88' ||
           file.unit !== 'ft' || file.scale !== 100 || !Array.isArray(file.days?.[date])) return null;
       const samples = [];
@@ -98,7 +91,7 @@
         const archived = await archiveRows(cache, date, startMs, endMs);
         const rows = archived || await officialRows(startMs, endMs);
         entry.samples = rows;
-        entry.expires = archived ? Infinity : Date.now() + (rows.length ? 900000 : 60000);
+        entry.expires = archived && date < getTodayNyDateKey() ? Infinity : Date.now() + (rows.length ? 900000 : 60000);
       })().catch(error => {
         entry.expires = Date.now() + 60000;
         console.warn(`Gauge readings could not load for ${date}.`, error);
@@ -145,7 +138,7 @@
     function quarterData(day) {
       const date = day.date;
       const cache = currentStore();
-      if (cache.series.has(date)) return cache.series.get(date);
+      if (date < getTodayNyDateKey() && cache.series.has(date)) return cache.series.get(date);
       const startMs = parseStoredLocalNyToDate(`${date}T00:00`).getTime();
       const endMs = parseStoredLocalNyToDate(`${addDaysToDateKey(date, 1)}T00:00`).getTime();
       const samples = [];
@@ -161,7 +154,11 @@
         variable: {variableCode: [{value: parameter}], noDataValue: -999999}, values: [{value: samples}]}]}});
       const raw = groups.flatMap(group => group.hours);
       // The native reader can already have today's provisional readings in memory.
-      if (!raw.length) raw.push(...(day.timelineRawHours || day.hours || []).filter(hour => hour.isLiveObservedBackfill));
+      const provisional = (day.timelineRawHours || day.hours || []).filter(hour => hour.isLiveObservedBackfill);
+      if (provisional.length) {
+        const merged = new Map(raw.concat(provisional).map(row => [entryTimeMs(row), row]));
+        raw.splice(0, raw.length, ...[...merged.values()].sort((a,b) => entryTimeMs(a)-entryTimeMs(b)));
+      }
       const entries = usesBucketMaxima
         ? buildObservedQuarterHourMaxima([], raw.filter(row => row.observedDate === date), date)
         : buildQuarterHourTimelineSeries(raw, {kind: 'observed', observedDate: date,
