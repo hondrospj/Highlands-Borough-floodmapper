@@ -3,6 +3,7 @@ const path = require("node:path");
 const assert = require("node:assert/strict");
 const root = process.argv[2];
 const pack = JSON.parse(fs.readFileSync(path.join(root, "current.json")));
+require("./forecast_source.cjs").validateForecastWindow(pack.forecast);
 assert.equal(pack.forecast.usgsGaugeId, "01407600");
 assert.match(pack.run, /^[0-9a-f]{24}$/);
 let count = 0;

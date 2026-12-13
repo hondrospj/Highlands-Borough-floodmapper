@@ -1,7 +1,25 @@
+const FORECAST_HOURS = 84;
+const HOUR_MS = 3600000;
+
+function validateForecastWindow(forecast) {
+  const start = Date.parse(forecast.forecastStartUtc);
+  const end = Date.parse(forecast.forecastEndUtc);
+  if (!Number.isFinite(start) || end !== start + FORECAST_HOURS * HOUR_MS)
+    throw Error("Highlands requires an 84-hour forecast before replacing the published cycle.");
+  for (const name of ["mean", "lowEnd", "highEnd"]) {
+    const rows = forecast.scenarioForecasts?.[name]?.hours;
+    if (!Array.isArray(rows) || rows.length !== FORECAST_HOURS + 1 ||
+        !rows.every((row, i) => Date.parse(row?.timeUtc) === start + i * HOUR_MS &&
+          Number.isFinite(row.navd88StageFt))) {
+      throw Error("Incomplete hourly forecast coverage for " + name);
+    }
+  }
+}
+
 // Select the same validated statewide guidance used by the Highlands mapper.
 async function selectForecast(config, fallback, fetcher = fetch) {
   const v41Url = "https://hondrospj.github.io/statewide-service/data/v41_forecasts_mllw.json";
-  const hour = 3600000;
+  const hour = HOUR_MS;
   const stationId = config.site.petssGaugeId;
   const gaugeId = config.site.usgsGaugeId;
   const navdOffset = config.datums.navd88OffsetFromMllwFt;
@@ -76,7 +94,7 @@ async function selectForecast(config, fallback, fetcher = fetch) {
       throw new Error("No current V41 forecast for this gauge");
     }
     const start = Math.max(issue + hour, Math.ceil(now / hour) * hour);
-    const end = start + 96 * hour;
+    const end = start + FORECAST_HOURS * hour;
     const scenarios = {
       mean: { label: "Weighted mean", product: "mean", hours: [] },
       lowEnd: { label: "10th percentile", product: "p10", hours: [] },
@@ -102,7 +120,7 @@ async function selectForecast(config, fallback, fetcher = fetch) {
         });
       }
     });
-    if (scenarios.mean.hours.length !== 97) throw new Error("V41 coverage is shorter than 96 hours");
+    if (scenarios.mean.hours.length !== FORECAST_HOURS + 1) throw new Error("V41 coverage is shorter than 84 hours");
     return {
       schema: "shorelysafe-v41-town-map-forecast-v1",
       sourceType: geps20 ? geps20SourceType : sourceType,
@@ -146,14 +164,15 @@ async function selectForecast(config, fallback, fetcher = fetch) {
   }
   return chooseForecast();
 }
-module.exports = { selectForecast };
+module.exports = { selectForecast, validateForecastWindow };
 
 if (require.main === module) {
   const fs = require("node:fs");
   const root = require("node:path").resolve(__dirname, "../..");
   const config = require(root + "/tools/app/town-profile.json").config;
   selectForecast(config, () => require(root + "/forecast.json")).then(data => {
-    if (!Number.isFinite(Date.parse(data.forecastEndUtc)) || Date.parse(data.forecastEndUtc) <= Date.now())
+    validateForecastWindow(data);
+    if (Date.parse(data.forecastEndUtc) <= Date.now())
       throw Error("No forecast with remaining coverage. Keeping the existing deployment.");
     fs.writeFileSync(process.argv[2], JSON.stringify(data));
     console.log(data.sourceType, data.issuedUtc, data.forecastEndUtc);

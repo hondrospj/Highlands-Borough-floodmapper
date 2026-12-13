@@ -98,17 +98,26 @@ assert.equal(data.usgsGaugeId, '01407600');
 assert.equal(data.stationId, '8531804');
 assert.equal(data.weatherPaths, 103);
 assert.equal(data.forecastStartUtc, formatTime(issue + 9 * hour));
-assert.equal(data.forecastEndUtc, formatTime(issue + 105 * hour));
+assert.equal(data.forecastEndUtc, formatTime(issue + 93 * hour));
 for (const [scenario, navd, mllw] of [
   ['mean', 4.2784, 6.4084], ['lowEnd', 3.9457, 6.0757], ['highEnd', 4.5341, 6.6641],
 ]) {
   const rows = data.scenarioForecasts[scenario].hours;
-  assert.equal(rows.length, 97);
+  assert.equal(rows.length, 85);
   const thursday = rows.find(row => row.timeUtc === '2026-11-26T15:00:00.000Z');
   assert.equal(thursday.navd88StageFt, navd);
   assert.equal(thursday.mllwStageFt, mllw);
 }
 assert.deepEqual(requests, [v41Url]);
+const { validateForecastWindow } = ctx.module.exports;
+validateForecastWindow(data);
+const incomplete = structuredClone(data);
+incomplete.scenarioForecasts.lowEnd.hours.pop();
+assert.throws(() => validateForecastWindow(incomplete), /lowEnd/);
+const shifted = structuredClone(data);
+shifted.scenarioForecasts.highEnd.hours[24].timeUtc = shifted.scenarioForecasts.highEnd.hours[23].timeUtc;
+assert.throws(() => validateForecastWindow(shifted), /highEnd/);
+assert.throws(() => validateForecastWindow({...data, forecastEndUtc:formatTime(issue + 105 * hour)}), /84-hour/);
 
 ctx.FORECAST_URL = petssUrl;
 ctx.forecastData = data;
