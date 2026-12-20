@@ -1,10 +1,10 @@
 {
   "profile": "mapper",
-  "checkedAtUtc": "2026-12-20T02:31:24.229886Z",
+  "checkedAtUtc": "2026-12-20T08:30:17.630621Z",
   "station": "8531804",
   "observationStation": "01407600",
   "datum": "NAVD88",
-  "latestObservationUtc": "2026-12-20T00:00:00Z",
+  "latestObservationUtc": "2026-12-20T06:00:00Z",
   "latestUpstreamCycleUtc": "2026-12-19T18:00:00Z",
   "forecastEndUtc": "2026-12-23T14:00:00Z",
   "files": {
@@ -13,11 +13,11 @@
       "bytes": 338682
     },
     "observed.json": {
-      "sha256": "96697535c07d5b6ec5c270beadbf78baafe55e531a30898a92a2ae154e5e477d",
-      "bytes": 43625198
+      "sha256": "d5b0ef53d504f4f5c6884e788a35b70ad5db01304f6f999c0adabf151513d67d",
+      "bytes": 43627075
     },
     "toptides.json": {
-      "sha256": "1bf946d8590f9b4ff698d6abe8064be9eba8d9113ac0468cea72b43da9ed235a",
+      "sha256": "66e16043d5a317efcd8e6ba25bbbe68c3df4ee82a2ec6bedfaaec430008c0116",
       "bytes": 22020
     },
     "data/experimental_petss_guidance.json": {
