@@ -7,7 +7,7 @@
   "datum": "NAVD88",
   "timeZone": "America/New_York",
   "method": "hourly_max_operational_record_incremental_v3",
-  "lastProcessedISO": "2026-12-20T20:00:00Z",
+  "lastProcessedISO": "2026-12-21T02:00:00Z",
   "archiveStartDate": "2007-10-01",
   "archiveEndDate": "2026-12-20",
   "navd88OffsetFromMllwFt": -2.13,
@@ -1385739,13 +1385739,67 @@
           "timeLocal": "2026-12-20T15:00",
           "timeEST": "2026-12-20T15:00",
           "displayTimeEST": "2026-12-20T15:00",
-          "navd88StageFt": 0.52,
-          "mllwStageFt": 2.65
+          "navd88StageFt": 1.07,
+          "mllwStageFt": 3.2
+        },
+        {
+          "hourIndex": 16,
+          "timeUtc": "2026-12-20T21:00:00Z",
+          "timeLocal": "2026-12-20T16:00",
+          "timeEST": "2026-12-20T16:00",
+          "displayTimeEST": "2026-12-20T16:00",
+          "navd88StageFt": 1.5,
+          "mllwStageFt": 3.63
+        },
+        {
+          "hourIndex": 17,
+          "timeUtc": "2026-12-20T22:00:00Z",
+          "timeLocal": "2026-12-20T17:00",
+          "timeEST": "2026-12-20T17:00",
+          "displayTimeEST": "2026-12-20T17:00",
+          "navd88StageFt": 1.66,
+          "mllwStageFt": 3.79
+        },
+        {
+          "hourIndex": 18,
+          "timeUtc": "2026-12-20T23:00:00Z",
+          "timeLocal": "2026-12-20T18:00",
+          "timeEST": "2026-12-20T18:00",
+          "displayTimeEST": "2026-12-20T18:00",
+          "navd88StageFt": 1.56,
+          "mllwStageFt": 3.69
+        },
+        {
+          "hourIndex": 19,
+          "timeUtc": "2026-12-21T00:00:00Z",
+          "timeLocal": "2026-12-20T19:00",
+          "timeEST": "2026-12-20T19:00",
+          "displayTimeEST": "2026-12-20T19:00",
+          "navd88StageFt": 1.09,
+          "mllwStageFt": 3.22
+        },
+        {
+          "hourIndex": 20,
+          "timeUtc": "2026-12-21T01:00:00Z",
+          "timeLocal": "2026-12-20T20:00",
+          "timeEST": "2026-12-20T20:00",
+          "displayTimeEST": "2026-12-20T20:00",
+          "navd88StageFt": 0.28,
+          "mllwStageFt": 2.41
+        },
+        {
+          "hourIndex": 21,
+          "timeUtc": "2026-12-21T02:00:00Z",
+          "timeLocal": "2026-12-20T21:00",
+          "timeEST": "2026-12-20T21:00",
+          "displayTimeEST": "2026-12-20T21:00",
+          "navd88StageFt": -0.43,
+          "mllwStageFt": 1.7
         }
       ]
     }
   ],
-  "fullArchiveBuiltISO": "2026-12-20T20:30:56Z",
-  "sourceUrlTemplate": "https://waterservices.usgs.gov/nwis/iv/?format=json&sites=01407600&parameterCd=72279&startDT=2026-12-20T05%3A00%3A00Z&endDT=2026-12-20T20%3A00%3A00Z&siteStatus=all",
-  "lastIncrementalUpdateISO": "2026-12-20T20:00:00Z"
+  "fullArchiveBuiltISO": "2026-12-21T02:32:16Z",
+  "sourceUrlTemplate": "https://waterservices.usgs.gov/nwis/iv/?format=json&sites=01407600&parameterCd=72279&startDT=2026-12-20T05%3A00%3A00Z&endDT=2026-12-21T02%3A00%3A00Z&siteStatus=all",
+  "lastIncrementalUpdateISO": "2026-12-21T02:00:00Z"
 }
