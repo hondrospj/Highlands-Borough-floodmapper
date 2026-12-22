@@ -3,6 +3,341 @@
 <!-- The app owns timeline metadata and legend placement; skip the hosting legacy controller. -->
 <html lang="en" data-nww-avalon-timeline data-nww-mobile-layout data-nww-phone data-ss-ui-ready="app">
 <head>
+<style id="nw-export-panel">/* Export only. The shared map uses several layered, high-specificity
+   mobile themes. Own this layer so both versions get the same controls. */
+@layer nw-export {
+  #downloadModal {
+    --paper:#101826; --stage:#0a1321; --line:#334158; --field:#1c2534;
+    --muted:#b6c6dc; --ink:#eef4ff; --face:var(--nww-ui-font-family,Inter,system-ui,sans-serif);
+    --pad:clamp(18px,2vw,30px); --space:clamp(16px,2.5dvh,26px);
+    --control:clamp(46px,5.7dvh,54px); --label:clamp(16px,1.15vw,18px);
+    --font:clamp(17px,1.27vw,19px); --small:clamp(15px,1.07vw,16px);
+    background:rgb(3 10 19 / 73%)!important; backdrop-filter:none!important;
+    -webkit-backdrop-filter:none!important; padding:12px!important;
+    text-align:left!important; font-family:var(--face)!important;
+    color:var(--ink)!important; color-scheme:dark;
+  }
+  #downloadModal [hidden] {display:none!important}
+  #downloadModal .download-modal-card {
+    width:min(1320px,calc(100vw - 48px))!important; max-width:none!important;
+    max-height:calc(100dvh - 32px)!important; height:auto!important;
+    border:1px solid #3b4a5c!important; border-radius:15px!important;
+    background:var(--paper)!important; padding:0!important; margin:0!important;
+    box-shadow:0 18px 65px #0005!important; overflow:auto!important;
+    overscroll-behavior:contain; scrollbar-width:thin;
+    transform:none!important; display:block!important;
+  }
+  #downloadModal .download-modal-card * {box-sizing:border-box}
+  #downloadModal :is(.download-modal-head,.download-modal-head-actions,
+    .export-preview-area,.export-pan-hint,.export-spec,.export-date-heading) {
+    display:flex!important;align-items:center!important;gap:10px!important;
+  }
+  #downloadModal .download-modal-head {
+    position:sticky!important;top:0!important;z-index:4!important;
+    background:var(--paper)!important;justify-content:space-between!important;
+    border:0!important; border-bottom:1px solid var(--line)!important;
+    padding:12px var(--pad)!important; margin:0!important;min-height:0!important;
+  }
+  #downloadModal .download-modal-head-actions {min-height:var(--nww-close-size,36px)}
+  #downloadModal #downloadModalTitle {
+    font:875 clamp(21px,1.62vw,25px)/1.25 var(--face)!important;
+    letter-spacing:-.02em!important; text-transform:none!important;
+    color:var(--ink)!important; margin:0!important; padding:0!important;
+  }
+  #downloadModal svg.export-symbol {
+    width:1.2em!important; height:1.2em!important;
+    stroke:currentColor!important;fill:none!important;stroke-width:1.8;
+    stroke-linejoin:round;stroke-linecap:round;flex:none;pointer-events:none;
+  }
+  #downloadModal :is(.download-actions,.export-preview-zoom,.export-segmented) button,#downloadModal #downloadResetBtn {
+    display:inline-flex!important; align-items:center!important; justify-content:center!important;
+    font:650 var(--font)/1.25 var(--face)!important;
+    color:#d3dfef!important; text-transform:none!important;letter-spacing:0!important;
+    cursor:pointer; gap:9px!important; padding:0 10px!important;
+    background:none!important; box-shadow:none!important; text-shadow:none!important;
+    border:1px solid transparent!important;border-radius:7px!important;
+    min-width:0!important;min-height:var(--control)!important; height:auto!important;
+    transition:background-color .12s,color .12s!important;
+  }
+  #downloadModal #downloadResetBtn {
+    min-height:var(--nww-close-size,36px)!important;font-size:var(--label)!important;color:var(--muted)!important;
+  }
+  #downloadModal .export-preview-layout {
+    display:grid!important; grid-template-columns:minmax(0,1fr) clamp(420px,36vw,500px)!important;
+    gap:0!important;align-items:stretch!important;
+  }
+  #downloadModal #exportPreview {
+    position:relative!important;grid-column:1!important; grid-row:1!important;
+    padding:var(--pad) var(--pad) 0!important;
+    background:var(--stage)!important; border:0!important;border-radius:0!important;
+    margin:0!important;min-width:0; top:auto!important;display:flex!important;
+    flex-direction:column; justify-content:center;
+  }
+  #downloadModal[data-view="3d"] #exportPreview {padding-bottom:var(--pad)!important}
+  #downloadModal .export-preview-image {
+    position:relative!important; width:100%!important; aspect-ratio:auto!important;
+    height:clamp(420px,61dvh,650px)!important;max-height:none!important;
+    min-height:0!important; border-radius:3px!important; background:transparent!important;
+    display:grid!important;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);
+  }
+  #downloadModal #exportPreviewCanvas {position:relative;min-height:0!important;}
+  #downloadModal #exportPreviewCanvas canvas {object-fit:contain!important}
+  #downloadModal #exportPreview .export-preview-image::after {display:none!important}
+  #downloadModal .export-preview-area {
+    margin:0!important; min-height:58px; justify-content:center!important;
+    font-size:var(--small)!important; color:var(--muted)!important;
+    font-variant-numeric:tabular-nums; line-height:1.35;text-align:left!important;
+  }
+  #downloadModal #exportPreviewAreaLabel {display:none!important}
+  #downloadModal .export-pan-hint {margin-left:4px;font-weight:600}
+  #downloadModal .export-enlarge {
+    display:inline-flex!important;align-items:center;justify-content:center;
+    color:var(--ink)!important;background:#1b293d!important;
+    min-width:0!important;min-height:0!important;flex:none;
+    width:var(--nww-close-size,36px)!important;height:var(--nww-close-size,36px)!important;
+    border:1px solid #485970!important; border-radius:50%!important;
+    font-size:16px!important;padding:0!important;cursor:pointer;
+  }
+  #downloadModal .export-enlarge:hover {background:#2c415e!important;border-color:#88b8e8!important}
+  #downloadModal:not([data-expanded]) .export-shrink,#downloadModal[data-expanded] .export-expand {display:none!important}
+  #downloadModal[data-expanded] .download-modal-card {
+    width:100vw!important; height:100dvh!important;max-height:none!important;
+    border:0!important;border-radius:0!important;
+  }
+  #downloadModal[data-expanded] :is(#downloadResetBtn,#downloadModalCloseBtn,.export-preview-layout>.download-grid) {display:none!important}
+  #downloadModal[data-expanded] .export-preview-layout {grid-template-columns:minmax(0,1fr)!important}
+  #downloadModal[data-expanded] .download-modal-head {height:60px!important;padding:0 14px!important}
+  #downloadModal[data-expanded] #exportPreview {position:relative!important;padding:10px 12px 0!important}
+  #downloadModal[data-expanded] .export-preview-image {height:calc(100dvh - 132px)!important}
+  #downloadModal[data-expanded][data-view="3d"] #exportPreview {padding-bottom:10px!important}
+  #downloadModal[data-expanded][data-view="3d"] .export-preview-image {height:calc(100dvh - 82px)!important}
+  #downloadModal[data-expanded] .export-enlarge {color:#a5d8ff!important;background:#203e5c!important}
+  #downloadModal .export-preview-zoom {
+    position:static!important;display:flex!important;flex-direction:row-reverse!important;
+    gap:0!important;border:1px solid #3f536b;border-radius:7px!important;
+    background:#142032!important;box-shadow:none!important;
+  }
+  #downloadModal .export-preview-zoom button {
+    width:44px!important;height:40px!important;min-height:40px!important;
+    color:white!important;font-size:23px!important;font-weight:475!important;
+  }
+  #downloadModal #exportPreviewZoomIn {border-left-color:#40536b!important;border-radius:0 6px 6px 0!important}
+  #downloadModal .export-pan-feedback {
+    position:absolute;pointer-events:none;overflow:hidden;
+    background:repeating-linear-gradient(135deg,#263749 0 1px,#203041 1px 10px);
+  }
+  #downloadModal .export-pan-feedback canvas {display:block;width:100%!important;height:100%!important;will-change:transform}
+  #downloadModal #exportPreview:not([data-state="ready"]) .export-preview-caption {
+    position:absolute;top:50%;left:50%; transform:translate(-50%,-50%);
+    background:#102139f5; margin:0!important;padding:12px 17px; border-radius:6px;
+    color:var(--ink)!important;font-size:var(--label)!important;
+    width:max-content;max-width:85%; box-shadow:0 2px 14px #0002;
+  }
+  #downloadModal #exportPreview[data-state="loading"] #exportPreviewStatus {display:block!important}
+  #downloadModal #exportPreview[data-state="loading"]:has(#exportPreviewCanvas canvas) .export-preview-caption {
+    top:calc(var(--pad) + 12px); right:calc(var(--pad) + 12px);left:auto;transform:none;
+    padding:8px 12px;font-size:var(--small)!important;pointer-events:none;
+  }
+  #downloadModal #exportPreview[data-state="ready"] .export-preview-caption {clip-path:inset(50%)!important;min-height:0!important;height:1px!important;margin:0!important}
+  #downloadModal .export-preview-layout > .download-grid {
+    grid-column:2!important;grid-row:1!important; border-left:1px solid var(--line);
+    padding:var(--pad)!important;gap:var(--space)!important;margin:0!important;
+    min-height:0!important;min-width:0!important; align-self:stretch!important;
+    width:100%!important; color:var(--ink)!important; display:flex!important;
+    flex-direction:column!important;justify-content:flex-start!important;
+  }
+  #downloadModal .export-step-fields:not([hidden]),#downloadModal #downloadRangeFields {
+    display:flex!important;flex-direction:column!important;
+    gap:var(--space)!important; width:100%!important; max-width:none!important;
+    align-items:stretch!important;margin:0!important;
+  }
+  #downloadModal :is(.download-field,.export-simple-datetime-field) {
+    display:flex!important;flex-direction:column!important;
+    width:100%!important;max-width:none!important;min-width:0!important;
+    margin:0!important; padding:0!important;gap:9px!important;align-items:stretch!important;
+    background:none!important; border:0!important;
+  }
+  #downloadModal :is(.export-field-name,.export-date-heading,.export-date-heading > span) {
+    text-align:left!important; text-transform:none!important;letter-spacing:0!important;
+    font:700 var(--label)/1.3 var(--face)!important;color:#e4edf8!important;
+  }
+  #downloadModal .export-segmented {
+    display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    width:100%!important; gap:0!important; padding:0!important;margin:0!important;
+    background:var(--field)!important; border-radius:8px!important;
+    box-shadow:inset 0 0 0 1px #42546a!important; border:0!important;
+  }
+  #downloadModal #downloadAspectControl {gap:7px!important;background:none!important;box-shadow:none!important}
+  #downloadModal #downloadAspectControl button:not(.active) {background:var(--field)!important;border-color:#42546a!important}
+  #downloadModal :is(#downloadIntervalControl,#downloadSpeedControl,#downloadExtentControl) {
+    grid-template-columns:repeat(3,minmax(0,1fr))!important;
+  }
+  #downloadModal #exportReviewFields .export-segmented button {
+    font-size:var(--label)!important; padding-inline:6px!important;
+  }
+  #downloadModal .export-segmented button.active {
+    background:#1d3049!important; color:#79baff!important;
+    border-color:#5ba6f8!important; font-weight:750!important;
+  }
+  #downloadModal #exportTimePicker {margin:0!important;padding:0!important;width:100%!important;}
+  #downloadModal .export-date-heading {justify-content:space-between!important;flex-wrap:wrap;gap:3px 9px!important;}
+  #downloadModal .export-date-heading .export-level {
+    font-size:var(--small)!important;color:var(--muted)!important;font-weight:600!important;letter-spacing:-.01em!important;
+  }
+  #downloadModal .export-level[data-severity="minor"] {color:#ffd18b!important}
+  #downloadModal .export-level[data-severity="moderate"] {color:#ffa596!important}
+  #downloadModal .export-level[data-severity="major"] {color:#dfb7ff!important}
+  #downloadModal .export-date-time-controls {
+    width:100%!important;display:grid!important;
+    grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)!important;gap:10px!important;
+    align-items:stretch!important;
+  }
+  #downloadModal :is(.export-date-control,.nww-export-time-control) {width:100%!important;max-width:none!important;min-width:0!important;margin:0!important}
+  #downloadModal :is(.export-date-text-input,.nww-time-trigger) {
+    width:100%!important;min-width:0!important;height:var(--control)!important;min-height:var(--control)!important;
+    margin:0!important;border-radius:7px!important; letter-spacing:0!important;
+    border:1px solid #475c73!important; background:var(--field)!important;
+    padding:0 12px!important;text-align:left!important;
+    color:var(--ink)!important; -webkit-text-fill-color:var(--ink)!important;
+    font:650 var(--font)/1.24 var(--face)!important;
+    font-variant-numeric:tabular-nums!important;
+    box-shadow:none!important; text-transform:none!important;
+  }
+  #downloadModal .export-date-text-input:not(.modeled-date-locked) {padding-right:42px!important}
+  #downloadModal .export-calendar-button {right:1px!important; width:42px!important;height:42px!important;color:var(--muted)!important}
+  #downloadModal .export-calendar-button svg {width:20px!important;height:20px!important}
+  #downloadModal .nww-time-trigger {display:flex!important;align-items:center;justify-content:space-between;gap:5px}
+  #downloadModal .nww-time-trigger::after {
+    content:"";display:block;width:7px;height:7px;flex:none;
+    border-right:2px solid #b6cce0;border-bottom:2px solid #b6cce0;transform:rotate(45deg);
+    margin:0 5px 4px 0;
+  }
+  #downloadModal .nww-time-trigger span {font:inherit!important;color:inherit!important;letter-spacing:0!important}
+  #downloadModal .nww-time-trigger small {display:none!important}
+  #downloadModal .nww-export-picker {border-radius:12px!important;background:#162437!important;border-color:#46596f!important}
+  #downloadModal .nww-export-picker :is(.nww-time-option,.nww-picker-navigation select,.calendar-day) {
+    font-size:16px!important;font-weight:650!important;border-radius:6px!important;
+  }
+  #downloadModal .nww-export-picker :is(.nww-time-option small,.nww-picker-note,.nww-picker-key,.nww-picker-message) {
+    font-size:14px!important;line-height:1.4!important;
+  }
+  #downloadModal :is(.nww-picker-weekdays,.nww-picker-key .calendar-key-item) {font-size:13px!important; font-weight:600!important}
+  #downloadModal .nww-picker-head strong {font-size:18px!important}
+  #downloadModal .export-preview-caption {overflow:hidden!important}
+  #downloadModal .export-calendar-button:focus-visible {outline-offset:-3px!important}
+  #downloadModal .nww-time-option[aria-selected=true] {outline:2px solid #85c7ff!important;outline-offset:-2px}
+  #downloadModal .download-actions {
+    position:static!important; bottom:auto!important; background:none!important;
+    width:100%!important;display:grid!important;gap:14px 10px!important;
+    grid-template-columns:auto minmax(0,1fr)!important;
+    margin:auto 0 0!important;padding:18px 0 0!important;
+    border:0!important;border-top:1px solid var(--line)!important;
+  }
+  #downloadModal .export-spec {
+    grid-column:1/-1;justify-content:space-between;flex-wrap:wrap;
+    font:600 var(--small)/1.35 var(--face)!important;
+    font-variant-numeric:tabular-nums; color:var(--muted)!important;
+  }
+  #downloadModal .export-frames {color:#dae7f6;font-weight:650}
+  #downloadModal #downloadBtn {
+    width:100%!important;min-height:52px!important;
+    font-size:var(--font)!important;font-weight:750!important;
+    color:#fff!important; background:#1761c5!important;border-color:#4080d9!important;
+  }
+  #downloadModal #downloadBtnLabel {font:inherit!important;letter-spacing:0!important;text-transform:none!important}
+  #downloadModal[data-export-step=area] #downloadBtn {grid-column:1/-1}
+  #downloadModal[data-export-step=area] .export-download,
+  #downloadModal[data-export-step=review] .export-next {display:none!important}
+  #downloadModal #exportReviewBackBtn {border-color:#4a6078!important;padding-inline:16px!important}
+  #downloadModal #downloadStatus:empty {display:none!important}
+  #downloadModal #downloadStatus:not(:empty) {font-size:15px!important;line-height:1.4!important;min-height:0!important}
+  #downloadModal :is(button:not(.centered-close-control):not(:disabled),input:not(:disabled)):hover {border-color:#7095bc!important}
+  #downloadModal :is(.export-segmented,.export-preview-zoom) button:not(.active):hover,
+  #downloadModal #downloadResetBtn:hover,
+  #downloadModal #exportReviewBackBtn:hover {background:#253951!important;color:white!important}
+  #downloadModal #downloadBtn:hover {background:#2270d8!important}
+  #downloadModal :is(button,input,select,#exportPreviewCanvas):focus-visible {outline:2px solid #9cd6ff!important;outline-offset:2px!important}
+  #downloadModal [aria-invalid=true] {border-color:#ffa38d!important}
+  #downloadModal #exportPreviewCanvas:focus-visible {outline-offset:-3px!important}
+  #downloadModal [hidden],#downloadModal #downloadResetBtn[hidden],#downloadModal #exportReviewBackBtn[hidden],
+  #downloadModal .export-step-fields[hidden],#downloadModal #gifSpeedField[hidden],#downloadModal .export-spec[hidden],
+  #downloadModal[data-view="3d"] :is(.export-framing-field,.export-preview-area),
+  #downloadModal .export-calendar-button[hidden] {display:none!important}
+  #downloadModal .download-modal-card :is(.export-extent-help,#exportAreaStatus,#downloadModalSub,#exportDataRangeText,#downloadSummary) {display:none!important}
+  #exportProgressOverlay .export-progress-card,#exportOrderModal .export-order-modal-card,#exportAreaModal .export-area-card {
+    background:#101826!important;border:1px solid #3b4a5c!important;border-radius:14px!important;
+  }
+  #exportProgressOverlay #exportProgressTitle,#exportOrderModalTitle {font-size:21px!important;font-weight:850!important}
+  #exportProgressOverlay :is(#exportProgressMessage,#exportProgressPercent,#exportProgressCloseBtn.is-cancel-action),
+  #exportOrderModalBody,#exportAreaModal #exportAreaHint,#exportAreaModal .export-area-card button {font-size:16px!important;line-height:1.4!important}
+  #exportProgressOverlay .export-progress-bar {height:8px!important}
+  #exportProgressOverlay #exportProgressFill {background:#67b7ff!important}
+  #exportProgressOverlay #exportProgressCloseBtn.is-cancel-action {border-radius:7px!important;min-height:44px!important}
+  @media (max-width:1100px), (max-height:790px) {
+    #downloadModal {--control:44px; --space:16px; --pad:18px;--font:16px;--label:15px;--small:14px}
+    #downloadModal .download-modal-head {padding-block:8px!important}
+    #downloadModal .export-preview-image {height:clamp(330px,63dvh,524px)!important}
+    #downloadModal .export-preview-area {min-height:58px}
+    #downloadModal .export-preview-layout {grid-template-columns:minmax(0,1fr) clamp(382px,37vw,454px)!important}
+    #downloadModal .download-actions {padding-top:14px!important;gap:12px 8px!important}
+    #downloadModal .export-step-fields:not([hidden]),#downloadModal #downloadRangeFields {gap:14px!important}
+    #downloadModal #downloadBtn {min-height:48px!important}
+  }
+  @media (min-width:851px) and (max-width:985px) {
+    #downloadModal .export-pan-hint {display:none!important}
+  }
+  @media (max-width:850px) {
+    #downloadModal {padding:0!important;--pad:16px;--space:16px;--font:16px;--label:15px;--small:14px}
+    #downloadModal .download-modal-card {width:min(100vw,670px)!important;max-height:100dvh!important;border-radius:0!important;border:0!important}
+    #downloadModal .export-preview-layout {grid-template-columns:minmax(0,1fr)!important;}
+    #downloadModal .export-preview-layout > .download-grid {grid-column:1!important; grid-row:2!important;border:0!important;}
+    #downloadModal .download-modal-head {padding-block:6px!important}
+    #downloadModal .download-modal-head-actions {gap:7px!important}
+    #downloadModal #downloadResetBtn {gap:4px!important;padding-inline:4px!important}
+    #downloadModal .export-pan-hint {display:none!important}
+    #downloadModal .download-modal-card {margin:0!important; min-width:0!important}
+    #downloadModal .nww-time-trigger {padding-inline:9px!important;}
+    #downloadModal #exportPreview {padding:12px var(--pad) 0!important}
+    #downloadModal .export-preview-image {height:clamp(170px,29dvh,395px)!important}
+    #downloadModal .export-preview-area {min-height:54px;font-size:14px!important}
+    #downloadModal .download-actions {position:static!important; padding:12px 0 max(14px, env(safe-area-inset-bottom))!important;background:var(--paper)!important;z-index:3;gap:8px!important}
+    #downloadModal .export-preview-layout>.download-grid {padding-bottom:0!important}
+    #downloadModal .export-segmented button {padding-inline:4px!important;gap:6px!important}
+    #downloadModal .export-date-text-input:not(.modeled-date-locked) {padding-left:9px!important;padding-right:39px!important}
+    #downloadModal .export-calendar-button {width:38px!important}
+    #downloadModal .download-modal-head-actions {min-height:var(--nww-close-size,36px)}
+  #downloadModal #downloadModalTitle {font-size:21px!important}
+  }
+  @media (max-width:370px) {
+    #downloadModal {--pad:10px;--small:13px}
+    #downloadModal #downloadResetBtn svg {display:none!important}
+    #downloadModal .export-step-fields .export-segmented button {font-size:14px!important}
+    #downloadModal .export-date-time-controls {gap:6px!important}
+    #downloadModal .export-spec {gap:4px!important}
+    #downloadModal .export-date-heading .export-level {font-size:12px!important}
+    #downloadModal .export-preview-area {font-size:13px!important;gap:4px!important}
+    #downloadModal .export-preview-zoom button {width:40px!important}
+    #downloadModal .export-date-text-input:not(.modeled-date-locked) {padding-left:6px!important;padding-right:32px!important}
+    #downloadModal .export-calendar-button {width:32px!important}
+  }
+  @media (max-width:319px) {
+    #downloadModal .export-date-time-controls,#downloadModal #downloadExtentControl {grid-template-columns:minmax(0,1fr)!important}
+    #downloadModal .export-segmented svg {display:none!important}
+    #downloadModal .export-preview-area {flex-wrap:wrap;justify-content:center!important}
+  }
+  @media (max-height:540px) {
+    #downloadModal .download-modal-head,#downloadModal .download-actions {position:static!important}
+    #downloadModal #exportPreview {position:sticky!important;align-self:start;top:0!important}
+    #downloadModal .export-preview-image {height:64dvh!important}
+  }
+  @media (max-height:540px) and (max-width:850px) {
+    #downloadModal #exportPreview {position:relative!important}
+  }
+  @media (prefers-reduced-motion:reduce) {
+    #downloadModal button {transition:none!important}
+  }
+}
+</style>
 <meta charset="utf-8">
 <script>
   // The mapper uses a shared layout on all platforms. Only the help artwork changes.
@@ -810,7 +1145,7 @@ body:has(#contoursToggle[aria-busy="true"]) #contoursStatus{display:none!importa
   <div id="downloadModal" class="download-modal" hidden>
     <div class="download-modal-card" role="dialog" aria-modal="true" aria-labelledby="downloadModalTitle">
       <div class="download-modal-head">
-        <h3 id="downloadModalTitle">Export map</h3>
+        <h3 id="downloadModalTitle">Export Map</h3>
         <div class="download-modal-head-actions">
           <button id="downloadResetBtn" class="download-reset-btn" type="button" aria-label="Reset export inputs to default">Reset</button>
           <button id="downloadModalCloseBtn" class="datum-modal-close centered-close-control" type="button" aria-label="Close export window">×</button>
@@ -1115,7 +1450,7 @@ body:has(#contoursToggle[aria-busy="true"]) #contoursStatus{display:none!importa
 })();
 </script>
 <script data-nww-script="script-007" src="https://cdn.jsdelivr.net/gh/hondrospj/Highlands-Borough-floodmapper@59308111b233ab9cdbbe8c291e0bd434c24bfe5d/assets/app/town-config.js" integrity="sha256-0y6a5vmfQ/Kj3AGlS3NnXNCINg0KzlmuXvy+OfRfoiM=" crossorigin="anonymous"></script>
-<script async fetchpriority="low" src="https://cdn.jsdelivr.net/gh/hondrospj/Highlands-Borough-floodmapper@4e16ad0ab961b469d3802755f55ee7dd1717798e/assets/3d/north-wildwood-3d.js" integrity="sha256-OJa9JQZJXL1VNstPLZl1920Jj2iPttRIAmtCjA9FvQs=" crossorigin="anonymous"></script>
+<script src="./assets/3d/mapper-export-3d.js?v=b1a8855cf3a66be8" integrity="sha256-saiFXPOma+h+XWOp/waL8MK4WvfLvlWWPvsvQ1vvfR0=" crossorigin="anonymous"></script>
 
 
 <script src="./assets/mapper-ui/releases/nww-20261211/avalon-mobile.js?v=829a25dd11f7e954"></script>
@@ -1124,8 +1459,1166 @@ body:has(#contoursToggle[aria-busy="true"]) #contoursStatus{display:none!importa
 <script defer src="./assets/mapper-ui/releases/nww-20261211/north-wildwood-mobile.js?v=974b0c560fdd0617"></script>
 
 <script src="./assets/mapper-ui/releases/nww-20261211/export-area.js?v=a14676e5f6ddcf2c" id="floodmapper-export-area"></script>
-<script defer src="./assets/mapper-ui/releases/nww-20261211/export-preview.js?v=375e73e5091c3716" id="floodmapper-export-preview"></script>
-<script defer src="./assets/mapper-ui/releases/nww-20261211/export-date-time-picker.js?v=32e78a8caeb337a7" id="floodmapper-export-date-time-picker"></script>
+<script type="module" id="floodmapper-export-preview">
+/* Preview the same first frame and geographic framing used by PNG and GIF exports. */
+(function () {
+  "use strict";
+  if (window.FLOODMAPPER_EXPORT_PREVIEW) return;
+
+  let generation = 0;
+  let timer = null;
+  let pending = false;
+  let activeJob = null;
+  let exportRequested = false;
+  let exportRequestGeneration = 0;
+  let cancelPreviewWait = null;
+  let settingsReviewed = false;
+  const gesturePointers = new Set();
+  const publicationWaiters = new Set();
+  let gestureSettling = false;
+  let gestureTimer = null;
+  let activePreviewKey = null;
+  let activePreviewGeneration = null;
+  let displayedPreviewKey = null;
+  const previewCache = new Map();
+  const sourceIds = new WeakMap();
+  const capturedViews = new WeakMap();
+  let displayedView = null;
+  let panGesture = null;
+  let nextSourceId = 0;
+
+  const node = id => document.getElementById(id);
+  const townName = typeof TOWN_CONFIG === "undefined" ? "" : TOWN_CONFIG.site.name;
+  const available = () => isDownloadModalOpen() && !exportRequested && !exportInProgress;
+  const fresh = token => token === generation && available();
+  const release = canvas => { if (canvas) canvas.width = canvas.height = 1; };
+
+  function sourceId(value) {
+    if (!value || typeof value !== "object") return null;
+    if (!sourceIds.has(value)) sourceIds.set(value, ++nextSourceId);
+    return sourceIds.get(value);
+  }
+
+  function previewRequest(firstItem = null) {
+    try {
+      if (getDownloadScopeValue() === "current" && floodFrameState !== "ready") return null;
+      if (!validateDownloadRangeForExport().ok) return null;
+      const item = firstItem || getDownloadFrameItems()[0];
+      if (!item) return null;
+      const config = getExportAspectConfig();
+      const extent = getDownloadExtentValue();
+      const bounds = extent === "custom" ? window.FLOODMAPPER_EXPORT_AREA?.getBounds?.()
+        : extent === "current" ? (typeof exportViewportBounds !== "undefined" && exportViewportBounds)
+          || (typeof getActiveMapBounds === "function" ? getActiveMapBounds() : null) : null;
+      const layers = ["roadsToggle", "satelliteToggle", "buildingsToggle", "parcelsToggle"].map(id => {
+        const element = node(id);
+        return [id, element?.classList.contains("on") || element?.getAttribute("aria-checked") === "true"];
+      });
+      const key = JSON.stringify({
+        entry: item.entry, index: item.index,
+        phase: typeof getHydraulicPhaseForEntry === "function"
+          ? getHydraulicPhaseForEntry(item.entry, item.index, item.series) : null,
+        source: typeof currentSeriesHours !== "undefined" ? sourceId(currentSeriesHours) : null,
+        rawSource: typeof currentRawSeriesHours !== "undefined" ? sourceId(currentRawSeriesHours) : null,
+        dataMode: currentDataMode,
+        overlay: typeof currentOverlayMode !== "undefined" ? currentOverlayMode : null,
+        datum: typeof currentDatum !== "undefined" ? currentDatum : null,
+        opacity: typeof overlayOpacity !== "undefined" ? overlayOpacity : node("opacitySlider")?.value,
+        dimensions: [getDownloadAspectValue(), Math.round(100 * config.width / config.height)], extent,
+        camera: extent === "perspective" ? node("exportViewControl").dataset.pose : null,
+        bounds: bounds ? [bounds.getSouth(), bounds.getWest(), bounds.getNorth(), bounds.getEast()] : null,
+        layers,
+        font: typeof getComputedStyle === "function" ? getComputedStyle(document.body).fontFamily : null,
+        pixelRatio: Math.min(window.devicePixelRatio || 1, 2)
+      });
+      return { key, item, config };
+    } catch (_) {
+      // Missing historical inputs still use the normal availability/error path.
+      return null;
+    }
+  }
+
+  function rememberPreview(key, canvas) {
+    if (!key) return;
+    const old = previewCache.get(key);
+    if (old && old !== canvas) release(old);
+    previewCache.delete(key);
+    previewCache.set(key, canvas);
+    while (previewCache.size > 3) {
+      const oldest = previewCache.keys().next().value;
+      release(previewCache.get(oldest));
+      previewCache.delete(oldest);
+    }
+  }
+
+  function previewScale(config) {
+    const viewport = node("exportPreviewCanvas").getBoundingClientRect();
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    const displayScale = Math.min(Math.max(1, viewport.width) * pixelRatio / config.width,
+      Math.max(1, viewport.height) * pixelRatio / config.height);
+    // Small vector zooms lose some street names and route shields. A 900px
+    // short edge keeps those details in broad previews with Road Names on.
+    const roadScale = node("roadsToggle")?.classList.contains("on") ? 900 / Math.min(config.width, config.height) : 0;
+    return Math.min(1, Math.max(displayScale, roadScale));
+  }
+
+  function capturePreviewView(config, outputConfig) {
+    if (typeof exportMap === "undefined" || !exportMap) return null;
+    const bounds = exportMap.getBounds();
+    if (!bounds?.isValid()) return null;
+    const crs = L.CRS.EPSG3857;
+    const nw = crs.latLngToPoint(bounds.getNorthWest(), 0);
+    const se = crs.latLngToPoint(bounds.getSouthEast(), 0);
+    const minZoom = exportMap.getMinZoom();
+    const maxZoom = Math.max(minZoom, exportMap.getMaxZoom() - Math.log2(outputConfig.width / config.width));
+    return { nw, se, zoom: exportMap.getZoom(), minZoom, maxZoom, config,
+      mapHeight: getExportFooterLayout(config.width, config.height).map.height };
+  }
+
+  function movePreview(delta, offsetX = 0, offsetY = 0) {
+    if (!available() || node("exportPreview")?.dataset.state !== "ready" || !displayedView) return;
+    const { nw, se, zoom, minZoom, maxZoom } = displayedView;
+    if ((delta > 0 && zoom >= maxZoom) || (delta < 0 && zoom <= minZoom)) return;
+    let targetZoom = zoom;
+    if (delta > 0) targetZoom = Math.min(maxZoom, zoom + delta);
+    if (delta < 0) targetZoom = Math.max(minZoom, zoom + delta);
+    const scale = 2 ** (zoom - targetZoom);
+    const span = se.subtract(nw);
+    const center = nw.add(se).divideBy(2).subtract(L.point(offsetX * span.x, offsetY * span.y));
+    // Keep the selected rectangle inside the Web Mercator map.
+    const half = span.multiplyBy(scale / 2);
+    const size = L.CRS.EPSG3857.scale(0);
+    if (half.x * 2 >= size || half.y * 2 >= size) return;
+    center.x = Math.max(half.x, Math.min(size - half.x, center.x));
+    center.y = Math.max(half.y, Math.min(size - half.y, center.y));
+    const pointToLatLng = point => L.CRS.EPSG3857.pointToLatLng(point, 0);
+    const bounds = L.latLngBounds(pointToLatLng(center.subtract(half)), pointToLatLng(center.add(half)));
+    window.FLOODMAPPER_EXPORT_AREA?.setPreviewBounds(bounds);
+  }
+
+  function setPreviewControls(state) {
+    const usable = state === "ready" && Boolean(displayedView);
+    const mapControl = node("exportPreviewCanvas");
+    if (mapControl) mapControl.tabIndex = usable ? 0 : -1;
+    const zoomIn = node("exportPreviewZoomIn");
+    const zoomOut = node("exportPreviewZoomOut");
+    zoomIn?.setAttribute("aria-disabled", String(!usable || displayedView.zoom >= displayedView.maxZoom));
+    zoomOut?.setAttribute("aria-disabled", String(!usable || displayedView.zoom <= displayedView.minZoom));
+  }
+
+  // Included inside the preview controller, where map pixels exclude the key.
+// Move a temporary copy under the pointer. Only release commits geographic
+// bounds, so dragging never requests tiles or changes the live map.
+  let feedback = null;
+  function endFeedback() {
+    if (!feedback) return;
+    const { layer, image, listeners } = feedback;
+    listeners.abort();
+    layer.remove();
+    image.width = image.height = 1;
+    feedback = null;
+  }
+  function beginFeedback(mount, source, left, top, width, height) {
+    endFeedback();
+    const listeners = new AbortController();
+    const image = document.createElement("canvas");
+    const layer = document.createElement("div");
+    feedback = {layer, image, listeners};
+    const opts = {signal: listeners.signal};
+    mount.addEventListener("pointermove", event => {
+      if (panGesture?.id !== event.pointerId) return;
+      const x = event.clientX - panGesture.x, y = event.clientY - panGesture.y;
+      if (!layer.isConnected) {
+        if (Math.hypot(x,y) < 5) return;
+        const box = mount.parentElement.getBoundingClientRect();
+        layer.className = "export-pan-feedback";
+        layer.setAttribute("aria-hidden","true");
+        Object.assign(layer.style, {
+          left: left - box.left + "px", top: top - box.top + "px",
+          width: width + "px", height: height + "px"
+        });
+        image.width = source.width;
+        image.height = displayedView.mapHeight;
+        image.getContext("2d").drawImage(source,0,0);
+        layer.append(image);
+        mount.after(layer);
+      }
+      image.style.transform = "translate3d(" + x + "px," + y + "px,0)";
+    }, opts);
+    mount.addEventListener("pointercancel", endFeedback, opts);
+    mount.addEventListener("lostpointercapture", () => {
+      if (node("exportPreview").dataset.state !== "loading") endFeedback();
+    }, opts);
+  }
+
+  function bindPreviewMap() {
+    const mount = node("exportPreviewCanvas");
+    node("exportPreviewZoomIn").addEventListener("click", () => movePreview(1));
+    node("exportPreviewZoomOut").addEventListener("click", () => movePreview(-1));
+    mount.addEventListener("keydown", event => {
+      const offset = { ArrowLeft: [.16, 0], ArrowRight: [-.16, 0], ArrowUp: [0, .16], ArrowDown: [0, -.16] }[event.key];
+      if (!offset || !displayedView) return;
+      event.preventDefault();
+      movePreview(0, ...offset);
+    });
+    mount.addEventListener("pointerdown", event => {
+      if (!available() || panGesture || !event.isPrimary || event.button !== 0 ||
+          node("exportPreview")?.dataset.state !== "ready" || !displayedView) return;
+      const canvas = mount.querySelector("canvas");
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      const { config, mapHeight } = displayedView;
+      const scale = Math.min(rect.width / config.width, rect.height / config.height);
+      const width = config.width * scale;
+      const height = mapHeight * scale;
+      const left = rect.left + (rect.width - width) / 2;
+      const top = rect.top + (rect.height - config.height * scale) / 2;
+      if (!width || !height || event.clientX < left || event.clientX > left + width ||
+          event.clientY < top || event.clientY > top + height) return;
+      panGesture = { id: event.pointerId, x: event.clientX, y: event.clientY, width, height };
+      mount.setPointerCapture(event.pointerId);
+      beginFeedback(mount, canvas, left, top, width, height);
+    });
+    mount.addEventListener("pointerup", event => {
+      if (panGesture?.id !== event.pointerId) return;
+      const { x, y, width, height } = panGesture;
+      panGesture = null;
+      const dx = event.clientX - x, dy = event.clientY - y;
+      if (Math.hypot(dx, dy) >= 5) movePreview(0, dx / width, dy / height);
+      if (node("exportPreview").dataset.state !== "loading") endFeedback();
+    });
+    mount.addEventListener("lostpointercapture", () => { panGesture = null; });
+  }
+
+  function publishPreview(canvas, key, config) {
+    clearCanvas();
+    node("exportPreviewCanvas").appendChild(canvas);
+    displayedPreviewKey = key;
+    displayedView = capturedViews.get(canvas) || null;
+    showState("ready", `${config.width} × ${config.height}`);
+  }
+
+  function restorePreview(request) {
+    const canvas = request && previewCache.get(request.key);
+    if (!canvas) return false;
+    const scale = previewScale(request.config);
+    if (canvas.width + 2 < request.config.width * scale
+      || canvas.height + 2 < request.config.height * scale) return false;
+    clearTimeout(timer);
+    timer = null;
+    pending = false;
+    const token = ++generation;
+    if (displayedPreviewKey === request.key && node("exportPreviewCanvas").children.length
+      && (!gestureSettling || node("exportPreview").dataset.state === "ready")) {
+      showState("ready", `${request.config.width} × ${request.config.height}`);
+      return true;
+    }
+    const publish = () => {
+      if (!fresh(token)) return;
+      previewCache.delete(request.key);
+      previewCache.set(request.key, canvas);
+      publishPreview(canvas, request.key, request.config);
+    };
+    if (gestureSettling) waitForPreviewGesture().then(publish);
+    else publish();
+    return true;
+  }
+
+  function finishPreviewGesture() {
+    clearTimeout(gestureTimer);
+    gestureTimer = null;
+    gesturePointers.clear();
+    gestureSettling = false;
+    for (const resolve of publicationWaiters) resolve();
+    publicationWaiters.clear();
+  }
+
+  function waitForPreviewGesture() {
+    if (!gestureSettling) return Promise.resolve();
+    return new Promise(resolve => publicationWaiters.add(resolve));
+  }
+
+  // Publishing ready removes the preview caption from normal flow. Keep its
+  // geometry stable from pointer-down through the resulting control click.
+  document.addEventListener("pointerdown", event => {
+    if (!available() || !node("downloadModal")?.contains(event.target)) return;
+    clearTimeout(gestureTimer);
+    gestureTimer = null;
+    gesturePointers.add(event.pointerId);
+    gestureSettling = true;
+  }, true);
+  document.addEventListener("pointerup", event => {
+    if (!gesturePointers.delete(event.pointerId) || gesturePointers.size) return;
+    // A cancelled/suppressed compatibility click must not retain the canvas.
+    gestureTimer = setTimeout(finishPreviewGesture, 500);
+  }, true);
+  document.addEventListener("click", () => {
+    if (!gestureSettling || gesturePointers.size) return;
+    clearTimeout(gestureTimer);
+    // Run after this event's handlers have committed their selected setting.
+    gestureTimer = setTimeout(finishPreviewGesture, 0);
+  }, true);
+  document.addEventListener("pointercancel", event => {
+    if (gesturePointers.delete(event.pointerId) && !gesturePointers.size) finishPreviewGesture();
+  }, true);
+  window.addEventListener?.("blur", finishPreviewGesture);
+  window.addEventListener?.("pagehide", invalidate);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) invalidate();
+    else if (available()) schedulePreview();
+  });
+  // Leaflet updates the current map bounds on the next animation frame.
+  window.addEventListener?.("resize", () => requestAnimationFrame(schedulePreview));
+
+  function renderReviewStep() {
+    const modal = node("downloadModal");
+    if (modal) modal.dataset.exportStep = settingsReviewed ? "review" : "area";
+    const basic = node("exportBasicFields");
+    const review = node("exportReviewFields");
+    const back = node("exportReviewBackBtn");
+    const reset = node("downloadResetBtn");
+    if (basic) basic.hidden = settingsReviewed;
+    if (review) review.hidden = !settingsReviewed;
+    if (back) back.hidden = !settingsReviewed;
+    if (reset) reset.hidden = !settingsReviewed;
+    const title = node("downloadModalTitle");
+    if (title) title.textContent = "Export Map";
+    if (!exportInProgress && !exportRequested) {
+      const label = node("downloadBtnLabel");
+      const action = settingsReviewed ? "Download " + getDownloadFormatValue().toUpperCase() : "Continue To Layout";
+      if (label && label.textContent !== action) label.textContent = action;
+    }
+    const area = node("exportPreviewAreaLabel");
+    if (area) area.textContent = getDownloadExtentValue() === "custom" ? "Selected area"
+      : getDownloadExtentValue() === "town" ? "Whole town" : "Current view";
+    const areaStatus = node("exportAreaStatus");
+    if (areaStatus) areaStatus.hidden = true;
+    const custom = node("exportExtentCustomBtn");
+    if (custom) custom.textContent = getDownloadExtentValue() === "custom" ? "Edit Area" : "Choose Area";
+  }
+
+  function reviewSettings() {
+    settingsReviewed = true;
+    updateExportSegmentedUI();
+    node("exportReviewFields")?.querySelector("button:not(:disabled)")?.focus({ preventScroll: true });
+  }
+
+  function clearCanvas() {
+    const mount = node("exportPreviewCanvas");
+    if (!mount) return;
+    Array.from(mount.children).forEach(canvas => {
+      if (![...previewCache.values()].includes(canvas)) release(canvas);
+    });
+    mount.replaceChildren();
+    displayedPreviewKey = null;
+    displayedView = null;
+  }
+
+  function showState(state, message) {
+    const preview = node("exportPreview");
+    if (!preview) return;
+    if (state !== "loading" && !(state === "ready" && panGesture)) endFeedback();
+    preview.dataset.state = state;
+    preview.setAttribute("aria-busy", String(state === "loading"));
+    node("exportPreviewStatus").textContent = message;
+    node("exportPreviewRetryBtn").hidden = state !== "error";
+    setPreviewControls(state);
+  }
+
+  function invalidate() {
+    endFeedback();
+    generation++;
+    pending = false;
+    panGesture = null;
+    clearTimeout(timer);
+    timer = null;
+    finishPreviewGesture();
+  }
+
+  function schedulePreview() {
+    if (!available()) return;
+    const request = previewRequest();
+    const { width, height } = request?.config || getExportAspectConfig();
+    node("exportPreview")?.style.setProperty("--export-preview-aspect", `${width} / ${height}`);
+    if (restorePreview(request)) return;
+    if (request && activeJob && activePreviewKey === request.key && activePreviewGeneration === generation) return;
+    generation++;
+    pending = true;
+    clearTimeout(timer);
+    showState("loading", "Updating preview…");
+    timer = setTimeout(() => {
+      timer = null;
+      startPreview();
+    }, 0);
+  }
+
+  async function renderPreview(token) {
+    if (getDownloadScopeValue() === "current" && floodFrameState !== "ready") {
+      if (fresh(token)) showState("empty", "Wait for the map to finish loading.");
+      return;
+    }
+    let validation = validateDownloadRangeForExport();
+    if (!validation.ok) {
+      if (fresh(token)) showState("empty", validation.message);
+      return;
+    }
+    if (getDownloadScopeValue() !== "current" && exportRangeNeedsObservedArchive(validation.range)) {
+      await ensureExportArchiveAvailability();
+      if (!fresh(token)) return;
+      validation = validateDownloadRangeForExport();
+      if (!validation.ok) {
+        if (fresh(token)) showState("empty", validation.message);
+        return;
+      }
+      await ensureObservedArchiveRange(validation.range.startDate, validation.range.endDate);
+      if (!fresh(token)) return;
+    }
+    const item = getDownloadFrameItems()[0];
+    if (!item) {
+      if (fresh(token)) showState("empty", "No frames are available for this time range.");
+      return;
+    }
+    const request = previewRequest(item);
+    activePreviewKey = request?.key || null;
+    if (restorePreview(request)) return;
+    const config = request?.config || getExportAspectConfig();
+    const scale = previewScale(config);
+    // Render at preview size. The completed export gets the original
+    // dimensions and its own fit when the user clicks Download.
+    const renderConfig = { ...config, width: Math.max(2, Math.round(config.width * scale)),
+      height: Math.max(2, Math.round(config.height * scale)) };
+    // The capture library and map load independently. Wait for both to settle
+    // before releasing the offscreen renderer to a newer preview or download.
+    const preparation = await Promise.allSettled([
+      ensureExportLibraries("png", 1),
+      prepareExportFrame(item, { isFirstFrame: true, renderConfig })
+    ]);
+    const failed = preparation.find(result => result.status === "rejected");
+    if (failed) throw failed.reason;
+    if (!fresh(token)) return;
+    const view = getDownloadExtentValue() === "perspective" ? null : capturePreviewView(renderConfig, config);
+    const canvas = await captureExportCanvas({ preparedRoadLabels: true });
+    if (view) capturedViews.set(canvas, view);
+    if (!fresh(token)) { release(canvas); return; }
+    await waitForPreviewGesture();
+    if (!fresh(token)) { release(canvas); return; }
+    canvas.setAttribute("role", "img");
+    canvas.setAttribute("aria-label", townName ? `Preview of the selected ${townName} export area` : "Preview of the selected export area");
+    publishPreview(canvas, request?.key || null, config);
+    rememberPreview(request?.key, canvas);
+  }
+
+  function startPreview() {
+    if (activeJob || !pending || !available()) return;
+    pending = false;
+    const token = generation;
+    activePreviewGeneration = token;
+    activePreviewKey = null;
+    activeJob = renderPreview(token).catch(error => {
+      if (!fresh(token)) return;
+      clearCanvas();
+      const knownError = error?.name === "RoadLabelRendererUnavailableError" ||
+        error?.name === "ParcelBoundaryExportUnavailableError";
+      const message = knownError ? error.message : "Preview couldn’t load. Try again, or download your map.";
+      showState("error", message);
+      console.warn("Export preview could not be rendered.", error);
+    }).finally(() => {
+      activeJob = null;
+      activePreviewKey = null;
+      activePreviewGeneration = null;
+      if (pending && timer === null && available()) startPreview();
+    });
+  }
+
+  const originalSummary = updateDownloadSummary;
+  updateDownloadSummary = function (...args) {
+    const result = originalSummary(...args);
+    renderReviewStep();
+    schedulePreview();
+    return result;
+  };
+
+  const originalOpen = setDownloadModalOpen;
+  setDownloadModalOpen = function (open, options) {
+    if (!open && cancelPreviewWait) {
+      // Closing is a real cancellation even when preview preparation has not
+      // yet entered the exporter's progress/Cancel lifecycle.
+      exportRequestGeneration++;
+      exportRequested = false;
+      const cancel = cancelPreviewWait;
+      cancelPreviewWait = null;
+      cancel();
+      setPendingExportControls(false);
+      const button = node("downloadBtn");
+      if (button) button.disabled = false;
+    }
+    invalidate();
+    if (!options?.preserveReview) settingsReviewed = false;
+    const result = originalOpen(open, options);
+    renderReviewStep();
+    if (open) schedulePreview();
+    else {
+      clearCanvas();
+      previewCache.forEach(release);
+      previewCache.clear();
+    }
+    return result;
+  };
+
+  function setPendingExportControls(pendingExport) {
+    const review = node("exportReviewFields");
+    if (review) review.inert = pendingExport;
+    for (const id of ["exportReviewBackBtn", "downloadResetBtn"]) {
+      const button = node(id);
+      if (button) button.disabled = pendingExport;
+    }
+  }
+
+  const originalDownload = downloadCurrentSelection;
+  downloadCurrentSelection = async function (...args) {
+    if (exportRequested || exportInProgress) return;
+    // The first action always reveals the important settings, never downloads.
+    if (!settingsReviewed) {
+      if (!commitAllExportDateTimeEditors(true)) {
+        node("exportBasicFields")?.querySelector('[aria-invalid="true"]')?.focus();
+        return;
+      }
+      reviewSettings();
+      return;
+    }
+    // Both jobs use the same offscreen renderer. Never capture while downloading.
+    const requestGeneration = ++exportRequestGeneration;
+    exportRequested = true;
+    invalidate();
+    const button = node("downloadBtn");
+    if (button) button.disabled = true;
+    const label = node("downloadBtnLabel");
+    if (label) label.textContent = "Preparing export…";
+    const preview = activeJob;
+    try {
+      if (preview) {
+        // The download uses the submitted settings after the shared renderer
+        // is released. Keep those settings fixed while Close can still cancel.
+        setPendingExportControls(true);
+        const completed = await Promise.race([
+          preview.then(() => true),
+          new Promise(resolve => { cancelPreviewWait = () => resolve(false); })
+        ]);
+        if (!completed || requestGeneration !== exportRequestGeneration) return;
+      }
+      cancelPreviewWait = null;
+      setPendingExportControls(false);
+      return await originalDownload(...args);
+    } finally {
+      if (requestGeneration === exportRequestGeneration) {
+        cancelPreviewWait = null;
+        exportRequested = false;
+        setPendingExportControls(false);
+        if (!exportInProgress) {
+          if (button) button.disabled = false;
+          updateExportSegmentedUI();
+        }
+        if (isDownloadModalOpen()) schedulePreview();
+      }
+    }
+  };
+
+  const originalSegmentedUI = updateExportSegmentedUI;
+  updateExportSegmentedUI = function (...args) {
+    const result = originalSegmentedUI(...args);
+    renderReviewStep();
+    return result;
+  };
+
+  function init() {
+    const modal = node("downloadModal");
+    const grid = modal?.querySelector(".download-grid");
+    if (!grid || node("exportPreview")) return;
+    const style = document.createElement("style");
+    style.id = "floodmapper-export-preview-style";
+    style.textContent = `
+      #downloadModal .export-preview-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
+      #downloadModal #exportPreview{grid-row:1;margin:0;min-width:0;padding:12px;border:1px solid #40516b;border-radius:14px;background:#101c2d;color:#eaf0ff}
+      #downloadModal .export-preview-image{position:relative;display:grid;place-items:center;height:auto;aspect-ratio:var(--export-preview-aspect,16 / 9);min-height:180px;max-height:min(560px,62dvh);border-radius:8px;overflow:hidden;background:#080f1a}
+      #downloadModal #exportPreviewCanvas{display:flex;align-items:center;justify-content:center;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden}
+      #downloadModal #exportPreviewCanvas canvas{display:block;width:100%!important;height:100%!important;min-width:0;object-fit:contain}
+      #downloadModal #exportPreview:is([data-state="empty"],[data-state="error"]) canvas{visibility:hidden}
+      #downloadModal #exportPreview[data-state="loading"] .export-preview-image::after{content:"";position:absolute;width:28px;height:28px;border:3px solid #40516b;border-top-color:#60a5fa;border-radius:50%;animation:export-preview-spin 1s linear infinite}
+      #downloadModal .export-preview-caption{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:9px;min-height:20px;font-size:12px;line-height:1.4;color:#bac8df}
+      #downloadModal #exportPreview[data-state="ready"] .export-preview-caption{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+      #downloadModal #exportPreviewRetryBtn{border:1px solid #60a5fa;border-radius:8px;background:transparent;color:#b8d8ff;padding:8px 12px;font:inherit;cursor:pointer;min-height:40px}
+      #downloadModal #exportPreviewRetryBtn[hidden]{display:none!important}
+      #downloadModal #exportPreviewRetryBtn:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
+      #downloadModal .export-preview-layout>.download-grid{display:flex!important;flex-direction:column!important;gap:16px!important;min-width:0;align-self:stretch!important}
+      #downloadModal .export-step-fields{display:flex;flex-direction:column;gap:14px;min-width:0}
+      #downloadModal #exportReviewFields{width:100%;max-width:420px;align-self:center}
+      #downloadModal #exportReviewFields>.download-field{width:100%;text-align:center}
+      #downloadModal #exportReviewFields :is(.export-segmented,#downloadAspectControl){margin-inline:auto;width:100%}
+      #downloadModal .export-preview-layout [hidden][hidden]{display:none!important}
+      #downloadModal .export-step-fields>.download-field{display:flex!important;flex-direction:column!important;gap:8px!important;margin:0!important;min-width:0}
+      #downloadModal #exportTimePicker{padding:0!important;background:none!important;border:0!important;box-shadow:none!important}
+      #downloadModal #downloadRangeFields{display:flex!important;flex-direction:column!important;gap:14px!important}
+      #downloadModal #exportDataRangeText,#downloadModal .export-extent-help,#downloadModal #downloadModalSub{display:none!important}
+      #downloadModal .export-preview-area{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;font-size:13px;color:#bac8df;text-align:center}
+      #downloadModal .export-preview-zoom{position:absolute;top:8px;left:8px;z-index:1;display:flex;flex-direction:column;gap:4px}
+      #downloadModal .export-preview-zoom button{width:44px;min-width:44px;height:44px;min-height:44px;padding:0;border:1px solid #40516b;border-radius:10px;background:#101c2d;color:#eaf0ff;font:inherit;font-size:23px!important;font-weight:650;line-height:1;cursor:pointer}
+      #downloadModal .export-preview-zoom button[aria-disabled="true"]{opacity:.65;cursor:default}
+      #downloadModal #exportPreview[data-state="ready"] #exportPreviewCanvas{cursor:grab;touch-action:none}
+      #downloadModal #exportPreview[data-state="ready"] #exportPreviewCanvas:active{cursor:grabbing}
+      #downloadModal :is(.export-preview-zoom button,#exportPreviewCanvas):focus-visible{outline:3px solid #93c5fd;outline-offset:-3px}
+      #downloadModal .download-actions{margin-top:auto!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;width:100%!important;gap:10px!important;padding-top:8px!important}
+      #downloadModal #exportReviewBackBtn{min-height:40px;border:0;border-radius:8px;padding:9px 12px;background:transparent;color:#c6d5ea;font:inherit;font-size:13px;cursor:pointer}
+      #downloadModal #downloadBtn{width:100%!important;min-height:50px!important;color:white!important;background:#1d4ed8!important;border:1px solid #76adff!important}
+      #downloadModal #downloadBtn:disabled{opacity:.65!important}
+      /* Keep WebKit pointer activation on the button when its label updates. */
+      #downloadModal #downloadBtn > span{pointer-events:none}
+      #downloadModal .download-modal-head{margin-bottom:14px!important;align-items:start!important}
+      #downloadModal #downloadAspectControl{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+      @keyframes export-preview-spin{to{transform:rotate(360deg)}}
+      @media(prefers-reduced-motion:reduce){#downloadModal #exportPreview .export-preview-image::after{animation:none}}
+      @media(min-width:760px){
+        html body[data-county-mobile] #downloadModal .download-modal-card,html body #downloadModal .download-modal-card{width:min(1120px,calc(100vw - 32px))!important}
+        #downloadModal .export-preview-layout{grid-template-columns:minmax(0,1.55fr) minmax(280px,1fr);gap:16px}
+        #downloadModal #exportPreview{grid-column:1;grid-row:1;position:sticky;top:0}
+        #downloadModal .export-preview-layout>.download-grid{grid-column:2;grid-row:1;min-height:min(540px,59dvh)}
+        #downloadModal .export-preview-image{max-height:min(560px,58dvh)}
+      }
+      @media(min-width:760px) and (max-height:750px){
+        #downloadModal .export-preview-layout>.download-grid,#downloadModal .export-step-fields{gap:8px!important}
+        #downloadModal #exportReviewFields .export-segmented button{min-height:32px}
+        #downloadModal .download-actions{gap:4px!important}
+      }
+    `;
+    document.head.appendChild(style);
+    const layout = document.createElement("div");
+    layout.className = "export-preview-layout";
+    grid.before(layout);
+    const preview = document.createElement("figure");
+    preview.id = "exportPreview";
+    preview.dataset.state = "loading";
+    preview.setAttribute("aria-label", "Export preview");
+    preview.innerHTML = `<div class="export-preview-image"><div id="exportPreviewCanvas" role="group" aria-label="Pan the export area with the arrow keys" tabindex="-1"></div><div class="export-preview-zoom" role="group" aria-label="Export preview zoom"><button id="exportPreviewZoomIn" type="button" aria-label="Zoom in on the export area" aria-disabled="true">+</button><button id="exportPreviewZoomOut" type="button" aria-label="Zoom out of the export area" aria-disabled="true">−</button></div></div><figcaption class="export-preview-caption"><span id="exportPreviewStatus" role="status" aria-live="polite">Preparing preview…</span><button id="exportPreviewRetryBtn" type="button" hidden>Retry</button></figcaption><div class="export-preview-area"><span id="exportPreviewAreaLabel">Current view</span></div>`;
+    layout.append(preview, grid);
+    const basic = document.createElement("section");
+    basic.id = "exportBasicFields";
+    basic.className = "export-step-fields";
+    basic.setAttribute("aria-label", "Export area and time");
+    const review = document.createElement("section");
+    review.id = "exportReviewFields";
+    review.className = "export-step-fields";
+    review.setAttribute("aria-label", "Required export settings");
+    review.hidden = true;
+    [".export-filetype-field", "#exportTimePicker"].forEach(selector => {
+      const field = grid.querySelector(selector);
+      if (field) basic.appendChild(field);
+    });
+    [".export-layout-field", ".export-interval-field", "#gifSpeedField", ".export-framing-field"].forEach(selector => {
+      const field = grid.querySelector(selector);
+      if (field) review.appendChild(field);
+    });
+    grid.prepend(basic, review);
+    const actions = grid.querySelector(".download-actions");
+    const back = document.createElement("button");
+    back.id = "exportReviewBackBtn";
+    back.type = "button";
+    back.textContent = "Back";
+    back.hidden = true;
+    actions?.prepend(back);
+    const returnToBasicStep = () => {
+      settingsReviewed = false;
+      updateExportSegmentedUI();
+      node("exportFormatGifBtn")?.focus({ preventScroll: true });
+    };
+    back.addEventListener("click", returnToBasicStep);
+    bindPreviewMap();
+    node("downloadResetBtn")?.addEventListener("click", returnToBasicStep);
+    const compactLabels = {
+      exportFormatGifBtn: "GIF", exportFormatPngBtn: "PNG", exportExtentTownBtn: "Whole town",
+      exportAspectLandscapeBtn: "16:9", exportAspectPortraitBtn: "9:16",
+      exportAspectSquareBtn: "1:1", exportIntervalQuarterBtn: "15 min"
+    };
+    Object.entries(compactLabels).forEach(([id, text]) => {
+      const element = node(id);
+      if (!element) return;
+      element.setAttribute("aria-label", id === "exportExtentTownBtn" && townName ? `Whole town (${townName})` : element.textContent.trim());
+      element.textContent = text;
+    });
+    [[".export-filetype-field", ""], [".export-interval-field", "Interval"],
+      ["#gifSpeedField", "Speed"], [".export-framing-field", "Area"]].forEach(([selector, text]) => {
+      const field = grid.querySelector(selector);
+      const label = Array.from(field?.childNodes || []).find(child => child.nodeType === 3 && child.textContent.trim());
+      if (label) label.textContent = text;
+    });
+    const startLabel = node("downloadStartDateText")?.closest(".export-simple-datetime-field")?.querySelector("span");
+    const endLabel = node("downloadEndDateText")?.closest(".export-simple-datetime-field")?.querySelector("span");
+    if (startLabel) startLabel.textContent = "Start";
+    if (endLabel) endLabel.textContent = "End";
+    node("exportPreviewRetryBtn").addEventListener("click", schedulePreview);
+    renderReviewStep();
+    window.FLOODMAPPER_EXPORT_PREVIEW.ready = true;
+    if (isDownloadModalOpen()) schedulePreview();
+  }
+
+  window.FLOODMAPPER_EXPORT_PREVIEW = { version: "20261023-3", ready: false };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, { once: true });
+  else init();
+})();
+
+</script>
+<script type="module" id="floodmapper-export-date-time-picker">
+(function () {
+  "use strict";
+  if (window.NORTH_WILDWOOD_EXPORT_PICKER) return;
+  const ID = "nwwExportDateTimePicker";
+  const ranks = { unknown: -1, none: 0, minor: 1, moderate: 2, major: 3 };
+  const labels = { unknown: "Data gap", none: "Below Minor", minor: "Minor", moderate: "Moderate", major: "Major" };
+  let active = null;
+  const stageMaps = new Map();
+
+  function node(tag, className, text) {
+    const element = document.createElement(tag);
+    if (className) element.className = className;
+    if (text != null) element.textContent = text;
+    return element;
+  }
+  function button(text, label, action) {
+    const element = node("button", "", text);
+    element.type = "button";
+    if (label) element.setAttribute("aria-label", label);
+    element.addEventListener("click", event => { event.preventDefault(); action(); });
+    return element;
+  }
+  function key() {
+    const wrap = node("div", "calendar-key nww-picker-key");
+    wrap.setAttribute("aria-label", "Flood stage key");
+    for (const [severity, threshold] of [["minor", MINOR_FLOOD_FT], ["moderate", MODERATE_FLOOD_FT], ["major", MAJOR_FLOOD_FT]]) {
+      const item = node("span", `calendar-key-item ${severity}`);
+      const swatch = node("span", "calendar-key-swatch");
+      swatch.setAttribute("aria-hidden", "true");
+      item.append(swatch, node("span", "", labels[severity]));
+      item.title = `${labels[severity]} starts at ${formatStageForDisplay(threshold)} ${getDatumLabel()}`;
+      wrap.append(item);
+    }
+    return wrap;
+  }
+  function dayKey(date) { return getExportDayKeyFromDate(date); }
+  function monthDate(year, month) { return new Date(Date.UTC(year, month - 1, 1, 12)); }
+  function shiftDay(value, amount) {
+    const [year, month, day] = value.split("-").map(Number);
+    const date = new Date(Date.UTC(year, month - 1, day + amount, 12));
+    return `${date.getUTCFullYear()}-${pad2(date.getUTCMonth() + 1)}-${pad2(date.getUTCDate())}`;
+  }
+  function severity(stage) { return Number.isFinite(stage) ? classifyFloodStage(stage) : "unknown"; }
+  function forecastSeverities(entries) {
+    const byDay = new Map();
+    for (const entry of entries) {
+      const day = dayKey(getEntryESTDate(entry));
+      if (!day) continue;
+      const next = severity(getStageValue(entry));
+      if (!byDay.has(day) || ranks[next] > ranks[byDay.get(day)]) byDay.set(day, next);
+    }
+    return byDay;
+  }
+  function daySeverity(value, forecast = getForecastExportEntriesLimited()) {
+    return combinedDaySeverity(value, forecastSeverities(forecast));
+  }
+  function combinedDaySeverity(value, forecastByDay) {
+    let category = "unknown";
+    const observed = getObservedExportDayIndex().get(value);
+    if (observed) {
+      const peak = normalizeStageValue(observed.peakNAVD88);
+      if (Number.isFinite(peak)) category = severity(peak);
+      const stored = String(observed.classification || "").toLowerCase();
+      if (!Number.isFinite(peak) && ["minor", "moderate", "major"].includes(stored)) category = stored;
+      for (const entry of observed.hours || []) {
+        const next = severity(getStageValue(entry));
+        if (ranks[next] > ranks[category]) category = next;
+      }
+    }
+    const predicted = forecastByDay.get(value) || "unknown";
+    return ranks[predicted] > ranks[category] ? predicted : category;
+  }
+  function timeStages(value) {
+    if (currentDataMode === "return-interval") {
+      return new Map(getReturnIntervalExportEntries().map(entry => [
+        entryTimeMs(entry), { stage: getStageValue(entry), source: entry.exportSourceMode }
+      ]));
+    }
+    const startDate = parseStoredLocalNyToDate(`${value}T00:00`);
+    const endDate = parseStoredLocalNyToDate(`${value}T23:59`);
+    if (!startDate || !endDate) return new Map();
+    const entries = getDownloadSourceEntries(true, startDate, endDate);
+    const startMs = startDate.getTime(), endMs = endDate.getTime();
+    const rows = getQuarterHourExportEntries(entries, { startMs, endMs });
+    const stages = new Map(rows.map(entry => [entryTimeMs(entry), { stage: getStageValue(entry), source: entry.exportSourceMode }]));
+    for (const entry of entries) {
+      if (!entry.isDailyPeakOnly || entry.peakTimeKnown !== true) continue;
+      const crestInstant = entryTimeMs(entry);
+      if (Number.isFinite(crestInstant) && crestInstant >= startMs && crestInstant <= endMs && !stages.has(crestInstant)) {
+        stages.set(crestInstant, { stage: getStageValue(entry), source: entry.exportSourceMode, crestInstant });
+      }
+    }
+    return stages;
+  }
+  function optionInstant(value, isoDate) {
+    const selection = getExportTimeSelection(value);
+    if (!selection) return null;
+    if (Number.isFinite(selection.instantMs)) return selection.instantMs;
+    return getLocalNyDateCandidates(`${isoDate}T${selection.time}`)[0]?.getTime() ?? null;
+  }
+  function cachedTimeStages(value) {
+    const observed = getObservedExportDayIndex();
+    const forecastHours = getActiveForecastHours();
+    const forecast = forecastHours.length ? forecastHours : null;
+    const series = currentDataMode === "return-interval" ? currentRawSeriesHours : currentSeriesHours;
+    const previous = stageMaps.get(value);
+    if (previous && previous.mode === currentDataMode && previous.observed === observed && previous.forecast === forecast && previous.series === series) return previous.stages;
+    const stages = timeStages(value);
+    if (stageMaps.size >= 4) stageMaps.clear();
+    stageMaps.set(value, {mode:currentDataMode,observed,forecast,series,stages});
+    return stages;
+  }
+  function revealExportAnchor(anchor) {
+    const card = anchor.closest(".download-modal-card");
+    if (!card) return;
+    anchor.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const cardBox = card.getBoundingClientRect();
+    const head = card.querySelector(".download-modal-head");
+    const actions = card.querySelector(".download-actions");
+    // Sticky modal controls can cover an element inside the scroll viewport.
+    const top = head && getComputedStyle(head).position === "sticky"
+      ? Math.max(cardBox.top, head.getBoundingClientRect().bottom) : cardBox.top;
+    const bottom = actions && getComputedStyle(actions).position === "sticky"
+      ? Math.min(cardBox.bottom, actions.getBoundingClientRect().top) : cardBox.bottom;
+    const box = anchor.getBoundingClientRect();
+    if (box.top < top) card.scrollTop += box.top - top - 4;
+    else if (box.bottom > bottom) card.scrollTop += box.bottom - bottom + 4;
+  }
+  function close(restoreFocus = false) {
+    if (!active) return;
+    const previous = active;
+    active = null;
+    previous.panel.remove();
+    previous.anchor.setAttribute("aria-expanded", "false");
+    if (previous.kind === "date") getExportDateEditorElements(previous.prefix).dateText?.setAttribute("aria-expanded", "false");
+    document.getElementById(`download${previous.prefix === "end" ? "End" : "Start"}CalendarBtn`)?.setAttribute("aria-expanded", "false");
+    const returnFocus = previous.returnFocus || previous.anchor;
+    if (restoreFocus && returnFocus.isConnected) {
+      returnFocus.focus({ preventScroll: true });
+      if (document.activeElement === returnFocus) revealExportAnchor(returnFocus);
+    }
+  }
+  function position() {
+    if (!active) return;
+    const { anchor, panel } = active;
+    if (!isDownloadModalOpen() || anchor.closest("[hidden],[inert]") || exportInProgress) { close(); return; }
+    const rect = anchor.getBoundingClientRect();
+    const card = panel.parentElement.getBoundingClientRect();
+    const width = Math.min(360, innerWidth - 24, Math.max(240, card.width - 24));
+    panel.style.width = `${width}px`;
+    panel.style.maxHeight = `${innerHeight - 24}px`;
+    const height = panel.getBoundingClientRect().height;
+    const left = Math.max(12, Math.min(rect.left, innerWidth - width - 12));
+    const below = rect.bottom + 6;
+    const top = below + height <= innerHeight - 12 ? below : Math.max(12, Math.min(rect.top - height - 6, innerHeight - height - 12));
+    panel.style.left = `${left}px`; panel.style.top = `${top}px`;
+    // Account for a containing transform on a modal card without moving it.
+    const actual = panel.getBoundingClientRect();
+    panel.style.left = `${left + left - actual.left}px`;
+    panel.style.top = `${top + top - actual.top}px`;
+  }
+  function create(prefix, kind, anchor) {
+    close();
+    const card = document.querySelector("#downloadModal .download-modal-card");
+    if (!card || !anchor || anchor.disabled || exportInProgress) return null;
+    const panel = node("section", "nww-export-picker");
+    panel.id = ID; panel.dataset.kind = kind; panel.dataset.prefix = prefix;
+    panel.setAttribute("role", "dialog"); panel.setAttribute("aria-modal", "false");
+    panel.setAttribute("aria-labelledby", "nwwExportPickerTitle");
+    const heading = node("header", "nww-picker-head");
+    const title = node("strong", "", `${prefix === "end" ? "End" : "Start"} ${kind === "date" ? "Date" : "Time"}`);
+    title.id = "nwwExportPickerTitle";
+    const closeButton = button("×", "Close date and time picker", () => close(true));
+    closeButton.classList.add("centered-close-control");
+    heading.append(title, closeButton);
+    panel.append(heading); card.append(panel);
+    anchor.setAttribute("aria-expanded", "true"); anchor.setAttribute("aria-controls", ID);
+    if (kind === "date") {
+      for (const trigger of [getExportDateEditorElements(prefix).dateText, document.getElementById(`download${prefix === "end" ? "End" : "Start"}CalendarBtn`)]) {
+        trigger?.setAttribute("aria-expanded", "true"); trigger?.setAttribute("aria-controls", ID);
+      }
+    }
+    active = { prefix, kind, anchor, panel };
+    return active;
+  }
+  function renderCalendar(state, focusKey = "") {
+    if (active !== state) return;
+    const { prefix, panel } = state;
+    const days = getExportAvailabilityDayMap(), bounds = getExportAvailabilityBounds();
+    const previousFocus = panel.contains(document.activeElement) ? document.activeElement : null;
+    const focusedDay = focusKey || previousFocus?.dataset.date || "";
+    const focusedControl = previousFocus?.getAttribute("aria-label");
+    panel.querySelectorAll(":scope > :not(.nww-picker-head)").forEach(element => element.remove());
+    if (!bounds || !days.size) { panel.append(node("p", "nww-picker-message", "")); position(); return; }
+    const selected = getRangeInputDate(prefix === "end" ? "downloadEndInput" : "downloadStartInput");
+    const parts = getNyParts(state.cursor || selected || bounds.firstDate);
+    const first = getNyParts(bounds.firstDate), last = getNyParts(bounds.lastDate);
+    const year = Number(parts.year), month = Number(parts.month);
+    const nav = node("div", "nww-picker-navigation");
+    const monthInput = node("select"); monthInput.setAttribute("aria-label", "Calendar month");
+    for (let m = 1; m <= 12; m++) {
+      const option = node("option", "", new Intl.DateTimeFormat("en-US", {month:"long",timeZone:"UTC"}).format(monthDate(year,m)));
+      option.value = String(m); option.disabled = !getExportAvailabilityMonthMap().has(`${year}-${pad2(m)}`); monthInput.append(option);
+    }
+    monthInput.value = String(month);
+    const yearInput = node("select"); yearInput.setAttribute("aria-label", "Calendar year");
+    for (let y = Number(first.year); y <= Number(last.year); y++) { const option = node("option", "", String(y)); option.value = String(y); yearInput.append(option); }
+    yearInput.value = String(year);
+    const changeMonth = amount => { state.cursor = monthDate(year,month + amount); renderCalendar(state); };
+    const previous = button("‹", "Previous month", () => changeMonth(-1));
+    const next = button("›", "Next month", () => changeMonth(1));
+    previous.disabled = `${year}-${pad2(month)}` <= getExportMonthKey(bounds.firstDate);
+    next.disabled = `${year}-${pad2(month)}` >= getExportMonthKey(bounds.lastDate);
+    for (const input of [monthInput,yearInput]) input.addEventListener("change", () => {
+      const selectedYear = Number(yearInput.value), monthMap = getExportAvailabilityMonthMap();
+      let selectedMonth = Number(monthInput.value);
+      if (!monthMap.has(`${selectedYear}-${pad2(selectedMonth)}`)) selectedMonth = Array.from({length:12},(_,index)=>index+1).find(value=>monthMap.has(`${selectedYear}-${pad2(value)}`)) || 1;
+      state.cursor = monthDate(selectedYear,selectedMonth); renderCalendar(state);
+    });
+    nav.append(previous,monthInput,yearInput,next); panel.append(nav);
+    const weekdays = node("div", "calendar-head nww-picker-weekdays");
+    for (const day of ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"]) weekdays.append(node("span","",day));
+    const grid = node("div", "calendar-grid nww-picker-days"); grid.setAttribute("aria-label", `${monthInput.selectedOptions[0]?.textContent} ${year} dates`);
+    const firstWeekday = new Date(Date.UTC(year,month-1,1)).getUTCDay();
+    for (let i=0;i<firstWeekday;i++) grid.append(node("span","calendar-day empty"));
+    const forecast = forecastSeverities(currentDataMode === "return-interval" ? getReturnIntervalExportEntries() : getForecastExportEntriesLimited());
+    const selectedKey = selected ? dayKey(selected) : "";
+    for (let day=1;day<=new Date(Date.UTC(year,month,0)).getUTCDate();day++) {
+      const value = `${year}-${pad2(month)}-${pad2(day)}`, meta = days.get(value);
+      const category = meta ? combinedDaySeverity(value,forecast) : "unknown";
+      if (!meta && (value < dayKey(bounds.firstDate) || value > dayKey(bounds.lastDate))) {
+        grid.append(node("span", "calendar-day empty"));
+        continue;
+      }
+      const choice = button(String(day), `${formatSelectedObservedDate(value)}, ${meta ? labels[category] : "No export data"}`, () => {
+        const editor = getExportDateEditorElements(prefix);
+        editor.datePicker.value = value;
+        editor.datePicker.dispatchEvent(new Event("change", {bubbles:true}));
+        close(true);
+      });
+      choice.className = `calendar-day day-${category}`;
+      choice.dataset.date = value; choice.dataset.severity = category;
+      choice.disabled = !meta; choice.tabIndex = -1;
+      choice.classList.toggle("selected", value === selectedKey);
+      choice.setAttribute("aria-pressed", String(value === selectedKey));
+      grid.append(choice);
+    }
+    panel.append(weekdays,grid,key(),node("p","nww-picker-note","Day colors show the daily peak."));
+    const target = grid.querySelector(`[data-date="${focusedDay || selectedKey}"]:not(:disabled)`) || grid.querySelector("button:not(:disabled)");
+    if (target) target.tabIndex = 0;
+    position();
+    if (focusedDay && target) target.focus({preventScroll:true});
+    else if (focusedControl) [...nav.children].find(element=>element.getAttribute("aria-label")===focusedControl)?.focus({preventScroll:true});
+  }
+  function openDate(prefix, focusCalendar = true, opener = null) {
+    if (currentDataMode === "return-interval") return;
+    const editor = getExportDateEditorElements(prefix);
+    const anchor = focusCalendar ? document.getElementById(`download${prefix === "end" ? "End" : "Start"}CalendarBtn`) : editor.dateText;
+    if (!anchor || editor.dateText.disabled) return;
+    const state = create(prefix,"date",anchor); if (!state) return;
+    state.returnFocus = opener || anchor;
+    state.cursor = getRangeInputDate(editor.canonical.id) || new Date();
+    renderCalendar(state, focusCalendar ? dayKey(state.cursor) : "");
+    Promise.resolve(ensureExportArchiveAvailability()).then(() => {
+      if (active === state) renderCalendar(state);
+    }).catch(() => { if(active===state) state.panel.append(node("p","nww-picker-message","Additional dates could not load. Close and try again.")); });
+  }
+  function syncTimeButton(prefix) {
+    const editor = getExportDateEditorElements(prefix), trigger = document.getElementById(`download${prefix === "end" ? "End" : "Start"}TimeButton`);
+    if (!trigger || !editor.timeSelect) return;
+    const date = getRangeInputDate(editor.canonical.id), value = parseExportDateText(editor.dateText.value)?.isoDate || (date ? dayKey(date) : "");
+    const stages = value ? cachedTimeStages(value) : null;
+    const instant = value ? optionInstant(editor.timeSelect.value, value) : null;
+    const record = stages?.get(instant);
+    const category = severity(record?.stage), timeLabel = editor.timeSelect.selectedOptions[0]?.textContent || "Choose time";
+    const peak = !stages?.size && value ? dateOnlyPeak(value) : null;
+    const selectedPeak = peak && peak.instant === instant;
+    const level = record ? `${formatStageForDisplay(record.stage)} ${getDatumLabel()} · ${labels[category]}`
+      : selectedPeak ? `${formatStageForDisplay(peak.stage)} ${getDatumLabel()}` : "";
+    const selectedTimeLabel = selectedPeak ? "Daily peak" : timeLabel;
+    const display = `${selectedTimeLabel}|${level}`;
+    if (trigger.dataset.display !== display) {
+      trigger.replaceChildren(node("span", "", `${selectedTimeLabel} ▾`));
+      if (level) trigger.append(node("small", "", level));
+      trigger.dataset.display = display;
+    }
+    if (trigger.dataset.severity !== category) {
+      trigger.classList.remove(...Object.keys(ranks).map(value=>`day-${value}`)); trigger.classList.add(`day-${category}`); trigger.dataset.severity = category;
+    }
+    if (trigger.disabled !== editor.timeSelect.disabled) trigger.disabled = editor.timeSelect.disabled;
+    trigger.setAttribute("aria-label", `Export ${prefix} time, ${selectedTimeLabel}${level ? `, ${level}` : ""}`);
+  }
+  function dateOnlyPeak(value) {
+    if (currentDataMode === "return-interval") return null;
+    const day = getObservedExportDayIndex().get(value);
+    const stage = normalizeStageValue(day?.peakNAVD88);
+    const instant = parseStoredLocalNyToDate(`${value}T00:00`)?.getTime();
+    return Number.isFinite(stage) && Number.isFinite(instant) ? { stage, instant } : null;
+  }
+
+  function timeChoices(options, day, stages, peak = null) {
+    const first = Math.min(...stages.keys()), last = Math.max(...stages.keys());
+    const choices = Array.from(options).flatMap(option => {
+      const instant = optionInstant(option.value, day);
+      if (peak?.instant === instant) return [{ option, record: peak, dateOnly: true }];
+      if (instant == null || instant < first || instant > last) return [];
+      return [{ option, record: stages.get(instant), dateOnly: false }];
+    });
+    for (const [instant, record] of stages) {
+      if (record.crestInstant !== instant || choices.some(choice => choice.record === record)) continue;
+      const time = formatNyLocalIso(new Date(instant)).slice(11);
+      const option = { value: `${time}|${instant}`, textContent: formatExportTimeLabel(time), selected: false };
+      const position = choices.findIndex(choice => optionInstant(choice.option.value, day) > instant);
+      choices.splice(position < 0 ? choices.length : position, 0, { option, record, dateOnly: false });
+    }
+    return choices;
+  }
+
+  function renderTimes(state, stages, loading = false, opening = false) {
+    if (active !== state) return;
+    const editor = getExportDateEditorElements(state.prefix);
+    const previousOption = state.panel.contains(document.activeElement) ? document.activeElement.dataset.value : null;
+    state.panel.querySelectorAll(":scope > :not(.nww-picker-head)").forEach(element => element.remove());
+    const list = node("div", "nww-picker-times"); list.setAttribute("role","listbox"); list.setAttribute("aria-label",`${state.prefix} time`);
+    const peak = !loading && !stages.size ? dateOnlyPeak(state.day) : null;
+    for (const { option, record, dateOnly } of timeChoices(editor.timeSelect.options, state.day, stages, peak)) {
+      const knownCrest = Number.isFinite(record?.crestInstant);
+      if (loading && knownCrest) continue;
+      const category = severity(record?.stage);
+      const choice = button("", "", () => {
+        close();
+        if (knownCrest) populateExportTimeSelect(editor.timeSelect, option.value, state.day, new Date(record.crestInstant));
+        else editor.timeSelect.value = option.value;
+        editor.timeSelect.dispatchEvent(new Event("change", {bubbles:true}));
+        syncTimeButton(state.prefix); state.anchor.focus({preventScroll:true});
+      });
+      choice.className = `nww-time-option day-${category}`;
+      choice.dataset.value = option.value; choice.dataset.severity = category;
+      choice.setAttribute("role","option"); choice.setAttribute("aria-selected",String(option.selected));
+      choice.disabled = option.disabled || !record;
+      choice.tabIndex = -1;
+      const level = record ? `${formatStageForDisplay(record.stage)} ${getDatumLabel()}${dateOnly ? "" : ` · ${labels[category]}`}` : labels.unknown;
+      choice.append(node("span", "", dateOnly ? "Daily peak · time unknown" : option.textContent), node("small", "", level));
+      list.append(choice);
+    }
+    if (list.children.length) state.panel.append(list, key());
+    else {
+      const status = node("p", "nww-picker-message", loading ? "" : "No export times for this date.");
+      status.setAttribute("role", "status");
+      state.panel.append(status);
+    }
+    position();
+    const target = [...list.children].find(choice => !choice.disabled && choice.dataset.value === (previousOption || editor.timeSelect.value)) || list.querySelector("button:not(:disabled)");
+    if (target) {
+      target.tabIndex = 0;
+      if (opening || previousOption) {
+        target.focus({ preventScroll: true });
+        target.scrollIntoView({ block: "nearest" });
+      }
+    } else if (opening || previousOption) state.panel.querySelector(".nww-picker-head button")?.focus({ preventScroll: true });
+  }
+  function openTime(prefix) {
+    const editor = getExportDateEditorElements(prefix), cap = prefix === "end" ? "End" : "Start";
+    const state = create(prefix,"time",document.getElementById(`download${cap}TimeButton`)); if (!state) return;
+    state.day = parseExportDateText(editor.dateText.value)?.isoDate || dayKey(getRangeInputDate(editor.canonical.id));
+    const startDate = parseStoredLocalNyToDate(`${state.day}T00:00`), endDate = parseStoredLocalNyToDate(`${state.day}T23:59`);
+    const loadsArchive = startDate && endDate && currentDataMode !== "return-interval"
+      && exportRangeNeedsObservedArchive({ startDate, endDate });
+    renderTimes(state, cachedTimeStages(state.day), loadsArchive, true);
+    if (loadsArchive) {
+      ensureObservedArchiveRange(startDate,endDate).then(() => { stageMaps.delete(state.day); syncTimeButton(prefix); if(active===state) renderTimes(state,cachedTimeStages(state.day)); })
+        .catch(() => {
+          if (active !== state) return;
+          renderTimes(state, cachedTimeStages(state.day));
+          state.panel.append(node("p", "nww-picker-message", "Additional times could not load. Close and try again."));
+          position();
+        });
+    }
+  }
+  function init() {
+    const modal = document.getElementById("downloadModal"); if (!modal) return;
+    for (const prefix of ["start","end"]) {
+      const cap = prefix === "end" ? "End" : "Start", editor = getExportDateEditorElements(prefix);
+      const calendarButton = document.getElementById(`download${cap}CalendarBtn`);
+      if (!editor.dateText || !editor.timeSelect || !calendarButton) continue;
+      editor.datePicker.hidden = true; editor.datePicker.tabIndex = -1;
+      editor.dateText.setAttribute("role","combobox");
+      for (const anchor of [calendarButton,editor.dateText]) { anchor.setAttribute("aria-haspopup","dialog"); anchor.setAttribute("aria-expanded","false"); }
+      calendarButton.addEventListener("click",event => {event.preventDefault();event.stopImmediatePropagation();openDate(prefix);},true);
+      editor.dateText.addEventListener("click",() => openDate(prefix,false));
+      editor.dateText.addEventListener("keydown",event => {
+        if(event.key === "ArrowDown"){event.preventDefault();openDate(prefix,true,editor.dateText);}
+        else if (/^\d$/.test(event.key) || ["Backspace","Delete"].includes(event.key)) close();
+      });
+      const wrap = node("div","nww-export-time-control"); editor.timeSelect.before(wrap); wrap.append(editor.timeSelect);
+      editor.timeSelect.classList.add("nww-canonical-time-select"); editor.timeSelect.tabIndex = -1; editor.timeSelect.setAttribute("aria-hidden","true");
+      const trigger = button("Choose time ▾",`Export ${prefix} time`,() => openTime(prefix));
+      trigger.id = `download${cap}TimeButton`; trigger.className = "export-time-select nww-time-trigger";
+      trigger.setAttribute("aria-haspopup","listbox"); trigger.setAttribute("aria-expanded","false"); wrap.append(trigger);
+      editor.timeSelect.addEventListener("change",() => syncTimeButton(prefix)); syncTimeButton(prefix);
+    }
+    const originalPopulate = populateExportTimeSelect;
+    populateExportTimeSelect = function(select,...args) { const value = originalPopulate(select,...args); syncTimeButton(select.id.includes("End")?"end":"start"); return value; };
+    openExportDatePicker = prefix => openDate(prefix);
+    document.addEventListener("pointerdown",event => {if(active&&!active.panel.contains(event.target)&&event.target!==active.anchor&&!event.target.closest(".export-date-control,.nww-export-time-control"))close();},true);
+    document.addEventListener("keydown",event => {
+      if(!active)return;
+      if(event.key === "Escape"){event.preventDefault();event.stopImmediatePropagation();close(true);return;}
+      if(!active.panel.contains(event.target))return;
+      if(event.key === "Tab") {
+        const controls=[...active.panel.querySelectorAll('button:not(:disabled),select:not(:disabled),[tabindex="0"]')].filter(element=>element.tabIndex>=0);
+        const current = controls.indexOf(event.target);
+        if (current >= 0 && controls[current + (event.shiftKey ? -1 : 1)]) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          controls[current + (event.shiftKey ? -1 : 1)].focus();
+        } else if((event.shiftKey&&event.target===controls[0])||(!event.shiftKey&&event.target===controls.at(-1))) {
+          const anchor=active.anchor,card=active.panel.parentElement;
+          event.preventDefault();event.stopImmediatePropagation();close();
+          const items=[...card.querySelectorAll('button:not(:disabled),a[href],input:not(:disabled):not([type="hidden"]),select:not(:disabled),[tabindex="0"]')]
+            .filter(element=>element.tabIndex>=0&&!element.closest('[hidden],[inert],[aria-hidden="true"]')&&element.getClientRects().length);
+          const index=items.indexOf(anchor),next=items[(index+(event.shiftKey?-1:1)+items.length)%items.length];
+          (next||anchor).focus({preventScroll:true});
+        }
+        return;
+      }
+      if(active.kind === "time" && ["ArrowDown","ArrowUp","Home","End"].includes(event.key)) {
+        event.preventDefault(); const options=[...active.panel.querySelectorAll('[role="option"]:not(:disabled)')];
+        let index=options.indexOf(document.activeElement); index=event.key==="Home"?0:event.key==="End"?options.length-1:(index+(event.key==="ArrowDown"?1:-1)+options.length)%options.length;
+        options.forEach(option=>option.tabIndex=-1);if(options[index]){options[index].tabIndex=0;options[index].focus();}return;
+      }
+      if(active.kind === "date" && event.target.dataset.date && ["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(event.key)) {
+        event.preventDefault(); const amount={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}[event.key],days=getExportAvailabilityDayMap();
+        let target=shiftDay(event.target.dataset.date,amount),attempts=0;
+        while(!days.has(target)&&attempts++<366)target=shiftDay(target,amount<0?-1:1);
+        if(days.has(target)){active.cursor=monthDate(Number(target.slice(0,4)),Number(target.slice(5,7)));renderCalendar(active,target);}
+      }
+    },true);
+    new MutationObserver(() => {if(active)position();for(const prefix of ["start","end"])syncTimeButton(prefix);})
+      .observe(modal,{attributes:true,subtree:true,attributeFilter:["class","hidden","disabled"]});
+    window.addEventListener("resize", () => {
+      position();
+      const focus = document.activeElement;
+      if (active?.panel.contains(focus)) focus.scrollIntoView({ block: "nearest", inline: "nearest" });
+    });
+    window.addEventListener("scroll",position,true);
+    window.NORTH_WILDWOOD_EXPORT_PICKER.ready = true;
+  }
+  window.NORTH_WILDWOOD_EXPORT_PICKER = {ready:false,openDate,openTime,close,data:{daySeverity,timeStages,optionInstant,timeChoices}};
+  if(document.readyState === "loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
+})();
+
+</script>
 
 
 
@@ -1170,6 +2663,540 @@ body:has(#contoursToggle[aria-busy="true"]) #contoursStatus{display:none!importa
       .observe(modal, {attributes:true, attributeFilter:['hidden']});
   }
 })();
+</script>
+<script id="nw-export-render">
+// The North Wildwood offscreen Leaflet map is already a stack of canvases
+// and images. Copy those pixels, including the flood image's world-file
+// transform, without cloning the page, decoding its tiles or re-laying it out.
+(() => {
+  "use strict";
+  const fallback = captureExportCanvas;
+  const originalEncoder = createStreamingGifEncoder;
+
+  function paintPane(ctx, pane, origin) {
+    for (const el of pane.querySelectorAll("canvas, img, svg, video")) {
+      let opacity = 1;
+      for (let p = el; p && p !== pane.parentElement; p = p.parentElement) {
+        const s = getComputedStyle(p);
+        if (s.display === "none" || s.visibility !== "visible") { opacity = 0; break; }
+        if (s.filter !== "none" || s.mixBlendMode !== "normal" || s.clipPath !== "none") return false;
+        opacity *= Number(s.opacity);
+      }
+      if (!opacity) continue;
+      const rect = el.getBoundingClientRect();
+      if (!rect.width || !rect.height || rect.bottom < origin.top || rect.top > origin.bottom ||
+          rect.right < origin.left || rect.left > origin.right) continue;
+      if (!(el instanceof HTMLCanvasElement || el instanceof HTMLImageElement && el.complete && el.naturalWidth)) return false;
+      const css = getComputedStyle(el);
+      const m = css.transform === "none" ? null : new DOMMatrixReadOnly(css.transform);
+      if (m && !m.is2D) return false;
+      ctx.save();
+      ctx.globalAlpha = opacity;
+      ctx.imageSmoothingEnabled = css.imageRendering !== "pixelated";
+      const x = rect.left - origin.left, y = rect.top - origin.top;
+      if (m && (m.b || m.c || m.a < 0 || m.d < 0)) {
+        // The bounding rectangle includes the transform origin and any pan
+        // offsets on ancestors. Recover the transformed top-left corner.
+        const w = parseFloat(css.width), h = parseFloat(css.height);
+        if (Math.abs(Math.abs(m.a*w) + Math.abs(m.c*h) - rect.width) > 0.1 ||
+            Math.abs(Math.abs(m.b*w) + Math.abs(m.d*h) - rect.height) > 0.1) return false;
+        ctx.transform(m.a, m.b, m.c, m.d,
+          x - Math.min(0,m.a*w) - Math.min(0,m.c*h),
+          y - Math.min(0,m.b*w) - Math.min(0,m.d*h));
+        ctx.drawImage(el, 0, 0, w, h);
+      } else {
+        ctx.drawImage(el, x, y, rect.width, rect.height);
+      }
+      ctx.restore();
+    }
+    return true;
+  }
+
+  function copyLeaflet(options) {
+    const mapEl = exportMap.getContainer();
+    const stage = document.getElementById("exportStageFrame");
+    const mapRect = mapEl.getBoundingClientRect();
+    const frame = stage.getBoundingClientRect();
+    const panes = Array.from(exportMap.getPane("mapPane").children)
+      .filter(pane => pane.children.length && !options.ignoreElements?.(pane))
+      .sort((a, b) => Number(getComputedStyle(a).zIndex) - Number(getComputedStyle(b).zIndex));
+    // The raster fallback and satellite layers use nested tile zoom levels
+    // with their own stacking and clipping. Let the DOM path handle those.
+    if (!mapRect.width || !mapRect.height || !panes.includes(exportMap.getPane("basemapColorPane")) ||
+        !mapEl.querySelector(".leaflet-basemapColor-pane canvas") ||
+        mapEl.querySelector(".leaflet-tile, .leaflet-marker-icon, svg, .leaflet-tooltip")) return null;
+    const canvas = document.createElement("canvas");
+    const scale = options.scale || 1;
+    canvas.width = Math.round(frame.width * scale);
+    canvas.height = Math.round(frame.height * scale);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    let ok = false;
+    try {
+      ctx.save();
+      ctx.scale(scale, scale);
+      ctx.translate(mapRect.left - frame.left, mapRect.top - frame.top);
+      ctx.beginPath();
+      ctx.rect(0, 0, mapRect.width, mapRect.height);
+      ctx.clip();
+      ctx.fillStyle = getComputedStyle(mapEl).backgroundColor;
+      ctx.fillRect(0, 0, mapRect.width, mapRect.height);
+      for (const pane of panes) {
+        if (!paintPane(ctx, pane, mapRect)) return null;
+      }
+      ctx.restore();
+      ok = true;
+      return canvas;
+    } finally {
+      if (!ok) canvas.width = canvas.height = 1;
+    }
+  }
+
+  captureExportCanvas = async function (options = {}) {
+    if (!exportMap || typeof DOMMatrixReadOnly !== "function") return fallback(options);
+    if (!options.preparedRoadLabels) await waitForExportRoadLabelsReady();
+    await waitForExportChromeReady();
+    throwIfExportCancelled();
+    try {
+      const canvas = copyLeaflet({
+        scale: Math.min(options.scale || 1, getExportCaptureScale()),
+        ignoreElements: pane => options.omitRoadLabels && pane === exportMap.getPane("roadsPane")
+      });
+      if (canvas) return canvas;
+    } catch (error) {
+      if (isExportCancelledError(error)) throw error;
+      console.warn("Using the standard map capture for this layout.", error);
+    }
+    return fallback({...options, preparedRoadLabels: true});
+  };
+
+  // Only the discarded color-training pass is sampled. All encoded frames
+  // keep their original resolution, worker, delay and shared color table.
+  createStreamingGifEncoder = function (options, count) {
+    const ratio = 640 / Math.max(options.width, options.height);
+    if (options.globalPalette !== true || count !== 1 || ratio >= 1) return originalEncoder(options, count);
+    const width = Math.round(options.width * ratio), height = Math.round(options.height * ratio);
+    const encoder = originalEncoder({...options, width, height}, count);
+    const train = encoder.addFrame;
+    encoder.addFrame = async (canvas, settings) => {
+      const sample = document.createElement("canvas");
+      sample.width = width;
+      sample.height = height;
+      try {
+        const ctx = sample.getContext("2d", {willReadFrequently:true});
+        // Sample actual pixels to keep thin lines and the exact key colors.
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(canvas, 0, 0, width, height);
+        return await train(sample, settings);
+      } finally { sample.width = sample.height = 1; }
+    };
+    return encoder;
+  };
+})();
+
+</script>
+<script id="nw-export-footer">
+// Use the same native-canvas key for stills, the first palette sample, GIFs
+// and previews. Keep all drawing below the map's original geographic bounds.
+(() => {
+  "use strict";
+  const ink = "#101826", white = "#f5f9ff", muted = "#cedbed";
+  let font;
+  const byId = id => document.getElementById(id);
+  const oldLabel = updateExportTimestampLabel;
+  const flatCapture = captureExportCanvas;
+  let flatEntry, wordmark;
+
+  // The supplied mark has two inks on white. Recover coverage from
+  // the flat background once, then reverse the lettering for the navy band.
+  function logo() {
+    if (wordmark) return wordmark;
+    const img = byId("exportPartnerLogo");
+    if (!img?.naturalWidth) return null;
+    const mark = document.createElement("canvas");
+    mark.width = img.naturalWidth;
+    mark.height = img.naturalHeight;
+    // Reading a GPU-backed canvas would stall behind the entire map draw.
+    // Convert the logo on the CPU just once, even for a long animation.
+    const ctx = mark.getContext("2d", {willReadFrequently: true});
+    ctx.drawImage(img, 0, 0);
+    const pixels = ctx.getImageData(0, 0, mark.width, mark.height);
+    const rgba = pixels.data;
+    let x0 = mark.width, y0 = mark.height, x1 = 0, y1 = 0;
+    for (let i = 0; i < rgba.length; i += 4) {
+      const r = rgba[i], g = rgba[i+1];
+      const accent = g - r > 16;
+      const a = rgba[i+3] / 255 * Math.max(0, Math.min(1, (247 - r) / (accent ? 173 : 200)));
+      rgba[i] = accent ? 115 : 248;
+      rgba[i+1] = accent ? 210 : 251;
+      rgba[i+2] = 255;
+      rgba[i+3] = Math.round(255 * a);
+      if (a < 0.4) continue;
+      const x = (i / 4) % mark.width, y = Math.floor(i / 4 / mark.width);
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x);
+      y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    }
+    if (x1 <= x0 || y1 <= y0) return null;
+    ctx.putImageData(pixels, 0, 0);
+    wordmark = { mark, x0, y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+    return wordmark;
+  }
+
+  // Measure in the selected face. Reduce font size uniformly for long
+  // historical labels, never distort the glyphs with fillText's maxWidth.
+  function text(ctx, value, x, y, max, size, weight, color, align = "left") {
+    ctx.font = weight + " " + size + "px " + font;
+    const width = ctx.measureText(value).width;
+    if (width > max) ctx.font = weight + " " + (size * max / width) + "px " + font;
+    ctx.textAlign = align;
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = color;
+    ctx.fillText(value, x, y);
+  }
+
+  function timeLabel(entry) {
+    if ((entry?.isDailyPeakOnly && entry.peakTimeKnown !== true) || entry?.returnIntervalYears) {
+      return getExportFrameDateTimeText(entry);
+    }
+    if (entry?.topTideDateOnly) return formatTopTideDateLabelFromEntry(entry);
+    const parts = getNyParts(getEntryESTDate(entry));
+    if (!parts) return getExportFrameDateTimeText(entry);
+    const month = MONTH_NAMES[Number(parts.month) - 1].slice(0, 3);
+    const date = month + " " + Number(parts.day) + ", " + parts.year;
+    const time = parts.hour + ":" + parts.minute + " " + parts.dayPeriod + " " + (parts.timeZoneName || "ET");
+    return date + "   ·   " + time + (entry.isDailyMaximum ? "   ·   Daily Max" : "");
+  }
+
+  function legend(ctx, x, y, w, h, inline) {
+    const depth = currentOverlayMode === "depth";
+    const uncertain = !depth || !physicsForecastApplies();
+    const title = depth ? "Flood Depth" : "Flood Stage";
+    const label = inline ? 15 : Math.min(14, h * 0.234);
+    const heading = inline ? 17.5 : Math.min(15.5, h * 0.27);
+    const band = inline ? 12 : Math.min(13, h * 0.20);
+    const titleY = inline ? y : y - h * 0.282;
+    text(ctx, title, x, titleY, inline ? 100 : w * 0.49, heading, 750, white);
+    if (uncertain) {
+      const start = inline ? x + 113 : x + w * 0.55;
+      const side = label * 0.85;
+      ctx.fillStyle = "#63d471";
+      ctx.fillRect(start, titleY - side / 2, side, side);
+      text(ctx, "Uncertain", start + side + 5, titleY, inline ? 76 : w * 0.45 - side - 5, label, 600, white);
+    }
+    if (inline) { x += 218; w -= 218; }
+    const barY = inline ? y : y + h * 0.035;
+    const labelsY = inline ? y : y + h * 0.305;
+    if (depth) {
+      text(ctx, "Shallow", x, labelsY, 66, label, 600, white);
+      text(ctx, "Deep", x + w, labelsY, 55, label, 600, white, "right");
+      if (inline) { x += 69; w -= 119; }
+      // Only the continuous depth scale uses a gradient. Match the map key.
+      const ramp = ctx.createLinearGradient(x, 0, x + w, 0);
+      const stops = uncertain
+        ? [[0,"#18c8ff"], [16/82,"#00a6f2"], [32/82,"#1479df"], [49/82,"#1852bd"], [65/82,"#132f7d"], [1,"#041536"]]
+        : [[0,"#7df9ff"], [.22,"#38d3ff"], [.43,"#168ceb"], [.62,"#1853c6"], [.8,"#132f84"], [1,"#050e33"]];
+      for (const [offset, color] of stops) ramp.addColorStop(offset, color);
+      ctx.beginPath();
+      ctx.roundRect(x, barY - band / 2, w, band, band / 2);
+      ctx.fillStyle = ramp;
+      ctx.fill();
+      ctx.strokeStyle = "#8b9fb6";
+      ctx.lineWidth = .8;
+      ctx.stroke();
+    } else {
+      const names = ["Minor", "Moderate", "Major"];
+      const colors = ["#f4a742", "#e74c3c", "#7d3c98"];
+      for (let i = 0; i < 3; i++) {
+        const start = x + w / 3 * i;
+        ctx.fillStyle = colors[i];
+        ctx.fillRect(start, barY - band / 2, inline ? band : w / 3 - 2, band);
+        text(ctx, names[i], start + (inline ? band + 6 : w / 6 - 1), labelsY,
+          w / 3 - (inline ? band + 10 : 0), label, 600, white, inline ? "left" : "center");
+      }
+    }
+  }
+
+  // Keep the reading in the same position as the animation advances.
+  // Render the source value verbatim, including non-numeric and alternate datums.
+  function reading(ctx, entry, pad, width, top, stack) {
+    const town = decodeHtmlText(TOWN_CONFIG.site.name);
+    const level = getExportFrameWaterLevelText(entry);
+    const first = top * .325, second = top * .715;
+    const badge = stack ? 150 : 114;
+    const x = pad + width - badge;
+    const height = Math.min(top * .42, stack ? 37 : 33);
+    const size = Math.min(top * .34, stack ? 29 : 20);
+    text(ctx, town, pad, first, width - badge - 10, size, 850, white);
+
+    ctx.beginPath();
+    ctx.roundRect(x, first - height / 2, badge, height, height / 2);
+    ctx.fillStyle = "#233858";
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = "#638bb6";
+    ctx.stroke();
+    const parts = /^([+−-]?\d+(?:\.\d+)?) (.+)$/.exec(level);
+    const mid = x + badge / 2;
+    if (parts) {
+      const value = Math.min(height * .64, stack ? 24 : 19);
+      const unit = Math.min(height * .47, stack ? 17 : 14);
+      ctx.font = "800 " + value + "px " + font;
+      const numberWidth = ctx.measureText(parts[1]).width;
+      ctx.font = "650 " + unit + "px " + font;
+      const unitsWidth = ctx.measureText(parts[2]).width;
+      const fit = Math.min(1, (badge - 16) / (numberWidth + 5 + unitsWidth));
+      const start = mid - (numberWidth + 5 + unitsWidth) * fit / 2;
+      text(ctx, parts[1], start, first, numberWidth * fit, value, 800, white);
+      text(ctx, parts[2], start + (numberWidth + 5) * fit, first + (value - unit) * .3,
+        unitsWidth * fit, unit, 650, "#d1e6ff");
+    } else {
+      text(ctx, level, mid, first, badge - 16, height * .48, 700, white, "center");
+    }
+    text(ctx, timeLabel(entry), pad, second, width, Math.min(top * .255, stack ? 23 : 17.5), 600, muted);
+  }
+
+  function paint(ctx, width, height, entry, footerOnly, fixed) {
+    // Resolve once on export, after the shared mapper theme has loaded.
+    font ||= getComputedStyle(document.documentElement).getPropertyValue("--nww-ui-font-family").trim()
+      || 'Inter, system-ui, "Segoe UI", sans-serif';
+    const layout = getExportFooterLayout(width, height);
+    // Work in a common 600-unit-wide space so thumbnail, PNG and GIF
+    // framing agree even on screens with a different device pixel ratio.
+    const scale = width / 600;
+    const h = layout.footerHeight / scale;
+    const stack = h > 113;
+    const pad = stack ? 18 : 15;
+    const top = stack ? h * .64 : h;
+    ctx.save();
+    try {
+      // DOM capture can leave an offscreen page translation on the context.
+      // Footer geometry is always expressed in the output bitmap's pixels.
+      ctx.resetTransform();
+      ctx.translate(0, footerOnly ? 0 : layout.map.height);
+      ctx.scale(scale, scale);
+      if (fixed) {
+        ctx.fillStyle = ink;
+        ctx.fillRect(0, 0, 600, h);
+        const brand = logo();
+        if (brand) {
+          const w = Math.min(stack ? 100 : 74, top * 1.36);
+          const logoHeight = w * brand.h / brand.w;
+          ctx.imageSmoothingQuality = "high";
+          ctx.drawImage(brand.mark, brand.x0, brand.y0, brand.w, brand.h,
+            600 - pad - w, (top - logoHeight) / 2, w, logoHeight);
+        } else {
+          text(ctx, "ShorelySafe", 600 - pad, top / 2, 78, 14, 750, white, "right");
+        }
+        if (stack) {
+          ctx.fillStyle = "#3c4c62";
+          ctx.fillRect(pad, top, 600 - 2 * pad, 1);
+          legend(ctx, pad, top + (h - top) / 2, 600 - 2 * pad, h - top, true);
+        } else {
+          ctx.fillStyle = "#3c4c62";
+          ctx.fillRect(302, top * .17, 1, top * .66);
+          legend(ctx, 315, top / 2, 184, top * .86, false);
+        }
+      }
+      if (entry) reading(ctx, entry, pad, stack ? 398 : 273, top, stack);
+    } finally { ctx.restore(); }
+  }
+
+  // Paint after either 2D renderer. The fast GIF path intentionally
+  // captures its base without a timestamp, then draws each one below.
+  updateExportTimestampLabel = function (entry, ...args) {
+    flatEntry = entry;
+    return oldLabel(entry, ...args);
+  };
+  captureExportCanvas = async function (...args) {
+    const entry = flatEntry;
+    const canvas = await flatCapture(...args);
+    if (byId("exportTimestampLabel").style.visibility !== "hidden") {
+      paint(canvas.getContext("2d"), canvas.width, canvas.height, entry, false, true);
+    }
+    return canvas;
+  };
+  captureExportChromeCanvas = async function ({footerOnly = false} = {}) {
+    await waitForExportChromeReady();
+    throwIfExportCancelled();
+    const stage = byId("exportStageFrame");
+    const width = parseInt(stage.style.width, 10), height = parseInt(stage.style.height, 10);
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = footerOnly ? getExportFooterLayout(width, height).footerHeight : height;
+    paint(canvas.getContext("2d"), width, height, null, footerOnly, true);
+    return canvas;
+  };
+  drawExportTimestampOnCanvas = function (ctx, canvas, entry) {
+    paint(ctx, canvas.width, canvas.height, entry, false, false);
+  };
+})();
+
+</script>
+<script id="nw-export-panel-script">
+// Export-only presentation. Leave all range, layer and map state in the
+// existing controllers. Use the selected frame list for the output count.
+document.addEventListener("DOMContentLoaded", () => {
+  "use strict";
+  const byId = id => document.getElementById(id);
+  const modal = byId("downloadModal");
+  if (!modal || !byId("exportViewControl")) return;
+  const find = selector => modal.querySelector(selector);
+  const create = (tag, cls, text) => {
+    const el = document.createElement(tag);
+    el.className = cls;
+    if (text) el.textContent = text;
+    return el;
+  };
+  const icons = {
+    map: "m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16",
+    cube: "m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10",
+    film: "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm5 4.5 5 3.5-5 3.5z",
+    image: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM3 17l5-5 4 4 4-5 5 6M9 8a1 1 0 1 1-2 0 1 1 0 0 1 2 0",
+    next: "M4 12h16m-7-7 7 7-7 7",
+    back: "M20 12H4m7-7-7 7 7 7",
+    download: "M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5",
+    reset: "M4 5v6h6M4.5 11A8 8 0 1 1 6 17",
+    expand: "M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5",
+    shrink: "M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5"
+  };
+  function icon(name) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg","svg");
+    svg.setAttribute("aria-hidden","true");
+    svg.setAttribute("viewBox","0 0 24 24");
+    svg.setAttribute("class","export-symbol export-" + name);
+    const path = document.createElementNS(svg.namespaceURI, "path");
+    path.setAttribute("d",icons[name]);
+    svg.append(path);
+    return svg;
+  }
+  byId("downloadResetBtn").prepend(icon("reset"));
+  byId("downloadBtn").append(icon("next"));
+  byId("downloadBtn").prepend(icon("download"));
+  byId("exportReviewBackBtn").prepend(icon("back"));
+  const nameGroup = (id,label) => {
+    const control = byId(id);
+    const wrapper = control.parentElement;
+    const field = create("div", "export-field-name", label);
+    if (wrapper.classList.contains("download-field")) {
+      for (const n of [...wrapper.childNodes]) if (n.nodeType === 3) n.remove();
+      wrapper.prepend(field);
+    } else {
+      const block = create("div", "export-perspective-field download-field");
+      control.before(block);
+      block.append(field,control);
+    }
+  };
+  nameGroup("exportViewControl","Map View");
+  nameGroup("downloadFormatControl","File Format");
+  nameGroup("downloadAspectControl","Layout");
+  nameGroup("downloadIntervalControl","Frame Interval");
+  nameGroup("downloadSpeedControl","Playback Speed");
+  nameGroup("downloadExtentControl","Map Area");
+  for (const [id, text, glyph] of [
+    ["exportView2dBtn","2D Map","map"],["exportView3dBtn","3D View","cube"],
+    ["exportFormatGifBtn","Animated GIF","film"],["exportFormatPngBtn","PNG","image"]
+  ]) {
+    const el = byId(id);
+    el.textContent = text;
+    el.prepend(icon(glyph));
+  }
+  for (const [id,text] of [
+    ["exportAspectLandscapeBtn","Wide 16:9"],["exportAspectPortraitBtn","Story 9:16"],
+    ["exportAspectSquareBtn","Square 1:1"],["exportIntervalDailyBtn","Daily Max"],
+    ["exportAspectViewportBtn","Map View"],["exportExtentTownBtn","Whole Town"],
+    ["exportExtentCurrentBtn","Current View"],["exportIntervalQuarterBtn","15-Min"]
+  ]) byId(id).textContent = text;
+  const timeFields = [...modal.querySelectorAll(".export-simple-datetime-field")];
+  for (const [index, field] of timeFields.entries()) {
+    const title = field.querySelector(":scope > span");
+    const trigger = field.querySelector(".nww-time-trigger");
+    const level = create("span","export-level");
+    const caption = create("div","export-date-heading");
+    title.before(caption);
+    caption.append(title,level);
+    const refresh = () => {
+      const chosen = trigger?.querySelector("span");
+      if (chosen?.textContent.endsWith(" ▾")) chosen.textContent = chosen.textContent.slice(0,-2);
+      const value = trigger?.querySelector("small")?.textContent || "";
+      level.textContent = value;
+      level.dataset.severity = trigger?.dataset.severity || "";
+      title.textContent = (index ? "End" : "Start") + (currentDataMode === "return-interval" ? "" : " (ET)");
+    };
+    if (trigger) new MutationObserver(refresh).observe(trigger, {childList:true,attributes:true,attributeFilter:["data-severity"]});
+    refresh();
+    document.addEventListener("nww:modalchange", () => { if (!modal.hidden) refresh(); });
+  }
+
+  const area = find(".export-preview-area");
+  const hint = create("span","export-pan-hint","Drag to reposition");
+  const controls = find(".export-preview-zoom");
+  const enlarge = create("button","export-enlarge");
+  enlarge.type = "button";
+  enlarge.id = "exportExpandBtn";
+  enlarge.append(icon("expand"),icon("shrink"));
+  const frame = byId("exportPreviewCanvas");
+  area.prepend(controls,hint);
+  byId("downloadModalCloseBtn").before(enlarge);
+  function expand(on) {
+    modal.toggleAttribute("data-expanded",on);
+    const text = on ? "Return to export settings" : "Enlarge preview";
+    enlarge.title = text;
+    enlarge.setAttribute("aria-label",text);
+    enlarge.setAttribute("aria-expanded",String(on));
+    if (!modal.hidden) enlarge.focus({preventScroll:true});
+    if (on && frame.querySelector("canvas")) updateDownloadSummary();
+  }
+  expand(false);
+  enlarge.addEventListener("click", () => expand(!modal.hasAttribute("data-expanded")));
+  window.addEventListener("keydown", e => {
+    if (e.key !== "Escape" || !modal.hasAttribute("data-expanded")) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    expand(false);
+  }, true);
+  new MutationObserver(() => {
+    if (modal.hidden && modal.hasAttribute("data-expanded")) expand(false);
+  }).observe(modal,{attributes:true,attributeFilter:["hidden"]});
+  const output = create("div","export-spec");
+  output.setAttribute("aria-live","polite");
+  const total = create("span","export-frames");
+  const playback = create("span","export-playback");
+  output.append(total,playback);
+  const actions = find(".download-actions");
+  actions.prepend(output);
+
+  function spec(count) {
+    output.hidden = !count;
+    if (!count) return;
+    const png = getDownloadFormatValue() === "png";
+    const seconds = count * getGifFrameDelayMs() / 1000;
+    const duration = seconds >= 60 ? Math.floor(seconds/60) + " min" +
+      (seconds%60 ? " " + seconds%60 + " sec" : "") : seconds + " sec";
+    total.textContent = count + (count === 1 ? " frame" : " frames");
+    playback.textContent = png ? (count > 1 ? "ZIP of PNG files" : "Single PNG") : duration + " animation";
+  }
+  const getFrames = getDownloadFrameItems;
+  getDownloadFrameItems = function (...args) {
+    const frames = getFrames(...args);
+    if (!modal.hidden && !args.length) spec(frames.length);
+    return frames;
+  };
+  const preview = byId("exportPreview");
+  new MutationObserver(() => {
+    if (preview.dataset.state === "empty") spec(0);
+  }).observe(preview,{attributes:true,attributeFilter:["data-state"]});
+
+  // Start the logo fetch alongside tile loading, only on export intent.
+  let warmup;
+  const warm = () => {
+    if (!warmup && !exportInProgress) warmup = waitForExportChromeReady().catch(() => { warmup = null; });
+  };
+  const launch = byId("openDownloadModalBtn");
+  launch.addEventListener("pointerenter",warm,{passive:true});
+  launch.addEventListener("focus",warm);
+  launch.addEventListener("click",warm,true);
+}, {once:true});
+
 </script>
 </body>
 </html>
