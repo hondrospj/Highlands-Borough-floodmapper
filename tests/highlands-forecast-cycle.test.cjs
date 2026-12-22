@@ -1,11 +1,24 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { selectForecast, validateForecastWindow } = require("../tools/highlands_hydraulics/forecast_source.cjs");
+const { needsRefresh } = require("../tools/highlands_hydraulics/check_published_cycle.cjs");
 const { config } = require("../tools/app/town-profile.json");
 
 const hour = 3600000;
 const midnight = Date.parse("2026-12-22T00:00:00Z");
 const iso = offset => new Date(midnight + offset * hour).toISOString();
+
+test("catch-up only renders when the source cycle is newer than the public map", () => {
+  const gauge = { stationId: "8531804", usgsGaugeId: "01407600" };
+  const source = {...gauge, sourceCycleUtc: iso(6)};
+  assert.equal(needsRefresh(source, {...gauge, sourceCycleUtc: iso(0), issuedUtc: iso(12)}), true);
+  assert.equal(needsRefresh(source, {...gauge, petssCycleUtc: iso(0)}), true);
+  assert.equal(needsRefresh(source, {...gauge, petssCycleUtc: iso(6)}), false);
+  assert.equal(needsRefresh(source, {...source}), false);
+  assert.equal(needsRefresh(source, {...gauge, sourceCycleUtc: iso(12)}), false);
+  assert.throws(() => needsRefresh(source, gauge), /invalid model cycle/);
+  assert.throws(() => needsRefresh(source, {...source, stationId: "8531680"}), /different gauges/);
+});
 
 function fixture(offset, geps) {
   const model_time_utc = iso(offset);

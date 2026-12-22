@@ -1,0 +1,45 @@
+name: Check Highlands for late V41 cycles
+on:
+  schedule:
+    # Allow time for the statewide retry and the normal 02:25 UTC + 6h builds.
+    - cron: "40 3,9,15,21 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: highlands-late-cycle
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      rebuild: ${{ steps.compare.outputs.rebuild }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tools/app/town-profile.json
+            /tools/highlands_hydraulics/forecast_source.cjs
+            /tools/highlands_hydraulics/check_published_cycle.cjs
+            /tests/highlands-forecast-cycle.test.cjs
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test tests/highlands-forecast-cycle.test.cjs
+      - id: compare
+        run: node tools/highlands_hydraulics/check_published_cycle.cjs
+  refresh-pages:
+    needs: check
+    if: needs.check.outputs.rebuild == 'true'
+    uses: ./.github/workflows/highlands-forecast-pages.yml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
