@@ -1571,10 +1571,11 @@ function detectSeriesResolutionMinutes(entries = []) {
       if (!match) return [];
       const [, y, m, d, hh, mm] = match;
       const targetLocalMs = Date.UTC(Number(y), Number(m) - 1, Number(d), Number(hh), Number(mm));
-      // New York uses UTC-4/UTC-5 throughout the supported gauge archive.
-      // Round-trip both offsets: spring-forward has no candidate and fall-back
-      // has two distinct instants, in chronological order.
-      return [4, 5].map(offset => new Date(targetLocalMs + offset * 60 * 60 * 1000)).filter(date => {
+      // Early storm crests may precede standard time. Allow New York local
+      // mean time (04:56:02 west of UTC) only when the zone round-trips it.
+      // Folds retain both instants and spring-forward gaps retain neither.
+      const secondsWest = Number(y) <= 1883 ? [14400, 17762, 18000] : [14400, 18000];
+      return secondsWest.map(seconds => new Date(targetLocalMs + seconds * 1000)).filter(date => {
         const parts = getNyParts(date);
         return parts && parts.year === y && parts.month === m && parts.day === d &&
           Number(parts.hour24) === Number(hh) && parts.minute === mm;
