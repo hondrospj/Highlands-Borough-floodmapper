@@ -7,7 +7,7 @@
   "datum": "NAVD88",
   "timeZone": "America/New_York",
   "method": "hourly_max_operational_record_incremental_v3",
-  "lastProcessedISO": "2026-12-22T14:00:00Z",
+  "lastProcessedISO": "2026-12-22T20:00:00Z",
   "archiveStartDate": "2007-10-01",
   "archiveEndDate": "2026-12-22",
   "navd88OffsetFromMllwFt": -2.13,
@@ -1386135,11 +1386135,56 @@
           "displayTimeEST": "2026-12-22T09:00",
           "navd88StageFt": 1.14,
           "mllwStageFt": 3.27
+        },
+        {
+          "hourIndex": 10,
+          "timeUtc": "2026-12-22T15:00:00Z",
+          "timeLocal": "2026-12-22T10:00",
+          "timeEST": "2026-12-22T10:00",
+          "displayTimeEST": "2026-12-22T10:00",
+          "navd88StageFt": 0.27,
+          "mllwStageFt": 2.4
+        },
+        {
+          "hourIndex": 11,
+          "timeUtc": "2026-12-22T16:00:00Z",
+          "timeLocal": "2026-12-22T11:00",
+          "timeEST": "2026-12-22T11:00",
+          "displayTimeEST": "2026-12-22T11:00",
+          "navd88StageFt": -0.56,
+          "mllwStageFt": 1.57
+        },
+        {
+          "hourIndex": 12,
+          "timeUtc": "2026-12-22T17:00:00Z",
+          "timeLocal": "2026-12-22T12:00",
+          "timeEST": "2026-12-22T12:00",
+          "displayTimeEST": "2026-12-22T12:00",
+          "navd88StageFt": -1.24,
+          "mllwStageFt": 0.89
+        },
+        {
+          "hourIndex": 13,
+          "timeUtc": "2026-12-22T18:00:00Z",
+          "timeLocal": "2026-12-22T13:00",
+          "timeEST": "2026-12-22T13:00",
+          "displayTimeEST": "2026-12-22T13:00",
+          "navd88StageFt": -1.6,
+          "mllwStageFt": 0.53
+        },
+        {
+          "hourIndex": 14,
+          "timeUtc": "2026-12-22T19:00:00Z",
+          "timeLocal": "2026-12-22T14:00",
+          "timeEST": "2026-12-22T14:00",
+          "displayTimeEST": "2026-12-22T14:00",
+          "navd88StageFt": -1.42,
+          "mllwStageFt": 0.71
         }
       ]
     }
   ],
-  "fullArchiveBuiltISO": "2026-12-22T14:29:14Z",
-  "sourceUrlTemplate": "https://waterservices.usgs.gov/nwis/iv/?format=json&sites=01407600&parameterCd=72279&startDT=2026-12-22T05%3A00%3A00Z&endDT=2026-12-22T14%3A00%3A00Z&siteStatus=all",
-  "lastIncrementalUpdateISO": "2026-12-22T14:00:00Z"
+  "fullArchiveBuiltISO": "2026-12-22T20:28:48Z",
+  "sourceUrlTemplate": "https://waterservices.usgs.gov/nwis/iv/?format=json&sites=01407600&parameterCd=72279&startDT=2026-12-22T05%3A00%3A00Z&endDT=2026-12-22T20%3A00%3A00Z&siteStatus=all",
+  "lastIncrementalUpdateISO": "2026-12-22T20:00:00Z"
 }
