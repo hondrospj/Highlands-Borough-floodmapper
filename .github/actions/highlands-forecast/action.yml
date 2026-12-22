@@ -6,6 +6,9 @@ runs:
     - uses: actions/setup-node@v4
       with:
         node-version: '24'
+    - name: Verify forecast cycle selection
+      shell: bash
+      run: node --test tests/highlands-forecast-cycle.test.cjs
     - name: Install offline raster encoders
       shell: bash
       run: npm ci --prefix tools/highlands_hydraulics --no-audit --no-fund

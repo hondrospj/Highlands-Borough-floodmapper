@@ -151,7 +151,9 @@ async function selectForecast(config, fallback, fetcher = fetch) {
       const baseline = toTownForecast(feed, now);
       if (canLoadGeps20(feed, now)) {
         try {
-          return toTownForecast(await getJson(geps20Url, 4500), Date.now(), true);
+          const blend = toTownForecast(await getJson(geps20Url, 4500), Date.now(), true);
+          // GEPS runs twice daily. Compare model cycles, not file generation or map start times.
+          return Date.parse(blend.sourceCycleUtc) >= Date.parse(baseline.sourceCycleUtc) ? blend : baseline;
         } catch {
           return baseline;
         }
