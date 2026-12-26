@@ -1,5 +1,4 @@
 import {loadMapperTestSource} from './mapper_test_source.mjs';
-import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 const {source: after} = await loadMapperTestSource();
@@ -51,5 +50,5 @@ for(const compact of [false,true]){
  assert.equal(h.conversions(), 2);
  checks.push('depth and flood stages keep separate palette entries');
 }
-const result={repository:'hondrospj/Highlands-Borough-floodmapper',passed:true,checks};
+const result={module:'assets/fleet/app/hydraulic-catalog.js',passed:true,checks};
 console.log(JSON.stringify(result,null,2));

@@ -1,9 +1,8 @@
 import {loadMapperTestSource} from './mapper_test_source.mjs';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import vm from 'node:vm';
 
-const {source: html} = await loadMapperTestSource();
+const {source: html} = await loadMapperTestSource(process.env.EXPORT_TEST_SOURCE);
 const extract = name => {
   const match = html.match(new RegExp(`(?:async )?function ${name}\\([^]*?\\n    }`));
   assert.ok(match, `Missing ${name}`);

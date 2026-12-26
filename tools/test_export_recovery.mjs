@@ -1,9 +1,8 @@
 import {loadMapperTestSource} from './mapper_test_source.mjs';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import vm from 'node:vm';
 
-const {source: source} = await loadMapperTestSource();
+const {source, scripts} = await loadMapperTestSource(process.env.EXPORT_TEST_SOURCE);
 const rasterReadinessSource = source;
 function extract(name) {
   const testedSource = name === 'waitForExportRasterLayerReady' ? rasterReadinessSource : source;
@@ -86,8 +85,16 @@ for (const scalable of [false, true]) for (const [beforeZoom, fittedZoom] of [[9
 // the fitted camera and current preference make road labels visible.
 {
   let enabled = false, zoom = 12, mounts = 0, opacity = null, localEnabled = null;
-  const pane = {style:{}, classList:{toggle:noop}};
-  const map = {createPane:noop, getPane:()=>pane, getZoom:()=>zoom};
+  const panes = new Map();
+  const map = {
+    createPane(name) {
+      const pane = {style:{}, classList:{toggle:noop}};
+      panes.set(name, pane);
+      return pane;
+    },
+    getPane: name => panes.get(name),
+    getZoom: () => zoom,
+  };
   const roadLayer = {
     addTo: target => {assert.equal(target, map); mounts++;},
     setOpacity: value => {opacity = value;},
@@ -100,12 +107,16 @@ for (const scalable of [false, true]) for (const [beforeZoom, fittedZoom] of [[9
     createRoadLabelLayer:()=>roadLayer,
     updateExportSatelliteLayer:noop, updateExportBuildingsLayer:noop, hasValidExportBoundaryGeometry:()=>false,
     fitExportMapToSelectedExtent:noop, exportUsesScalableRoadLabels:()=>true,
-    document:{body:{}, getElementById:()=>({classList:{contains:()=>enabled}})},
+    document:{body:{}, documentElement:{style:{setProperty:noop}}, getElementById:()=>({classList:{contains:()=>enabled}})},
     window:{NORTH_WILDWOOD_EXPORT_ROADS:{redraw:(_, options)=>{localEnabled = options.enabled;}}},
     getComputedStyle:()=>({fontFamily:'Inter'}), getExportAspectConfig:()=>({width:1080,height:1080}),
     getDownloadExtentValue:()=> 'town',
   });
   assert.equal(ctx.ensureExportMap(), map);
+  assert.equal(ctx.ensureExportMap(), map);
+  const z = name => Number(map.getPane(name).style.zIndex);
+  assert.ok(z('basemapColorPane') < z('satellitePane') && z('satellitePane') < z('floodPane'),
+    'Modeled inundation is visible over either basemap');
   assert.equal(mounts, 0, 'A cold map must not mount a disabled road renderer');
   vm.runInContext(extract('mountExportRoadLayer'), ctx);
   vm.runInContext(extract('updateExportRoadLayerAppearance'), ctx);
@@ -458,6 +469,7 @@ fallback.useExportFallbackBasemap(pendingVector);
 assert.equal(fallbackCount,1,'Late errors from the abandoned vector layer must not replace the fallback');
 
 const mapReady = context('waitForExportMapReady', {
+  throwIfExportCancelled:noop,
   exportUsesScalableRoadLabels:()=>false,
   exportMap:{invalidateSize:noop},exportBasemapColorLayer:pendingVector,
   exportRoadsLayer:null,exportSatelliteLayer:null,exportBuildingsLayer:null,
@@ -509,3 +521,146 @@ assert.equal(clone.isOutsideExportStage(element('STYLE')),false);
 assert.equal(clone.isOutsideExportStage(element('LINK')),false);
 assert.equal(clone.isOutsideExportStage({parentElement:{},tagName:'DIV'}),false);
 console.log('PASS export recovery: interrupted captures, fitted-camera road visibility, owned ready-frame/image reuse, affine/axis/source/physics/class identity, opacity and detached re-add, changed/pending/failed frame rejection, unchanged20s deadline and cancellation, missing images, vector/raster readiness, safe fallback, worker retry and inline logos.');
+
+// The raster backup remains usable when a street-map service, the second GL
+// renderer or all WebGL contexts are unavailable. Keep municipal road labels.
+{
+  let local = true, renderer = false, mounted = 0;
+  const redraws=[];
+  const labels={load:async()=>[],hasLocalNames:()=>local,getAttribution:()=> 'NJOGIS',
+    redraw:(_,opts)=>redraws.push(opts)};
+  const base={_url:'aerial'};
+  const scene=context('prepareExportRoadNames',{
+    window:{NORTH_WILDWOOD_EXPORT_ROADS:labels},
+    document:{getElementById:()=>({classList:{contains:()=>true}})},
+    exportMap:{getZoom:()=>17,getPane:()=>({classList:{toggle:noop}})},
+    exportRoadsLayer:null,exportBasemapColorLayer:base,ROAD_LABEL_ZOOM:10,
+    getComputedStyle:()=>({fontFamily:'Inter'}),getExportAspectConfig:()=>({width:1080,height:1080}),
+    getDownloadExtentValue:()=>'town',awaitRasterRequest:promise=>promise,throwIfExportCancelled:noop,
+    hasRoadLabelRenderer:()=>renderer, mountExportRoadLayer(){mounted++;},
+    exportUsesScalableRoadLabels:()=>false,
+  });
+  vm.runInContext(extract('updateExportRoadLayerAppearance'),scene);
+  await scene.prepareExportRoadNames(true);
+  scene.updateExportRoadLayerAppearance();
+  assert.equal(mounted,0);
+  assert.equal(redraws.length,1);
+  assert(redraws[0].enabled);
+  assert.equal(redraws[0].unit,1);
+  local=false;
+  await assert.rejects(scene.prepareExportRoadNames(true),{name:'RoadLabelRendererUnavailableError'});
+  renderer=true;
+  await scene.prepareExportRoadNames(true);
+  scene.exportBasemapColorLayer={};
+  scene.exportRoadsLayer={};
+  scene.AbortController=AbortController;
+  scene.exportScalableRoadLabelsEnabled=()=>true;
+  scene.isExportCancelledError=e=>e.name==='AbortError';
+  let updates=0;
+  scene.updateExportRoadLayerAppearance=()=>updates++;
+  scene.window.ShorelyRoadLabels={async whenReady(){throw Error('No service');}};
+  vm.runInContext(extract('waitForExportRoadLabelsReady'),scene);
+  await assert.rejects(scene.waitForExportRoadLabelsReady(),/No service/);
+  local=true;
+  await scene.waitForExportRoadLabelsReady();
+  assert.equal(updates,1);
+  assert.equal(scene.exportRoadsLayer._skipExportShields,true);
+  await scene.prepareExportRoadNames(true);
+  assert.equal(scene.exportRoadsLayer._skipExportShields,false);
+  scene.window.ShorelyRoadLabels.whenReady=async()=>{throw Object.assign(Error('cancelled'),{name:'AbortError'});};
+  await assert.rejects(scene.waitForExportRoadLabelsReady(),{name:'AbortError'});
+  assert.equal(updates,1);
+}
+
+// A loaded() map may contain failed tiles after panning or resizing. Avoid
+// sending a file with missing map data or an unexpected change of background.
+{
+  const hooks=[];
+  const layer={_createMaplibreLayer:noop,_maplibreGL:{_glMap:{
+    loaded:()=>true,areTilesLoaded:()=>true,triggerRepaint:noop,
+    on:(event,fn)=>{assert.equal(event,'error');hooks.push(fn);}
+  }}};
+  const ctx=context('waitForExportVectorLayerReady',{
+    throwIfExportCancelled:noop,wait:async()=>{},requestAnimationFrame:fn=>fn()
+  });
+  await ctx.waitForExportVectorLayerReady(layer);
+  hooks[0]({tile:{},error:{name:'AbortError'}});
+  await ctx.waitForExportVectorLayerReady(layer);
+  assert.equal(hooks.length,1,'Do not accumulate render listeners');
+  hooks[0]({tile:{},error:Error('503')});
+  await assert.rejects(ctx.waitForExportVectorLayerReady(layer),/tile could not load/);
+  const fallback={_url:'aerial'};
+  Object.assign(ctx,{
+    exportMap:{_reviewedBasemap:layer,invalidateSize:noop},
+    exportBasemapColorLayer:layer,exportUsesScalableRoadLabels:()=>false,
+    exportRoadsLayer:null,exportSatelliteLayer:null,exportBuildingsLayer:null,
+    isExportCancelledError:()=>false,
+    useExportFallbackBasemap(){ctx.exportBasemapColorLayer=fallback;},
+    waitForExportRasterLayerReady:async l=>assert.equal(l,fallback),
+  });
+  vm.runInContext(extract('waitForExportMapReady'),ctx);
+  await assert.rejects(ctx.waitForExportMapReady(),{name:'ExportBasemapChangedError'});
+  ctx.exportMap._reviewedBasemap=fallback;
+  await ctx.waitForExportMapReady();
+}
+
+// One refused road-label context must not disable the working base map.
+// Retrying on the same layer must restore the original disposal hook.
+{
+  const library=scripts.find(s=>s.filename.endsWith('/road-labels.js'));
+  assert(library);
+  let refused=true,closed=0;
+  const listeners=new Map(), active=new Set();
+  const gl={on:noop,loaded:()=>true,areTilesLoaded:()=>true,triggerRepaint:noop};
+  const child={onRemove(){closed++;},getMaplibreMap(){return this._glMap;}};
+  const map={hasLayer:l=>active.has(l),removeLayer(l){l.onRemove(this);active.delete(l);}};
+  const provider={
+    options:{pane:'roadsPane'},_maplibreGL:child,_ready:false,
+    once(event,fn){listeners.set(event,fn);},on(event,fn){listeners.set(event,fn);},
+    off(event){listeners.delete(event);},fire(event,args){listeners.get(event)?.(args);},
+    _asyncAdd(){active.add(child);if(refused)throw Error('Failed to initialize WebGL');child._glMap=gl;this._roadStyled=true;}
+  };
+  const test=context('guardVectorRenderer',{
+    window:{L:{esri:{Vector:{vectorTileLayer:()=>provider}}},requestAnimationFrame:fn=>fn(),setTimeout},
+    basemapColorLayer:{},vectorRendererUnavailable:false,hasRoadLabelRenderer:()=>true,
+  });
+  vm.runInContext(library.code,test);
+  vm.runInContext(extract('createRoadLabelLayer'),test);
+  const layer=test.createRoadLabelLayer('test',{minZoom:0});
+  active.add(layer);
+  layer.onAdd(map);
+  layer._ready=true;layer.fire('ready');
+  assert.match(layer._roadError.message,/WebGL/);
+  assert(!test.vectorRendererUnavailable);
+  assert(!active.has(child));
+  await assert.rejects(layer.whenReady({timeoutMs:200}),/could not load/);
+  refused=false;
+  await layer.whenReady({retry:true,timeoutMs:200});
+  assert(layer._roadReady);
+  assert(active.has(child));
+  assert.equal(closed,0);
+  map.removeLayer(layer);
+  assert.equal(closed,1);
+}
+console.log('PASS local road fallback, renderer retry, cancellation and safe print-resolution tile recovery.');
+
+// Opening a fresh selection must clear stale warnings before the user
+// presses Continue. Preserving a selection for review keeps its status.
+{
+  const preview=scripts.find(s=>s.filename.endsWith('/export-preview.js'));
+  assert(preview);
+  const notices=[];
+  const ctx=vm.createContext({
+    document:{getElementById:()=>null,readyState:'loading',addEventListener:noop},
+    window:{},setTimeout,clearTimeout,currentDataMode:'forecast',exportInProgress:false,
+    isDownloadModalOpen:()=>false,updateDownloadSummary:noop,updateExportSegmentedUI:noop,
+    setDownloadModalOpen:noop,downloadCurrentSelection:noop,
+    setDownloadStatus:s=>notices.push(s),
+  });
+  vm.runInContext(preview.code,ctx);
+  ctx.setDownloadModalOpen(true);
+  assert.deepEqual(notices,['']);
+  ctx.setDownloadModalOpen(true,{preserveRange:true,preserveReview:true});
+  assert.deepEqual(notices,['']);
+}
+console.log('PASS new export clears prior messages before the first pointer interaction.');

@@ -1,3 +1,4 @@
+import {loadMapperTestSource} from './mapper_test_source.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -5,10 +6,10 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const {source: html} = await loadMapperTestSource();
 let compiled = 0;
 for (const match of html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/gi)) {
-  if (/\bsrc\s*=|application\/ld\+json/.test(match[1])) continue;
+  if (/\bsrc\s*=|application\/(?:ld\+)?json/.test(match[1])) continue;
   new vm.Script(match[2], { filename: `index.html:inline-${++compiled}` });
 }
 assert.ok(compiled > 0);
@@ -26,7 +27,8 @@ function extract(name, source = html) {
 }
 
 const context = vm.createContext({
-  currentDataMode: 'forecast',
+  currentDataMode: 'forecast', currentFloodLayer: null,
+  TOWN_CONFIG: JSON.parse(html.match(/^TOWN_CONFIG = (\{[\s\S]*?^\});/m)?.[1] || html.match(/<template id="floodmapperTownData">([\s\S]*?)<\/template>/)[1]),
   getSelectedStageNavd88: () => 0.5,
   getNsiFirstOccupiedFloorNavd88: p => p.modeledFirstFloorNavd88Ft,
   escapeTownAddressHtml: value => value,
@@ -54,14 +56,19 @@ if (html.includes('function v11PopupHtml(')) {
     assert.ok(context.v11PopupHtml(depth, 'ready').includes(`>${text}</div>`));
   }
   assert.ok(context.v11PopupHtml(0.5, 'loading').includes('>…</div>'));
-  assert.equal(context.v11PopupHtml(0.5, 'approximate'), context.v11PopupHtml(0.5, 'ready'));
+  assert.ok(context.v11PopupHtml(0.5, 'approximate').includes('Depth estimated from the displayed map class.'));
 } else {
   const isV2 = html.includes('function formatDepthQueryValue(');
   if (isV2) load('formatDepthQueryValue');
   load('getDepthQueryPopupHeading');
+  load('buildDepthQueryValueHtml');
+  const valueText = markup => markup.match(/class="depth-query-value">([\s\S]*?)<\/div>/)[1].replace(/<[^>]*>/g, '');
+  context.window = {crestPointDepthTitle: () => 'Depth forecast'};
+  load('buildPointDepthActionHtml');
   load('buildDepthQueryPopupHtml');
+  assert.match(context.buildDepthQueryPopupHtml(0.5),/class="point-forecast-action"[^>]*>Depth forecast/);
   for (const [depth, text] of [[0, '0 in'], [0.5, '6 in'], [1, '1.00 ft'], [null, 'N/A']]) {
-    assert.ok(context.buildDepthQueryPopupHtml(depth).includes(`>${text}</div>`));
+    assert.equal(valueText(context.buildDepthQueryPopupHtml(depth)),text);
   }
   if (isV2) {
     assert.equal(context.formatDepthQueryValue(0.1), '0–1.2 in');
@@ -70,6 +77,9 @@ if (html.includes('function v11PopupHtml(')) {
     for (const [stage, text] of [[0.5, '6 in above'], [-0.5, '6 in below'], [1, '1.0 ft above']]) {
       assert.ok(context.formatNsiImpactStatus({modeledFirstFloorNavd88Ft: 0}, stage).includes(text));
     }
+    context.verifiedFloorFeatures = new WeakSet();
+    load('normalizeStageValue');
+    load('finiteStructureNumber');
     load('buildHouseAlertPopup');
     const building = context.buildHouseAlertPopup({properties: {modeledFirstFloorNavd88Ft: 0, foundationHeightFt: 0.5}});
     assert.ok(building.includes('6 in above'));
@@ -78,36 +88,38 @@ if (html.includes('function v11PopupHtml(')) {
     // Execute the physics map-click path, including conversion from meters.
     let popup;
     Object.assign(context, {
+      persistentDepthQueryContext: null, mapQueryGeneration: 0, beginMapQuery: () => ++context.mapQueryGeneration,
+      lastRenderToken: 1, floodFrameState: 'ready',
       mapClickMode: 'depth', currentSeriesHours: [{}], currentHourIndex: 0,
       getPhysicsAssetForEntry: () => ({}),
       samplePhysicsDepth: async () => ({depthM: 0.1524, wet: true}),
       getActivePhysicsManifest: () => ({cycleId: 'test'}),
-      openPersistentFloodPopup: (_latlng, html) => { popup = html; },
+      openPersistentFloodPopup: (_latlng, html) => { popup = html; return {}; },
       toast: message => { throw new Error(message); }, console,
     });
     vm.runInContext('async ' + extract('handleDepthQueryClick'), context);
     await context.handleDepthQueryClick({latlng: {lat: 1, lng: 1}});
-    assert.ok(popup.includes('>6 in</div>'));
+    assert.equal(valueText(popup),'6 in');
     context.samplePhysicsDepth = async () => ({depthM: 0.3048, wet: true});
     await context.handleDepthQueryClick({latlng: {lat: 1, lng: 1}});
-    assert.ok(popup.includes('>1.00 ft</div>'));
+    assert.equal(valueText(popup),'1.00 ft');
     context.samplePhysicsDepth = async () => ({depthM: 0.6096, wet: true});
     await context.handleDepthQueryClick({latlng: {lat: 1, lng: 1}});
-    assert.ok(popup.includes('>2.00 ft</div>'));
+    assert.equal(valueText(popup),'2.00 ft');
   }
 }
 
-const assets = path.join(root, 'assets/3d');
-if (fs.existsSync(assets)) {
-  for (const name of fs.readdirSync(assets).filter(name => name.endsWith('.js'))) {
+const assets = path.join(root, 'assets/fleet');
+const controllers = ['mapper-export-3d.js'];
+assert.ok(html.includes('assets/fleet/mapper-export-3d.js?v='));
+for (const name of controllers) {
     const source = fs.readFileSync(path.join(assets, name), 'utf8');
     new vm.Script(source, {filename: name});
-    if (!source.includes('function buildBuildingPopupHtml(')) continue;
+    assert.ok(source.includes('function buildBuildingPopupHtml('));
     if (source.includes('function finiteBuildingNumber(')) load('finiteBuildingNumber', source);
     load('buildBuildingPopupHtml', source);
     const popup = context.buildBuildingPopupHtml({modeledFirstFloorNavd88Ft: 0, foundationHeightFt: 0.5});
     assert.ok(popup.includes('6 in above'), name);
     assert.ok(popup.includes('<strong>6 in</strong>'), name);
-  }
 }
 console.log(`Depth units passed; ${compiled} inline scripts compiled.`);

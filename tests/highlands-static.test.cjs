@@ -24,11 +24,13 @@ test("all supported tide levels have paired PNG/WebP overlays and a depth query 
     }
 });
 test("the generated page uses the static catalog and the published raster selector", () => {
-  const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+  const html = ["index.html","assets/fleet/site.js","assets/fleet/highlands-rasters.js","assets/fleet/runtime.js"]
+    .map(file => fs.readFileSync(path.join(root,file),"utf8")).join("\n");
   const hash = crypto.createHash("sha256").update(text).digest("hex").slice(0, 16);
   assert.ok(html.includes("assets/highlands-rasters/catalog.json?v=" + hash));
-  assert.ok(html.includes("assets/highlands-rasters.js?v="));
-  assert.ok(html.includes("assets/highlands-forecast/current.json"));
+  assert.ok(html.includes("assets/fleet/highlands-rasters.js?v="));
+  assert.ok(html.includes('new URL("assets/highlands-forecast/", url)'));
+  assert.ok(html.includes('new URL("current.json?v="+Math.floor(Date.now()/60000), base)'));
   assert.doesNotMatch(html,/bathtubUncertaintyToggle/);
   assert.doesNotMatch(
     html,

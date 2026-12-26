@@ -3,18 +3,19 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {localSite, loadMapper, drawerSection} from './local_site.mjs';
 const {chromium, webkit} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const repo = path.basename(root);
+const site = localSite(root);
+const {repo} = site;
 const engine = process.env.UI_BROWSER || 'chromium';
 const browser = await (engine === 'webkit' ? webkit : chromium).launch({headless:true,
-  ...(engine === 'chromium' ? {executablePath:process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']} : {})});
+  ...(engine === 'chromium' ? {executablePath:process.env.CHROME_PATH,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']} : {})});
 const results=[];
 const errors=[];
 const page = await browser.newPage({viewport:{width:1512,height:945}});
 page.setDefaultTimeout(15000);
 page.on('pageerror', e=>errors.push(e.message));
-await page.route(`https://hondrospj.github.io/${repo}/`, route=>route.fulfill({contentType:'text/html',body:fs.readFileSync(path.join(root,'index.html'),'utf8')}));
 const state=async()=>page.evaluate(()=>({compact:document.body.classList.contains('mobile-optimized'),drawer:document.body.classList.contains('mobile-controls-open'),legend:document.body.classList.contains('mobile-legend-open'),active:document.activeElement?.id}));
 const settle=()=>page.waitForTimeout(450);
 async function resize(width,height){await page.setViewportSize({width,height});await settle();}
@@ -30,16 +31,20 @@ async function bounded(selector){
 }
 async function screenshot(name){if(process.env.UI_SCREENSHOTS){fs.mkdirSync(process.env.UI_SCREENSHOTS,{recursive:true});await page.screenshot({path:path.join(process.env.UI_SCREENSHOTS,name+'.png')});}}
 try{
-  await page.goto(`https://hondrospj.github.io/${repo}/`,{waitUntil:'domcontentloaded'});
-  await page.waitForFunction(()=>document.getElementById('mobileControlsToggle')&&typeof currentSeriesHours!=='undefined'&&currentSeriesHours.length);
-  await page.waitForTimeout(1500);
-  for(const [w,h,compact] of [[1512,945,false],[1024,560,false],[901,640,false],[900,640,true],[861,640,true],[390,844,true],[320,568,true],[844,390,true],[1512,945,false]]){
-    await resize(w,h);
+  await loadMapper(page, site);
+  for(const [w,h,compact] of [[1512,945,false],[1024,561,false],[1024,560,true],[901,640,false],[900,640,true],[861,640,true],[390,844,true],[320,568,true],[844,390,true],[1512,945,false]]){
+    await page.setViewportSize({width:w,height:h});
+    // Wait for the resize and media-query events even if map rendering is busy.
+    await page.waitForFunction(([width,height,expected])=>
+      innerWidth===width && innerHeight===height &&
+      document.body.classList.contains('mobile-optimized')===expected,
+      [w,h,compact],{timeout:5000});
     assert.equal((await state()).compact,compact, `Breakpoint ${w}x${h}`);
     await bounded('#hourSlider');
     await bounded('#playBtn');
     if(compact){
-      await bounded('#mobileControlsToggle');await bounded('#legendDock');
+      await bounded('#mobileControlsToggle');await bounded('#nwwMobileLegendToggle');
+      assert.equal(await page.locator('#nwwMobileLegendToggle').getAttribute('aria-expanded'),'false');
       await page.locator('#mobileControlsToggle').click();await settle();
       assert.equal((await state()).drawer,true);
       await page.locator('#mobileControlsClose').click();await settle();
@@ -60,17 +65,19 @@ try{
   }
   await screenshot('desktop');
   await resize(320,568);
-  await page.locator('#legendDock').click();await settle();
+  await page.locator('#nwwMobileLegendToggle').click();await settle();
   assert.equal((await state()).legend,true,'Depth key opens');
   await bounded('#legendDock');
+  assert.equal(await page.locator('#nwwMobileLegendToggle').getAttribute('aria-expanded'),'true');
   await screenshot('depth-key');
   await page.keyboard.press('Escape');assert.equal((await state()).legend,false);
-  await page.locator('#legendDock').focus();await page.keyboard.press('Enter');await settle();
+  await page.locator('#nwwMobileLegendToggle').focus();await page.keyboard.press('Enter');await settle();
   assert.equal((await state()).legend,true,'Depth key opens by keyboard');
   await page.keyboard.press('Escape');
   await page.locator('#mobileControlsToggle').click();await settle();
   await bounded('#mobileControlsClose');
   await screenshot('mobile-controls');
+  await drawerSection(page, 'tools');
   await page.locator('#openDownloadModalBtn').click();await settle();
   await bounded('#downloadModal .download-modal-card');
   await page.locator('#downloadBtn').focus();await page.keyboard.press('Tab');
@@ -79,29 +86,38 @@ try{
   await page.keyboard.press('Escape');await settle();
   assert.equal((await state()).drawer,true,'Escape closes export only');
   assert.equal((await state()).active,'openDownloadModalBtn','Export returns focus to opener');
+  await drawerSection(page, 'map');
   await page.locator('#datumHelpBtn').click();await settle();
   await bounded('#datumModal .datum-modal-card');
   await page.keyboard.press('Escape');await settle();
   assert.equal((await state()).drawer,true);assert.equal((await state()).active,'datumHelpBtn');
-  await page.locator('#observedDataBtn').click();await settle();
+  await drawerSection(page, 'forecast');
+  await page.locator('#observedDataBtn').click();
+  await page.waitForFunction(()=>currentDataMode==='observed' && currentViewType==='observed-day' && selectedObservedDate, null, {timeout:45000});
+  await page.locator('#observedCalendarOpenBtn').click();await settle();
+  assert.equal((await state()).drawer,false,'The calendar replaces the compact drawer');
+  await bounded('#observedCalendarModal .nww-calendar-dialog');
   await page.locator('#calendarTitleBtn').click();await settle();
   assert.equal(await page.locator('#calendarPopover').evaluate(e=>e.classList.contains('open')),true);
   await bounded('#calendarPopover');
   await screenshot('observed-calendar');
   await page.keyboard.press('Escape');await settle();
-  assert.equal((await state()).drawer,true);assert.equal((await state()).active,'calendarTitleBtn');
+  assert.equal(await page.locator('#calendarPopover').isVisible(),false);
+  assert.equal(await page.locator('#observedCalendarModal').isVisible(),true);
+  assert.equal((await state()).active,'calendarTitleBtn');
+  await page.keyboard.press('Escape');await settle();
+  assert.equal(await page.locator('#observedCalendarModal').isVisible(),false);
+  assert.equal((await state()).active,'mobileControlsToggle');
+  await page.locator('#mobileControlsToggle').click();await settle();
   await page.locator('#mobileControlsClose').click();await settle();
   assert.equal((await state()).drawer,false);
   await bounded('#hourSlider');
   results.push('legend click and keyboard; drawer; export focus and Escape; datum; observed calendar');
   // Fresh touch page catches differences hidden by desktop-initialized styles.
   const touch = await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
-  await touch.route(`https://hondrospj.github.io/${repo}/`,route=>route.fulfill({contentType:'text/html',body:fs.readFileSync(path.join(root,'index.html'),'utf8')}));
   touch.on('pageerror',e=>errors.push(e.message));
-  await touch.goto(`https://hondrospj.github.io/${repo}/`,{waitUntil:'domcontentloaded'});
-  await touch.waitForFunction(()=>document.getElementById('legendDock')?.dataset.mobileLegendWired === '1' && typeof currentSeriesHours !== 'undefined' && currentSeriesHours.length);
-  await touch.waitForTimeout(1500);
-  await touch.locator('#legendDock').tap();await touch.waitForTimeout(250);
+  await loadMapper(touch, site);
+  await touch.locator('#nwwMobileLegendToggle').tap();await touch.waitForTimeout(250);
   assert.equal(await touch.evaluate(()=>document.body.classList.contains('mobile-legend-open')),true);
   await touch.keyboard.press('Escape');
   await touch.locator('#playBtn').tap();
@@ -110,6 +126,12 @@ try{
   assert.equal(await touch.evaluate(()=>Boolean(playTimer)),false,'Touch pauses playback');
   await touch.locator('#mobileControlsToggle').tap();await touch.locator('#mobileControlsClose').tap();
   assert.equal(await touch.evaluate(()=>document.body.classList.contains('mobile-controls-open')),false);
+  for (const [width,compact] of [[1366,true],[1367,false],[390,true]]) {
+    await touch.setViewportSize({width,height:768});
+    await touch.waitForFunction(expected=>document.body.classList.contains('mobile-optimized')===expected,compact);
+    assert.equal(await touch.locator('#mobileControlsToggle').isVisible(),compact,`Touch breakpoint ${width}`);
+  }
+  results.push('touch legend, playback, drawer, tablet and desktop breakpoints');
   await touch.close();
   assert.deepEqual(errors,[]);
   console.log(JSON.stringify({repo,engine,passed:true,checks:results,errors}));

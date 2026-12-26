@@ -2,7 +2,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
-const roads = require("../assets/road-labels.js");
+const roads = require("../assets/fleet/road-labels.js");
 const symbol = (id, source, more={}) => ({id,type:"symbol","source-layer":source,layout:{"text-field":"{_name}","text-size":10,...more}});
 const fixture = () => ({version:8,sources:{esri:{type:"vector",tiles:["https://example.com/tile.pbf"]}},sprite:"provider/sprite",glyphs:"provider/{fontstack}/{range}.pbf",layers:[
  {id:"background",type:"background",paint:{"background-color":"red"}},
@@ -52,10 +52,16 @@ test("route shields retain provider sprites/numerals and take collision priority
  const out=roads.styleRoadLabels(fixture());
  assert(out.layers.slice(-2).every(l=>l.id.endsWith("shield")));
  for(const l of out.layers.filter(l=>l.id.endsWith("shield"))){
-  assert(l.layout["icon-image"].includes("{_len}"));assert.equal(l.layout["text-field"],"{_name}");
+  const icon=l.layout["icon-image"];
+  assert.equal(icon[0],"concat");
+  assert.match(icon[1],/shield\/$/);
+  assert.deepEqual(icon[2],["to-string",["round",["max",1,["min",7,["to-number",["get","_len"],1]]]]]);
+  assert.equal(l.layout["icon-text-fit"],"both");
+  assert(l.layout["icon-text-fit-padding"].every(v=>v>0&&Number.isFinite(v)));
+  assert.equal(l.layout["text-field"],"{_name}");
   assert.equal(l.layout["icon-optional"],false);assert.equal(l.layout["text-optional"],false);
   assert.equal(l.layout["icon-allow-overlap"],false);assert.equal(l.minzoom,8);
-  assert.equal(at(l.layout["icon-size"],13),2.4);assert.equal(at(l.layout["text-size"],13),20);
+  assert.equal(l.layout["icon-size"],1);assert.equal(at(l.layout["text-size"],13),20);
  }
 });
 test("export scale is applied once and repeated style passes are idempotent",()=>{
@@ -75,7 +81,7 @@ test("large export labels retain practical street-name spacing rather than a one
  const major=out.layers.find(l=>l.id.endsWith('primary name'));
  const shield=out.layers.find(l=>l.id.endsWith('primary shield'));
  assert.equal(at(local.layout['text-size'],14),40);assert.equal(at(major.layout['text-size'],14),40);
- assert.equal(at(shield.layout['text-size'],14),60);assert.equal(at(shield.layout['icon-size'],14),7.2);
+ assert.equal(at(shield.layout['text-size'],14),60);assert.equal(shield.layout['icon-size'],1);
  assert.equal(local.layout['symbol-spacing'],300);assert.equal(major.layout['symbol-spacing'],300);assert.equal(shield.layout['symbol-spacing'],1000);
  assert.equal(at(local.layout['text-padding'],19),6);assert.equal(shield.layout['icon-padding'],8);
  const live=roads.styleRoadLabels(fixture()).layers.find(l=>l.id.includes('residential'));

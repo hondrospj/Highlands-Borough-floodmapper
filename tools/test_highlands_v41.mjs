@@ -88,7 +88,8 @@ async function start({ mutate, now = issue + 8.5 * hour, outage = false, petss =
   if (data !== petss) {
     const initialization = Object.fromEntries(Object.keys(data.scenarioForecasts)
       .map(name => [name, {stationId: '8531680'}]));
-    const pack = {version:1,run:'a'.repeat(24),frames:{},forecast:data,initialization};
+    const pack = {version:1,run:'a'.repeat(24),frames:{},forecast:data,initialization,
+      ...config.overlays.worldFileRasterSize, queryWidth:768,queryHeight:1004};
     for(const scenario of ["mean","lowEnd","highEnd"]) for(let n=0;n<573;n++){
       const hash="e".repeat(24);
       pack.frames[scenario+"/"+((issue+hour)/1000+n*900)]={depth:hash,dynamic:hash,query:hash};
@@ -101,6 +102,16 @@ async function start({ mutate, now = issue + 8.5 * hour, outage = false, petss =
     const result = await window.floodmapperStartupForecast.request;
     assert.ifError(result.error);
     assert.equal(result.data.scenarioForecasts.mean.hours[0].highlandsForecastRun,pack.run);
+    const last=Object.keys(pack.frames).at(-1);
+    const expected=pack.frames[last];
+    delete pack.frames[last];
+    await assert.rejects(window.floodmapperLoadTownForecast(),/144/);
+    pack.frames[last]={...expected,query:'bad'};
+    await assert.rejects(window.floodmapperLoadTownForecast(),/Missing/);
+    pack.frames[last]=expected;
+    pack.width++;
+    await assert.rejects(window.floodmapperLoadTownForecast(),/incompatible/);
+    pack.width--;
   }
   return {ctx,data,petss,requests};
 }

@@ -11,7 +11,7 @@ const catalog = await readData('certified-first-floors.json');
 const projections = await readData('flood-projections.json');
 const structures = await readData('structures.geojson');
 const parcels = await readData('parcels.geojson');
-const runtime = await read('assets/mapper-ui/patches/raster-note/runtime-b254b05a9cd490cf.js');
+const runtime = await read('assets/fleet/runtime.js');
 const style = runtime.match(/function getNsiStructureImpactStyle\([^]*?(?=\n    function formatNsiImpactStatus)/)[0];
 assert.deepEqual(JSON.parse(embedded), catalog);
 assert.doesNotMatch(html, /highlandsCertificateInventoryLink/);
@@ -21,6 +21,7 @@ const historyPane = async () => {};
 const elements = { 'shorelysafe-verified-first-floors': { textContent: embedded } };
 let rendered;
 const context = vm.createContext({
+  verifiedFloorFeatures: new WeakSet(),
   document: { getElementById: id => elements[id] },
   fetchJson: async url => datasets.get(url),
   NSI_STRUCTURES_URL: 'structures',

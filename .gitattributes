@@ -1,0 +1,5 @@
+/assets/fleet/** -text
+/index.html text eol=lf
+/tools/app/index.template.html text eol=lf
+/tools/fleet/*.mjs text eol=lf
+/assets/mapper-ui/releases/** -text

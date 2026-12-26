@@ -1,9 +1,33 @@
 name: Highlands rendering stability
 on:
   push:
-    paths: ['index.html', 'assets/highlands-*.js', 'tools/test_highlands*.mjs', '.github/workflows/highlands-stability.yml']
+    paths:
+      - "index.html"
+      - "assets/fleet/**"
+      - "assets/fleet/*.js"
+      - "assets/highlands-*.js"
+      - "assets/mapper-ui/releases/**"
+      - "assets/observed-gauge-replay.js"
+      - "assets/observed-range-reader.js"
+      - "tools/fleet/release.json"
+      - "tools/highlands_hydraulics/forecast_source.cjs"
+      - "tools/mapper_test_source.mjs"
+      - "tools/test_highlands*.mjs"
+      - ".github/workflows/highlands-stability.yml"
   pull_request:
-    paths: ['index.html', 'assets/highlands-*.js', 'tools/test_highlands*.mjs', '.github/workflows/highlands-stability.yml']
+    paths:
+      - "index.html"
+      - "assets/fleet/**"
+      - "assets/fleet/*.js"
+      - "assets/highlands-*.js"
+      - "assets/mapper-ui/releases/**"
+      - "assets/observed-gauge-replay.js"
+      - "assets/observed-range-reader.js"
+      - "tools/fleet/release.json"
+      - "tools/highlands_hydraulics/forecast_source.cjs"
+      - "tools/mapper_test_source.mjs"
+      - "tools/test_highlands*.mjs"
+      - ".github/workflows/highlands-stability.yml"
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,11 +39,16 @@ jobs:
         with:
           sparse-checkout: |
             index.html
+            assets/**/*.js
+            assets/fleet/
+            assets/highlands-*.js
+            assets/mapper-ui/releases/
+            assets/observed-gauge-replay.js
+            assets/observed-range-reader.js
             forecast.json
+            tools/fleet/release.json
             tools/highlands_hydraulics/forecast_source.cjs
             tools/mapper_test_source.mjs
-            assets/mapper-ui/patches/raster-note/runtime-*.js
-            assets/highlands-*.js
             tools/test_highlands*.mjs
           sparse-checkout-cone-mode: false
           lfs: false

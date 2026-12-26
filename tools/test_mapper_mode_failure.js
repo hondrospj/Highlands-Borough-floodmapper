@@ -18,6 +18,14 @@ function context(functions,options={}){
    throw Error('observations offline');
   }
  };
+ Object.assign(c, {
+   getForecastSourceForNotice: () => null,
+   getForecastScenarioPercentileLabel: () => 'Ensemble mean',
+   getForecastFreshness: () => ({state: ''}),
+   loadTopTideEvent: async () => {},
+   showCompactObservedCalendar: async () => {},
+   renderTimelineDays() {}
+ });
  c.warmBackgroundData=ready;c.loadObserved=ready;
  c.loadForecast=async()=>{c.currentDataMode='forecast';c.currentViewType='forecast';c.currentSeriesHours=[{tag:'forecast'}];c.currentRawSeriesHours=c.currentSeriesHours;};
  c.loadReturnInterval=async()=>{c.currentDataMode='return-interval';c.currentViewType='return-interval';c.currentSeriesHours=[{tag:'modeled'}];c.currentRawSeriesHours=c.currentSeriesHours;};
@@ -66,8 +74,10 @@ async function runModeFunctions(functions,originalFunctions){
  for(const settlement of ['reject','resolve']){
   const later=context(functions);let resolveFetch,rejectFetch;
   const pendingFetch=new Promise((resolve,reject)=>{resolveFetch=resolve;rejectFetch=reject;});
-  Object.assign(later.c,{FORECAST_URL:'forecast.json',forecastData:null,fetchJson:()=>pendingFetch,
-   withFreshJsonUrl:x=>x,getObservedDayRecord:()=>null,ensureObservedArchiveForDate:async()=>{}});
+  Object.assign(later.c,{FORECAST_URL:'forecast.json',forecastData:null,
+   currentForecastScenario:'mean',physicsForecastManifests:{},physicsForecastApplies:()=>false,
+   fetchJson:()=>pendingFetch,
+   StoneHarborAtlas:{forecast:()=>pendingFetch},loadTownWaterForecast:()=>pendingFetch,withFreshJsonUrl:x=>x,getObservedDayRecord:()=>null,ensureObservedArchiveForDate:async()=>{}});
   vm.runInContext(functions.loadForecast+'\n'+functions.loadObservedDay,later.c);
   const startingToken=later.c.lastRenderToken,pending=later.c.loadForecast();
   await later.c.loadObservedDay('2026-10-20');
@@ -81,4 +91,11 @@ async function runModeFunctions(functions,originalFunctions){
  return {passed:true,mode_and_archive_cases:checks,avalon_safe_forecast_rollback:avalon,modern_archive_fetch:functions.loadObservedDay.includes('await ensureObservedArchiveForDate(dateStr);')};
 }
 module.exports={runModeFunctions,extract};
-if(require.main===module){const file=process.argv[2]||'index.html',source=fs.readFileSync(file,'utf8'),handler=source.includes('async function switchDataModeNow(mode)')?'switchDataModeNow':'switchDataMode';runModeFunctions({modeHandler:extract(source,handler),loadObservedDay:extract(source,'loadObservedDay'),loadForecast:extract(source,'loadForecast')}).then(r=>console.log(JSON.stringify(r))).catch(e=>{console.error(e);process.exitCode=1;});}
+if(require.main===module) (async()=>{
+  const {loadMapperTestSource}=await import('./mapper_test_source.mjs');
+  const {runtime:source}=await loadMapperTestSource(process.argv[2]);
+  const handler=source.includes('async function switchDataModeNow(mode)')?'switchDataModeNow':'switchDataMode';
+  const functions={modeHandler:extract(source,handler),loadObservedDay:extract(source,'loadObservedDay'),
+    loadForecast:extract(source,'loadForecast')};
+  console.log(JSON.stringify(await runModeFunctions(functions)));
+})().catch(e=>{console.error(e);process.exitCode=1;});
