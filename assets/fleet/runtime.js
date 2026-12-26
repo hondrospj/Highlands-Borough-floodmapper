@@ -6912,8 +6912,17 @@ function normalizeBoundaryRingsFromArcGIS(rings, sourceWkid = 3857) {
 
     function getExportBaseName(frameItems = []) {
       const mode = currentOverlayMode === "dynamic" ? "impact-thresholds" : "flood-depth";
-      const firstItem = Array.isArray(frameItems) ? frameItems[0] : null;
-      const sources = new Set(Array.isArray(frameItems) ? frameItems.map(item => item.mode).filter(Boolean) : []);
+      const items = Array.isArray(frameItems) ? frameItems : [];
+      const firstItem = items[0];
+      const sources = new Set(items.map(item => item.mode).filter(Boolean));
+      const scenario = items.find(item => item.mode === "forecast")?.entry?.exportForecastLabel;
+      const last = items.length - 1;
+      let range = "";
+      if (last > 0) {
+        range = "-" + getSafeFrameStamp(firstItem.entry, 0) + "-to-" + getSafeFrameStamp(items[last].entry, last);
+      } else if (last === 0 && getDownloadFormatValue() === "gif") {
+        range = "-" + getSafeFrameStamp(firstItem.entry, 0);
+      }
       const view = sources.has("forecast") && sources.has("observed") ? "observed-forecast"
         : firstItem?.mode === "forecast" ? "forecast"
         : firstItem?.mode === "observed"
@@ -6928,7 +6937,7 @@ function normalizeBoundaryRingsFromArcGIS(rings, sourceWkid = 3857) {
       const aspect = getDownloadAspectValue().replace(":", "x");
       const interval = getDownloadIntervalValue();
       const townSlug = TOWN_CONFIG?.exportSlug || TOWN_CONFIG?.site?.slug || TOWN_CONFIG?.site?.name || "flood-map";
-      return `${townSlug}-${view}-${mode}-${interval}-${aspect}`.replace(/[^a-z0-9\-]+/gi, "-").replace(/-+/g, "-").replace(/^-|-$/g, "").toLowerCase();
+      return `${townSlug}-${view}${scenario ? "-" + scenario : ""}-${mode}-${interval}-${aspect}${range}`.replace(/[^a-z0-9\-]+/gi, "-").replace(/-+/g, "-").replace(/^-|-$/g, "").toLowerCase();
     }
 
     function getSafeFrameStamp(entry, sequence) {
@@ -7177,6 +7186,9 @@ function normalizeBoundaryRingsFromArcGIS(rings, sourceWkid = 3857) {
         canonical = series[index];
       }
       const resolvedEntry = { ...entry };
+      // Freeze the scenario on the export copy. A mixed range also contains
+      // observed frames, which must never inherit the active forecast label.
+      if (sourceMode === "forecast") resolvedEntry.exportForecastLabel = getForecastScenarioLabel(entry.coastalScenario);
       for (const field of ["hydraulicPhase", "hydraulicPhaseCanonical", "hydraulicCrestIndex",
         "hydraulicCrestTimeUtc", "hydraulicCrestStageFt", "hydraulicElapsedMinutes"]) {
         resolvedEntry[field] = canonical?.[field];
@@ -10265,7 +10277,9 @@ function findClosestExportEntryForSlot(entries, slotMs, usedKeys = new Set(), to
         const blob = await canvasToBlob(canvas, "image/png");
         throwIfExportCancelled();
         const prefix = String(sequence + 1).padStart(digits, "0");
-        await zip.add(prefix + "-" + getSafeFrameStamp(entry, sequence) + ".png", blob);
+        const scenario = entry.exportForecastLabel
+          ? "-" + entry.exportForecastLabel.toLowerCase().replace(/[^a-z0-9]+/g, "-") : "";
+        await zip.add(prefix + "-" + getSafeFrameStamp(entry, sequence) + scenario + ".png", blob);
       }, 8, 96);
       throwIfExportCancelled();
       setDownloadStatus("Packaging PNG files...");

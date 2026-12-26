@@ -14,6 +14,7 @@ const scenarios = ['assets/town-features/return-intervals.json',
 assert(scenarios, 'Missing municipal return-interval series');
 const data = JSON.parse(fs.readFileSync(scenarios, 'utf8'));
 const ctx = vm.createContext({
+  TOWN_CONFIG:{exportSlug:'client-map'},getDownloadAspectValue:()=> '1:1',currentOverlayMode:'depth',
   Date, currentDataMode: 'return-interval', returnIntervalData: data,
   MINOR_FLOOD_FT: 3, MODERATE_FLOOD_FT: 4, MAJOR_FLOOD_FT: 6,
   selectedObservedDate: '', format: 'gif', minutes: 60,
@@ -26,10 +27,14 @@ const ctx = vm.createContext({
 const definitions = runtime.match(/const MONTH_NAMES = [^\n]+;[\s\S]*?const NY_PARTS_FORMATTER = [\s\S]*?\n    \}\);/);
 assert(definitions, 'Missing New York clock format');
 vm.runInContext(definitions[0], ctx);
+const labels = runtime.match(/const FORECAST_SCENARIOS = \{[\s\S]*?\n    \};/);
+assert(labels,'Missing forecast scenarios');
+vm.runInContext(labels[0],ctx);
 const limits = runtime.match(/const EXPORT_RANGE_MAX_HOURS = [\s\S]*?const EXPORT_INTERVALS = \{[\s\S]*?\n    \};/);
 assert(limits, 'Missing per-file export limits');
 vm.runInContext(limits[0],ctx);
 for (const name of [
+  'getForecastScenarioConfig','getForecastScenarioLabel','getExportBaseName',
   'getDownloadIntervalConfig','getDownloadFrameLimit','getForecastScenarioHours','getActiveForecastHours',
   'getForecastExportEntries','getCurrentForecastExportRange','getDownloadArchiveBounds','validateDownloadRangeForExport',
   'getObservedRangeExportEntries','getObservedExportDayIndex','getExportAvailabilityDayMap','getExportDayKeyFromDate',
@@ -206,6 +211,16 @@ for (const [cycle,total] of [
         assert.equal(ctx.validateDownloadRangeForExport().ok,true);
         const items=ctx.getDownloadFrameItems();
         assert(items.length<=limit);
+        const label={lowEnd:'Best Case',mean:'Likely',highEnd:'Worst Case'}[scenario];
+        assert(items.every(item=>item.entry.exportForecastLabel===label));
+        const stem=ctx.getExportBaseName(items);
+        assert(stem.includes('forecast-'+label.toLowerCase().replace(' ','-')+'-flood-depth-'));
+        const startStamp=ctx.getSafeFrameStamp(items[0].entry,0);
+        const endStamp=ctx.getSafeFrameStamp(items.at(-1).entry,items.length-1);
+        assert(stem.endsWith('-'+startStamp+'-to-'+endStamp));
+        if(!daily)assert.match(stem,/-\d{4}-\d\d-\d\dt\d\d-\d\d-\d\dz$/);
+        assert.notEqual(stem,ctx.getExportBaseName(items.slice(1)));
+        assert.equal(ctx.getExportBaseName(items.slice(0,1)).endsWith(startStamp),format==='gif');
         assert.equal(items.length,ctx.getDownloadRangeSummaryFrameCount(ctx.range));
         if(!daily)assert.equal(items.length,limit);
         const stamps=new Set();

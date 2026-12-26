@@ -480,7 +480,8 @@
     const month = MONTH_NAMES[Number(parts.month) - 1].slice(0, 3);
     const date = month + " " + Number(parts.day) + ", " + parts.year;
     const time = parts.hour + ":" + parts.minute + " " + parts.dayPeriod + " " + (parts.timeZoneName || "ET");
-    return date + "   ·   " + time + (entry.isDailyMaximum ? "   ·   Daily Max" : "");
+    const scenario = entry.exportForecastLabel ? "  ·  " + entry.exportForecastLabel + " Forecast" : "";
+    return date + "   ·   " + time + (entry.isDailyMaximum ? "   ·   Daily Max" : "") + scenario;
   }
 
   function legend(ctx, x, y, w, h, inline) {

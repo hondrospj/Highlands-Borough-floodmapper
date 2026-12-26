@@ -17,6 +17,8 @@ const makeSeries = (date, stages) => stages.map((stage, i) => ({
 const forecast = makeSeries('2026-10-03', [2, 2.5, 3, 3.5, 3.4, 3.2, 3, 2.7, 2.4, 2.2, 2.5, 3]);
 const observed = makeSeries('2026-09-26', [2, 3, 4, 5, 4.8, 4.4, 4, 3.5, 3, 2, 2.5, 3]);
 const ctx = vm.createContext({
+  currentForecastScenario:'mean',currentOverlayMode:'depth',getDownloadAspectValue:()=> '1:1',
+  getDownloadFormatValue:()=> 'png',TOWN_CONFIG:{exportSlug:'client-map'},getEntryESTDate:e=>new Date(e.timeUtc),
   MINOR_FLOOD_FT: 3, MODERATE_FLOOD_FT: 4, MAJOR_FLOOD_FT: 6,
   getStageValue: e => e?.navd88StageFt ?? null,
   entryTimeMs: e => e ? Date.parse(e.timeUtc) : null,
@@ -27,6 +29,12 @@ const ctx = vm.createContext({
   getObservedDayRecord: date => ({date}),
   getDownloadIntervalValue: () => 'hourly',
 });
+const labels = html.match(/const FORECAST_SCENARIOS = \{[\s\S]*?\n    \};/);
+assert(labels,'Missing forecast scenarios');
+vm.runInContext(labels[0],ctx);
+for(const name of ['getForecastScenarioConfig','getForecastScenarioLabel','getSafeFrameStamp','getExportBaseName']){
+  vm.runInContext(extract(name),ctx);
+}
 for (const name of ['normalizeHydraulicPhase', 'getHydraulicFrameMinutes', 'findHydraulicCrestIndex', 'getHydraulicElapsedMinutes', 'inferHydraulicPhaseForIndex', 'annotateHydraulicSeries', 'getHydraulicPhaseForEntry', 'getDrainageRetentionMilestones', 'getDownloadFrameItemFromEntry', 'findClosestExportEntryForSlot', 'buildHourlyRangeFrameItems']) {
   vm.runInContext(extract(name), ctx);
 }
@@ -55,6 +63,18 @@ const archived = ctx.getDownloadFrameItemFromEntry({...observed[4], exportSource
 assert.equal(archived.entry.hydraulicCrestStageFt, 5);
 assert.equal(archived.series[0].timeUtc, observed[0].timeUtc);
 assert.equal(archived.mode, 'observed');
+assert.equal(archived.entry.exportForecastLabel,undefined);
+const high=ctx.getDownloadFrameItemFromEntry({...forecast[3],coastalScenario:'highEnd',exportSourceMode:'forecast'});
+const low=ctx.getDownloadFrameItemFromEntry({...forecast[3],coastalScenario:'lowEnd',exportSourceMode:'forecast'});
+const likely=ctx.getDownloadFrameItemFromEntry({...forecast[3],exportSourceMode:'forecast'});
+ctx.currentForecastScenario='lowEnd';
+assert.equal(likely.entry.exportForecastLabel,'Likely');
+assert.equal(high.entry.exportForecastLabel,'Worst Case');
+assert.equal(low.entry.exportForecastLabel,'Best Case');
+assert.equal(new Set([high,low,likely].map(item=>ctx.getExportBaseName([item]))).size,3);
+assert.match(ctx.getExportBaseName([archived,high]),/-observed-forecast-worst-case-/);
+assert.doesNotMatch(ctx.getExportBaseName([archived]),/forecast|likely|best-case|worst-case/);
+assert.equal(forecast[3].exportForecastLabel,undefined);
 const capturedStage = archived.series[3].navd88StageFt;
 ctx.currentRawSeriesHours = [];
 ctx.currentSeriesHours = [];

@@ -66,6 +66,22 @@ for (const [i,frame] of entries.entries()) {
 assert.equal(central,end);
 assert.equal(local,u32(end+16));
 
+// Individual images often leave their archive. Keep the UTC stamp and
+// identify the forecast without adding one to an observation.
+const labels=[undefined,'Best Case','Likely','Worst Case'];
+await ctx.exportPng(labels.map((exportForecastLabel,index)=>({
+  entry:{stamp:'hour-'+index,exportForecastLabel},canvas:png
+})));
+const mixed=Buffer.from(await outputs.pop().blob.arrayBuffer());
+let offset=0;
+for (const expected of ['01-hour-0.png','02-hour-1-best-case.png','03-hour-2-likely.png','04-hour-3-worst-case.png']){
+  assert.equal(mixed.readUInt32LE(offset),0x04034b50);
+  const length=mixed.readUInt16LE(offset+26);
+  assert.equal(mixed.toString('ascii',offset+30,offset+30+length),expected);
+  offset+=30+length+mixed.readUInt16LE(offset+28)+mixed.readUInt32LE(offset+18);
+}
+assert.equal(mixed.readUInt32LE(offset),0x02014b50);
+
 const writer=ctx.createPngZipWriter();
 assert.throws(()=>writer.finish(),/No PNG frames/);
 for (const name of ['../escape.png','C:\\outside.png','02-a/b.png','03-..png','04-b.png.exe','05-x\0.png']) {

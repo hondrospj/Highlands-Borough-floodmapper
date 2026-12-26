@@ -81,6 +81,13 @@ async function exercise(browser,url,width,height,mobile) {
       await page.evaluate(async key=>{await switchForecastScenario(key);},key);
       await page.waitForFunction(key=>floodFrameState==='ready'&&currentForecastScenario===key,key);
       assert.equal((await checked('forecast')).scenario,key);
+      const file=await page.evaluate(()=>{
+        const items=getDownloadFrameItems('current');
+        return {caption:items[0]?.entry.exportForecastLabel,name:getExportBaseName(items)};
+      });
+      const label={lowEnd:'Best Case',highEnd:'Worst Case',mean:'Likely'}[key];
+      assert.equal(file.caption,label);
+      assert(file.name.includes('forecast-'+label.toLowerCase().replace(' ','-')+'-'),'Ambiguous forecast filename');
     }
     await page.evaluate(async()=>{await switchDataMode('return-interval');});
     await page.waitForFunction(()=>currentDataMode==='return-interval'&&floodFrameState==='ready');
