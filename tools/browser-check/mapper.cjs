@@ -98,12 +98,49 @@ async function exercise(browser,url,width,height,mobile) {
     await click('exportExtentTownBtn');
     await page.waitForTimeout(400);
     await page.waitForSelector('#exportPreview[data-state="ready"]',{timeout:90000});
-    const plan=await page.evaluate(()=>{
+    const selection=()=>page.evaluate(()=>{
       const {width,height}=getExportAspectConfig();
-      return {width,height,frames:getDownloadFrameItems().length};
+      const enabled=id=>document.getElementById(id)?.getAttribute('aria-checked');
+      return {width,height,extent:getDownloadExtentValue(),aspect:getDownloadAspectValue(),
+        format:getDownloadFormatValue(),roads:enabled('roadsToggle'),contours:enabled('contoursToggle'),
+        frames:getDownloadFrameItems().map(f=>[f.index,getStageValue(f.entry),getExportFrameDateTimeText(f.entry)])};
     });
-    assert.equal(plan.frames,1);
-    const [download]=await Promise.all([page.waitForEvent('download',{timeout:120000}),click('downloadBtn')]);
+    const plan=await selection();
+    assert.equal(plan.frames.length,1);
+    assert.equal(plan.format,'png');
+    const downloads=[];
+    page.on('download',file=>downloads.push(file));
+    // A late loss of the street tiles brings the user back to review. The
+    // progress text remains in the hidden dialog, so check the visible status.
+    const exportOnce=async()=>{
+      await click('downloadBtn');
+      const handle=await page.waitForFunction(()=>{
+        if (exportInProgress) return false;
+        const status=document.getElementById('downloadStatus');
+        if (status.classList.contains('error')) return {error:status.textContent};
+        if (isDownloadModalOpen() && !isExportProgressOpen() && status.getClientRects().length &&
+            status.textContent.includes('Review the aerial imagery and retry')) return {review:true};
+        return status.textContent.includes('Downloaded PNG export.') ? {done:true} : false;
+      },null,{timeout:180000,polling:250});
+      const state=await handle.jsonValue();
+      await handle.dispose();
+      assert(!state.error,state.error);
+      return state;
+    };
+    let state=await exportOnce();
+    if(state.review){
+      assert.equal(downloads.length,0,'An unreviewed background was exported');
+      await page.waitForSelector('#exportPreview[data-state="ready"]',{timeout:90000});
+      assert.deepEqual(await selection(),plan,'The export selection changed during basemap recovery');
+      assert(await page.evaluate(()=>Object.values(exportBasemapColorLayer?._tiles||{})
+        .some(tile=>tile.el?.complete && tile.el?.naturalWidth>0)),'Replacement tiles missing');
+      console.log('Reviewed replacement imagery and confirmed the original selection');
+      state=await exportOnce();
+    }
+    assert.equal(state.done,true,'Expected one reviewed PNG export');
+    if(!downloads.length) await page.waitForEvent('download',{timeout:15000});
+    assert.equal(downloads.length,1);
+    const [download]=downloads;
     assert.match(download.suggestedFilename(),/\.png$/i);
     assert.equal(await download.failure(),null);
     const bytes=await fs.promises.readFile(await download.path());
@@ -117,6 +154,10 @@ async function exercise(browser,url,width,height,mobile) {
     console.log('PASS '+result.town+' '+width+'px, all forecast scenarios, modeled storm and '+plan.width+'x'+plan.height+' PNG');
   } catch (e) {
     console.warn('Check context',await page.evaluate(()=>({frame:document.body?.dataset.floodFrame,loader:document.body?.dataset.siteLoader,
+      busy:typeof exportInProgress!=='undefined' && exportInProgress,
+      progressOpen:typeof isExportProgressOpen==='function' && isExportProgressOpen(),
+      status:document.getElementById('downloadStatus')?.textContent?.slice(0,180),
+      preview:document.getElementById('exportPreview')?.dataset.state,
       progress:document.getElementById('exportProgressMessage')?.textContent?.slice(0,180)})).catch(()=>null),failures);
     throw e;
   } finally { await context.close(); }

@@ -47,6 +47,7 @@ window.floodMapperSite = {
           <dt>Roads With 6+ Inches of Water</dt><dd>Highlights road sections with at least 6 inches of modeled water. At bridges, the estimate is for the surface below the deck.</dd>
           <dt>Road Names</dt><dd>Labels streets so you can identify roads near flooding.</dd>
           <dt>Cameras</dt><dd>Shows camera locations. Select a camera to view its feed or open its website.</dd>
+          <dt>Ground Elevation Contours</dt><dd>Lines connect points at the same ground elevation. Labels show feet above or below NAVD88, even when the water level uses a different datum.</dd>
         </dl>`
       },
       timelineDetail: {

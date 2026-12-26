@@ -25,6 +25,16 @@ const siteContext = {window:{}};
 new Script(files.get("assets/fleet/site.js").toString("utf8")).runInNewContext(siteContext);
 const config = siteContext.window.floodMapperSite;
 assert.equal(config.name,release.site);
+// Compare the copy with the controls shipped in this build, including the
+// elevation layer inserted from its template once the map has loaded.
+const layerNames = [...html.matchAll(/<div class="layer-name">([^<]+)<\/div>/g)].map(m => m[1].trim());
+const describedLayers = [...config.help.layers.body.matchAll(/<dt>([^<]+)<\/dt>/g)].map(m => m[1].trim());
+assert.equal(layerNames.length,8,"Expected all eight layer controls");
+assert.deepEqual(describedLayers,layerNames,"Map Layers help differs from the controls");
+const rangeHeading = html.match(/id="forecastScenarioCard"[^>]*>[\s\S]*?<h2>([^<]+)<\/h2>/)?.[1];
+assert.equal(config.help.forecastType.title,rangeHeading,"Forecast help heading differs from the control");
+const helpDigest = hash(JSON.stringify([config.help.forecastType,config.help.overlay,config.help.layers]));
+console.log("Shared control help SHA-256",helpDigest);
 assert.match(config.boundaryFile,/^Boundaries\/[\w -]+\.geojson$/);
 const boundary = JSON.parse(read(config.boundaryFile));
 const feature = boundary.type === "FeatureCollection" ? boundary.features[0] : boundary;
@@ -125,6 +135,7 @@ if (process.argv.length > 2) {
     const target = join(base,"tools/fleet/verify.mjs");
     assert.equal(hash(readFileSync(target)),hash(readFileSync(new URL(import.meta.url))),"Verifier differs in "+dir);
     const result = execFileSync(process.execPath,[target],{encoding:"utf8"});
+    assert(result.includes("Shared control help SHA-256 "+helpDigest),"Control help differs in "+dir);
     assert(result.includes("SHA-256 "+hash(JSON.stringify(core))),"Core mapper files differ in "+dir);
     const other = JSON.parse(readFileSync(join(base,"tools/fleet/release.json"),"utf8"));
     for (const [name,sha] of Object.entries(other.files)) {
