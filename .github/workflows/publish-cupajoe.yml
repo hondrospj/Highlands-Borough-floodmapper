@@ -1,6 +1,11 @@
 name: Publish ShorelySafe to Cup A Joe
 on:
   workflow_dispatch:
+    inputs:
+      repair_exports_only:
+        description: Repair the legacy Highlands export dates without refreshing data
+        type: boolean
+        default: false
   workflow_call:
     secrets:
       SHORELYSAFE_PUBLISH_TOKEN:
@@ -33,12 +38,19 @@ jobs:
             flood_stats.json
           persist-credentials: false
       - name: Publish application files
+        if: ${{ !inputs.repair_exports_only }}
         working-directory: "sources/Highlands-Borough-floodmapper"
         env:
           SHORELYSAFE_TOKEN: ${{ secrets.SHORELYSAFE_PUBLISH_TOKEN }}
           SHORELYSAFE_SITE: "https://cupajoe.live"
           SHORELYSAFE_APP: "floodmapper--highlands"
         run: python3 .shorelysafe/publish_data_overlay.py --app "$SHORELYSAFE_APP"
+      - name: Repair the affected Highlands historical exporter if still present
+        if: ${{ success() && github.ref == 'refs/heads/main' }}
+        working-directory: "sources/Highlands-Borough-floodmapper"
+        env:
+          SHORELYSAFE_TOKEN: ${{ secrets.SHORELYSAFE_PUBLISH_TOKEN }}
+        run: python3 .shorelysafe/repair_highlands_exports.py
       - name: Preserve publication verification receipt
         if: always()
         uses: actions/upload-artifact@v4
