@@ -4,7 +4,7 @@ window.floodMapperSite = {
   "minStage": -4,
   "minDepthStage": 0,
   "minorPenalty": 0.75,
-  "maxForecastAgeHours": 72,
+  "maxForecastAgeHours": 18,
   "coastal": null,
   "preview": {
     "width": 640,
@@ -25,7 +25,8 @@ window.floodMapperSite = {
       forecastType: {
         title: "Forecast Range",
         body: `
-          <p>Compare three scenarios based on NOAA PETSS guidance. <strong>Best Case</strong> uses the lower estimate, <strong>Likely</strong> uses the mean estimate, and <strong>Worst Case</strong> uses the upper estimate.</p>
+          <p>ShorelySafe V41 gives IFS, EPS, AIFS and AIFS ENS 25% each. Forecasts cover 144 hours from each six-hour model cycle.</p>
+          <p><strong>Likely</strong> shows the weighted mean. <strong>Best Case</strong> and <strong>Worst Case</strong> show the 10th and 90th percentiles. Water levels can fall outside this range.</p>
         `
       },
       overlay: {

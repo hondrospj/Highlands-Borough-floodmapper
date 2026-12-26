@@ -7,7 +7,7 @@
 <link rel="stylesheet" id="nw-export-panel" href="./assets/fleet/export-panel.css?v=4459654c0f5e663c" integrity="sha256-RFllTA9eZjzb067DHsfpIxzXYHMRl0qzzBtudZ6BsJA=" crossorigin="anonymous">
 <meta charset="utf-8">
 <link rel="preload" as="script" href="./assets/fleet/runtime.js?v=9be3c483001b717f" integrity="sha256-m+PEgwAbcX/jm5YsqUMHQsrqBMGHP2RJcuMpdQ6Ah2Y=" crossorigin="anonymous">
-<script src="./assets/fleet/site.js?v=721abae969c9e289" integrity="sha256-chq66WnJ4ok0a6ufIf+DoYRV0f9W0WuQmEchpn3kp4Q=" crossorigin="anonymous"></script>
+<script src="./assets/fleet/site.js?v=8b163f08af663da9" integrity="sha256-ixY/CK9mPakVCiwIs9hw5snFJDVC7V89B9J8BfhdbXs=" crossorigin="anonymous"></script>
 
 <script>
   // The mapper uses a shared layout on all platforms. Only the help artwork changes.
@@ -111,6 +111,7 @@
     const f = pack.forecast, hour = 3600000;
     const cycle = Date.parse(f.sourceCycleUtc), issued = Date.parse(f.issuedUtc);
     if (f.sourceType !== "SHORELYSAFE_V41_WEIGHTED_ECMWF_103_PATHS" || f.weatherPaths !== 103 ||
+        f.variant != null || f.replay === true || f.issued_crest_hold != null ||
         !/^[a-f0-9]{64}$/.test(f.forecastReceiptSha256) || f.mapDatum !== "NAVD88" || f.sourceDatum !== "MLLW" ||
         f.noaaGaugeId !== "8531680" || f.usgsGaugeId !== "8531680" ||
         !Number.isFinite(cycle) || cycle % (6 * hour) !== 0 || cycle > Date.now() ||
@@ -1222,12 +1223,6 @@ body:has(#contoursToggle[aria-busy="true"]) #contoursStatus{display:none!importa
       originalPhysicsMatches(manifest, forecast);
   };
 
-  const { body } = HELP_COPY.forecastType;
-  Object.defineProperty(HELP_COPY.forecastType, "body", {
-    get() {
-      return isV41() ? body.replace("NOAA PETSS guidance", "experimental ShorelySafe V41 guidance") : body;
-    }
-  });
 })();
 </script>
 <script data-nww-script="script-007" src="./assets/fleet/app/town-config.js?v=d32e9ae6f99f43f2" integrity="sha256-0y6a5vmfQ/Kj3AGlS3NnXNCINg0KzlmuXvy+OfRfoiM=" crossorigin="anonymous"></script>

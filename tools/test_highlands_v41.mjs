@@ -102,6 +102,12 @@ async function start({ mutate, now = issue + 8.5 * hour, outage = false, petss =
     const result = await window.floodmapperStartupForecast.request;
     assert.ifError(result.error);
     assert.equal(result.data.scenarioForecasts.mean.hours[0].highlandsForecastRun,pack.run);
+    for (const [key,value] of [['variant','geps20'],['weatherPaths',124],['replay',true],['issued_crest_hold',{}]]) {
+      const original=pack.forecast;
+      pack.forecast={...original,[key]:value};
+      await assert.rejects(window.floodmapperLoadTownForecast(),/144/);
+      pack.forecast=original;
+    }
     const last=Object.keys(pack.frames).at(-1);
     const expected=pack.frames[last];
     delete pack.frames[last];
@@ -152,7 +158,13 @@ assert.throws(() => validateForecastWindow({...data, forecastEndUtc:formatTime(i
 
 ctx.FORECAST_URL = petssUrl;
 ctx.forecastData = data;
-ctx.HELP_COPY = {forecastType: {body: 'Compare three scenarios based on NOAA PETSS guidance.'}};
+const localSite = vm.runInNewContext(
+  fs.readFileSync(new URL('../assets/fleet/site.js', import.meta.url), 'utf8') + '\nwindow.floodMapperSite;',
+  {window: {}}
+);
+assert.equal(localSite.name, 'highlands');
+assert.equal(localSite.maxForecastAgeHours, 18);
+ctx.HELP_COPY = localSite.help;
 ctx.physicsManifestMatchesForecastCycle = () => true;
 ctx.fetchJson = async url => url === petssUrl ? data : petss;
 delete ctx.window.floodmapperStartupForecast;
@@ -163,7 +175,10 @@ assert.equal((await ctx.fetchJson(petssUrl, {cache: 'no-cache'})).sourceCycleUtc
 assert.deepEqual(requests, [v41Url]);
 ctx.forecastData = petss;
 assert.equal(ctx.physicsManifestMatchesForecastCycle({}), true);
-assert.match(ctx.HELP_COPY.forecastType.body, /NOAA PETSS/);
+// Loading a historical test object must not advertise an alternate forecast provider.
+assert.doesNotMatch(ctx.HELP_COPY.forecastType.body, /PETSS|GEPS/i);
+assert.match(ctx.HELP_COPY.forecastType.body, /IFS, EPS, AIFS and AIFS ENS 25% each/);
+assert.match(ctx.HELP_COPY.forecastType.body, /144 hours/);
 
 for (const failed of [
   {mutate: feed => delete feed.stations['8531680']},
