@@ -15,6 +15,7 @@ jobs:
         with:
           sparse-checkout: |
             index.html
+            assets/mapper-ui/patches/raster-note/*.js
             tools/mapper_test_source.mjs
             tools/test_export*.mjs
           sparse-checkout-cone-mode: false

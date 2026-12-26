@@ -93,7 +93,7 @@ function pngRgb(bytes, w, h) {
 }
 function buildHistory(stage, phase) {
   if (phase === "peak") return [{ time: NaN, level: stage, row: { isHistoricalCrestOnly: true } }];
-  const rise = 0.58, fall = 0.61; // ft/hour, median local hourly changes
+  const rise = 0.77, fall = 0.75; // ft/hour, median Sandy Hook hourly changes
   const drop = phase.startsWith("ebb-") ? Number(phase.slice(4))/10 : 0;
   const crest = Math.min(20, stage + drop);
   const rows = [];

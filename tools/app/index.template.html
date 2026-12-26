@@ -15,7 +15,10 @@
     });
     if (!response.ok) throw Error("The packaged Highlands forecast could not load.");
     const pack = await response.json();
-    if (pack.version !== 1 || pack.forecast?.usgsGaugeId !== config.site.usgsGaugeId ||
+    if (pack.version !== 1 || pack.forecast?.stationId !== config.site.noaaGaugeId ||
+        pack.forecast.gaugeAgency !== config.site.gaugeAgency ||
+        pack.forecast.navd88OffsetFromMllwFt !== config.datums.navd88OffsetFromMllwFt ||
+        !["mean","lowEnd","highEnd"].every(name => pack.initialization?.[name]?.stationId === config.site.noaaGaugeId) ||
         !/^[0-9a-f]{24}$/.test(pack.run) || !pack.frames || !pack.forecast.scenarioForecasts)
       throw Error("The Highlands forecast image set is incomplete.");
     const bundles = window.highlandsForecastRuns ||= new Map();
@@ -1068,8 +1071,8 @@ body:has(#contoursToggle[aria-busy="true"]) #contoursStatus{display:none!importa
 })();
 </script>
   <script src="https://cdn.jsdelivr.net/gh/hondrospj/Highlands-Borough-floodmapper@59308111b233ab9cdbbe8c291e0bd434c24bfe5d/assets/app/hydraulic-catalog.js" integrity="sha256-ttK1nUGOedYbgchZxAIlfNlfDORheNAXbjz1Pc3LQ2s=" crossorigin="anonymous"></script>
-<script src="./assets/observed-range-reader.js?v=19b28c64fa9b"></script>
-  <script src="./assets/observed-gauge-replay.js?v=8ef13d9efae2e491" integrity="sha256-jvE9nvri5JEwRk4zn77K4p8esaq5CAnwo3hIO4iRMHo=" crossorigin="anonymous"></script>
+<script src="./assets/observed-range-reader.js?v=e0cce83bbbd4"></script>
+  <script src="./assets/observed-gauge-replay.js?v=50041cc574d9438f" integrity="sha256-UAQcxXTZQ4+pmX10O66QtzX8SrE2xszyzy/cmmO76Eg=" crossorigin="anonymous"></script>
 
 <script src="./assets/highlands-rasters.js?v=56e8f542079b657f" integrity="sha256-Vuj1QgebZX9Wh5QolT8cyjYGg0+P1KuNvW/zVBFzWMU=" crossorigin="anonymous"></script>
 <script data-nww-script="script-005" src="./assets/mapper-ui/releases/nww-20261211/app/calendar-dialog.js?v=4ae0ee377fb0bb52"></script>

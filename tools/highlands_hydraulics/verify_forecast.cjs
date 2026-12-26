@@ -4,10 +4,11 @@ const assert = require("node:assert/strict");
 const root = process.argv[2];
 const pack = JSON.parse(fs.readFileSync(path.join(root, "current.json")));
 require("./forecast_source.cjs").validateForecastWindow(pack.forecast);
-assert.equal(pack.forecast.usgsGaugeId, "01407600");
 assert.match(pack.run, /^[0-9a-f]{24}$/);
 let count = 0;
 for (const scenario of ["mean", "lowEnd", "highEnd"]) {
+  assert.equal(pack.initialization?.[scenario]?.stationId, pack.forecast.stationId,
+    "Expected NOAA Sandy Hook initialization for " + scenario);
   const hours = pack.forecast.scenarioForecasts[scenario].hours;
   assert.ok(hours.length >= 2);
   const first = Date.parse(hours[0].timeUtc)/1000;

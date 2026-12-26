@@ -8,6 +8,13 @@ function installDailyObservationReader() {
   let fullRequest;
   let rangeRequests;
 
+  function validateGauge(metadata) {
+    if (metadata?.site !== TOWN_CONFIG.site.noaaGaugeId ||
+        metadata.gaugeAgency !== "NOAA" || metadata.datum !== "NAVD88" ||
+        metadata.navd88OffsetFromMllwFt !== TOWN_CONFIG.datums.navd88OffsetFromMllwFt)
+      throw new Error("The observations do not match the Highlands gauge.");
+  }
+
   function resetGeneration() {
     if (indexGeneration === archiveGeneration) return;
     indexGeneration = archiveGeneration;
@@ -20,9 +27,10 @@ function installDailyObservationReader() {
   async function loadFull(generation, alreadyFetched = null) {
     if (generation !== archiveGeneration) return null;
     if (!fullRequest) {
-      const promise = (alreadyFetched || fetchJson(OBSERVED_URL, {cache: "default", timeoutMs: 90000})).then(data => {
+      const promise = (alreadyFetched || fetchJson(OBSERVED_URL, {cache: "no-cache", timeoutMs: 90000})).then(data => {
         if (generation !== archiveGeneration) return null;
         if (!Array.isArray(data?.days)) throw new Error("The town archive could not be loaded.");
+        validateGauge(data);
         observedData = data;
         currentIndex = null;
         observedDaysCache = null;
@@ -47,7 +55,7 @@ function installDailyObservationReader() {
     const generation = archiveGeneration;
     const promise = (async () => {
       const [index, head] = await Promise.all([
-        fetchJson(new URL("data/observed-range-index.json", APP_BASE).href, {cache: "default"}),
+        fetchJson(new URL("data/observed-range-index.json", APP_BASE).href, {cache: "no-cache"}),
         fetch(OBSERVED_URL, {headers: {Range: "bytes=0-0"}, signal: AbortSignal.timeout(10000)})
       ]);
       if (generation !== archiveGeneration) return null;
@@ -56,6 +64,7 @@ function installDailyObservationReader() {
           head.status !== 206 || head.headers.get("content-range") !== `bytes 0-0/${index.sourceBytes}`) {
         throw new Error("Archive revision differs from its range index");
       }
+      validateGauge(index.metadata);
       const dates = new Map();
       const days = index.days.map(([date, peakNAVD88, classification, start, length]) => {
         const day = {date, peakNAVD88, classification, hours: []};

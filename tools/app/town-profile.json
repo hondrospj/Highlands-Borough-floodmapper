@@ -36,29 +36,30 @@
       "name": "Highlands Borough",
       "municipalityName": "Highlands Borough",
       "county": "MONMOUTH",
-      "usgsGaugeId": "01407600",
-      "noaaGaugeId": "8531804",
-      "petssGaugeId": "8531804",
-      "gaugeName": "Sea Bright"
+      "usgsGaugeId": "8531680",
+      "noaaGaugeId": "8531680",
+      "petssGaugeId": "8531680",
+      "gaugeName": "Sandy Hook",
+      "gaugeAgency": "NOAA"
     },
     "datums": {
       "helpText": "Water levels can be viewed in NAVD88 or MLLW depending on the selected datum.",
-      "navd88OffsetFromMllwFt": -2.13,
+      "navd88OffsetFromMllwFt": -2.82,
       "offsets": {
         "navd88": 0,
-        "mllw": 2.13
+        "mllw": 2.82
       }
     },
     "thresholds": {
       "mllw": {
-        "minor": 5.2,
-        "moderate": 6.2,
-        "major": 7.2
+        "minor": 6.7,
+        "moderate": 7.7,
+        "major": 8.7
       },
       "navd88": {
-        "minor": 3.07,
-        "moderate": 4.07,
-        "major": 5.07
+        "minor": 3.88,
+        "moderate": 4.88,
+        "major": 5.88
       }
     },
     "overlays": {
@@ -217,8 +218,10 @@
       "lon": -73.9918891
     },
     "observed": {
-      "usgsGaugeId": "01407600",
-      "usgsParameterCd": "72279",
+      "usgsGaugeId": "8531680",
+      "usgsParameterCd": "water_level",
+      "noaaGaugeId": "8531680",
+      "primaryStationLabel": "Sandy Hook NOAA",
       "surrogate": {
         "enabled": false
       },

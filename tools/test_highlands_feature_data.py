@@ -17,10 +17,10 @@ levels=read('return-intervals.json');targets=[]
 for record in levels['intervals']:
  rows=record['series15min'];assert len(rows)==97;target=record['targetNavd88Ft'];targets.append(target)
  assert abs(max(x['navd88StageFt']for x in rows)-target)<.001
- assert all(abs(r['mllwStageFt']-r['navd88StageFt']-2.13)<.001 for r in rows)
+ assert all(abs(r['mllwStageFt']-r['navd88StageFt']-2.82)<.001 for r in rows)
  assert all(x['syntheticStorm']for x in rows)
 assert all(a<b for a,b in zip(targets,targets[1:]));assert levels['stationId']==11544
-cdf=read('flood-projections.json');assert cdf['site']['usgsId']=='01407600';assert cdf['site']['noaaScenarioStationId']=='8531680'
+cdf=read('flood-projections.json');assert cdf['site']['noaaGaugeId']=='8531680';assert cdf['site']['noaaScenarioStationId']=='8531680'
 assert cdf['highTidePeakCount']>10000
 for key,record in cdf['annualFloodEventCount'].items():
  a=np.array(record['estimate']);lo=np.array(record['lower95']);hi=np.array(record['upper95']);assert a.shape==(421,75)

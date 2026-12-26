@@ -15,6 +15,10 @@ jobs:
         with:
           sparse-checkout: |
             index.html
+            forecast.json
+            tools/highlands_hydraulics/forecast_source.cjs
+            tools/mapper_test_source.mjs
+            assets/mapper-ui/patches/raster-note/runtime-*.js
             assets/highlands-*.js
             tools/test_highlands*.mjs
           sparse-checkout-cone-mode: false

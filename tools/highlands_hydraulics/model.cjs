@@ -61,9 +61,9 @@
   function localObservation(row) {
     if (!row || row.isLewesSurrogate || missing(row)) return false;
     if (!row.observedDate && !row.observationInterval && !row[NATIVE_HISTORY] &&
-        !String(row.source || "").startsWith("usgs-")) return false;
-    if (row?.sourceStationId) return String(row.sourceStationId) === "01407600";
-    return Boolean(row?.observedDate && row[NATIVE_HISTORY]?.some(r => r.sourceStationId === "01407600"));
+        !String(row.source || "").startsWith("noaa-")) return false;
+    if (row?.sourceStationId) return String(row.sourceStationId) === "8531680";
+    return Boolean(row?.observedDate && row[NATIVE_HISTORY]?.some(r => r.sourceStationId === "8531680"));
   }
 
   function hasSurge(sample, extrema, navdOffset) {
@@ -107,7 +107,7 @@
       ? lag(high) : null;
   }
 
-  function routedWater(history, thresholds, maximumStage, extrema = null, navdOffset = -2.13) {
+  function routedWater(history, thresholds, maximumStage, extrema = null, navdOffset = -2.82) {
     const exact = level => Math.min(maximumStage, level);
     const levels = history.map(sample => 10 * exact(sample.level));
     const water = storageHistory(levels);
@@ -319,7 +319,7 @@
       : fillingPenalty(tide, thresholds);
   }
 
-  function travelWater(history, thresholds, maximumStage, extrema = null, navdOffset = -2.13) {
+  function travelWater(history, thresholds, maximumStage, extrema = null, navdOffset = -2.82) {
     const last = history.at(-1);
     let stage = Math.min(last.level, maximumStage), selectedMinute = 0;
     const peak = Math.min(maximumStage, Math.max(...history.map(p => p.level)));

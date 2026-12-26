@@ -58,21 +58,21 @@ jobs:
               "id": "default",
               "zoneName": "Highlands Borough",
               "label": "Highlands Borough",
-              "gaugeName": "Sea Bright",
-              "petssGaugeId": "8531804",
-              "usgsGaugeId": "01407600",
-              "noaaGaugeId": "8531804",
-              "observedSource": "usgs",
-              "navd88OffsetFromMllwFt": -2.13,
+              "gaugeName": "Sandy Hook",
+              "petssGaugeId": "8531680",
+              "usgsGaugeId": "8531680",
+              "noaaGaugeId": "8531680",
+              "observedSource": "noaa",
+              "navd88OffsetFromMllwFt": -2.82,
               "thresholdsMllw": {
-                "minorLow": 5.2,
-                "moderateLow": 6.2,
-                "majorLow": 7.2
+                "minorLow": 6.7,
+                "moderateLow": 7.7,
+                "majorLow": 8.7
               },
               "thresholdsNavd88": {
-                "minorLow": 3.07,
-                "moderateLow": 4.07,
-                "majorLow": 5.07
+                "minorLow": 3.88,
+                "moderateLow": 4.88,
+                "majorLow": 5.88
               }
             }
           ]
@@ -84,7 +84,7 @@ jobs:
           OVERFLOW_PATH = Path("observedoverflow.json")
           TOP_TIDES_PATH = Path("toptides.json")
           USGS_CRESTS_PATH = Path("usgs_crests.json")
-          CHUNK_DAYS = 31
+          CHUNK_DAYS = 30
           TOP_TIDE_LIMIT = 10
           HISTORICAL_CRESTS = [
               {
@@ -209,10 +209,14 @@ jobs:
               if data.get("error"):
                   raise RuntimeError(f"NOAA error for {zone['id']}: {data['error']}")
               hourly = {}
+              if str(data.get("metadata", {}).get("id")) != zone["noaaGaugeId"]:
+                  raise RuntimeError("Unexpected NOAA observation station")
               for item in data.get("data", []):
                   try:
                       mllw = round_hundredth(item.get("v"))
                       dt_utc = datetime.strptime(item["t"], "%Y-%m-%d %H:%M").replace(tzinfo=timezone.utc)
+                      if not math.isfinite(mllw) or abs(mllw) >= 100 or not start_dt <= dt_utc <= end_dt:
+                          continue
                       stage = round_hundredth(mllw + zone["navd88OffsetFromMllwFt"])
                   except Exception:
                       continue
@@ -259,7 +263,7 @@ jobs:
                   "site": zone["noaaGaugeId"] if zone.get("observedSource") == "noaa" else zone["usgsGaugeId"],
                   "petssGaugeId": zone["petssGaugeId"],
                   "noaaGaugeId": zone["noaaGaugeId"],
-                  "parameterCd": PARAMETER_CD if zone.get("observedSource") == "usgs" else "",
+                  "parameterCd": PARAMETER_CD if zone.get("observedSource") == "usgs" else "water_level",
                   "datum": "NAVD88",
                   "timeZone": LOCAL_TIME_ZONE,
                   "method": "hourly_max_operational_record_incremental_v3",
@@ -269,6 +273,7 @@ jobs:
                   "navd88OffsetFromMllwFt": zone["navd88OffsetFromMllwFt"],
                   "thresholdsMLLW": zone["thresholdsMllw"],
                   "thresholdsNAVD88": zone["thresholdsNavd88"],
+                  "gaugeAgency": "NOAA",
                   "sourceType": "NOAA_COOPS_water_level_hourly_max_MLLW_converted_to_NAVD88" if zone.get("observedSource") == "noaa" else "USGS_NWIS_instantaneous_values_hourly_max",
                   "days": [],
               }
@@ -335,6 +340,10 @@ jobs:
               return round_hundredth(peak_navd88 - zone["navd88OffsetFromMllwFt"])
 
           def load_official_crest_rows(zone):
+              # Red Bank annual crests are a separate historical source.
+              # Never overwrite a Sandy Hook measurement with another station.
+              if zone["observedSource"] == "noaa":
+                  return []
               if not USGS_CRESTS_PATH.exists():
                   raise RuntimeError(f"Official USGS crest catalog is missing: {USGS_CRESTS_PATH}")
               data = json.loads(USGS_CRESTS_PATH.read_text(encoding="utf-8"))
@@ -383,6 +392,7 @@ jobs:
                   row["zoneId"] = zone["id"]
                   row["zoneLabel"] = zone["label"]
                   row["gaugeName"] = zone["gaugeName"]
+                  row["gaugeName"] = "Highlands historical archive"
                   historical[str(row.get("date", ""))[:10]] = row
               protected_dates = set(authoritative) | set(historical)
               combined = [row for row in observed if str(row.get("date", ""))[:10] not in protected_dates]
@@ -393,7 +403,7 @@ jobs:
                   row["rank"] = rank
                   row["zoneId"] = zone["id"]
                   row["zoneLabel"] = zone["label"]
-                  row["gaugeName"] = zone["gaugeName"]
+                  row.setdefault("gaugeName", zone["gaugeName"])
               return combined
 
           def top_tide_rows(zone, payload):

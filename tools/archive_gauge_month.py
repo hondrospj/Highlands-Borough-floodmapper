@@ -1,21 +1,22 @@
-"""Archive measured USGS water levels for 15-minute Past replay, one local month at a time."""
+"""Archive Sandy Hook NOAA CO-OPS measurements by New York calendar month."""
 import argparse
 import gzip
 import json
+import math
 import os
-import re
 import tempfile
 import time
 from datetime import date, datetime, timedelta, timezone
-from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
 LOCAL = ZoneInfo('America/New_York')
-SERVICE = 'https://waterservices.usgs.gov/nwis/iv/'
-PARAMETER = '72279'  # Tidal elevation, NOS-averaged, NAVD88, feet
+SERVICE = 'https://api.tidesandcurrents.noaa.gov/api/prod/datagetter'
+STATION = '8531680'
+PARAMETER = 'water_level'
+OFFSET_HUNDREDTHS = 282
 
 
 def month_bounds(month):
@@ -24,85 +25,100 @@ def month_bounds(month):
     return [datetime(d.year, d.month, 1, tzinfo=LOCAL) for d in (first, following)]
 
 
-def fetch_month(month, sites, through=None):
-    start, end = month_bounds(month)
+def checked_data(series, site):
+    if site != STATION or series.get('metadata', {}).get('id') != site:
+        raise ValueError('Expected NOAA Sandy Hook observations')
+    if series.get('error') or not isinstance(series.get('data'), list):
+        raise ValueError('Invalid NOAA observation payload')
+    return series['data']
+
+
+def fetch_month(month, site, through=None):
+    if site != STATION:
+        raise ValueError('Unexpected NOAA station')
+    start, end = (t.astimezone(timezone.utc) for t in month_bounds(month))
     if through is not None:
-        end = min(end, through)
-    if end > datetime.now(LOCAL):
+        end = min(end, through.astimezone(timezone.utc))
+    if end > datetime.now(timezone.utc):
         raise ValueError('Only completed local calendar months can be archived')
-    utc = lambda dt: dt.astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
-    # Request an overlap because NWIS can normalize a DST boundary using the station's standard offset.
-    # archive_month clips measurements back to the exact local calendar month.
-    params = dict(format='json', sites=','.join(sites), parameterCd=PARAMETER,
-                  startDT=utc(start - timedelta(hours=3)), endDT=utc(min(end + timedelta(hours=3), through) if through else end + timedelta(hours=3)), siteStatus='all')
-    req = Request(SERVICE + '?' + urlencode(params), headers={'Accept-Encoding': 'gzip',
-                  'User-Agent': 'ShorelySafe-Floodmapper-Gauge-History/1.0'})
-    for attempt in range(4):
-        try:
-            with urlopen(req, timeout=100) as response:
-                raw = response.read()
-                if response.headers.get('Content-Encoding') == 'gzip':
-                    raw = gzip.decompress(raw)
-            series = json.loads(raw)['value']['timeSeries']
-            if not isinstance(series, list):
-                raise ValueError('Invalid USGS series')
-            return series
-        except (OSError, EOFError, ValueError, KeyError):
-            if attempt == 3:
-                raise
-            time.sleep(2 ** (attempt + 1))
+    result = {'metadata': {'id': site}, 'data': []}
+    # A New York month can span 32 different UTC dates. Stay under NOAA's limit.
+    while start < end:
+        stop = min(start + timedelta(days=30), end)
+        params = dict(station=site, product=PARAMETER, datum='MLLW', units='english',
+                      time_zone='gmt', format='json', application='ShorelySafe',
+                      begin_date=start.strftime('%Y%m%d %H:%M'),
+                      end_date=(stop - timedelta(microseconds=1)).strftime('%Y%m%d %H:%M'))
+        req = Request(SERVICE + '?' + urlencode(params), headers={'Accept-Encoding': 'gzip',
+                      'User-Agent': 'ShorelySafe-Floodmapper-Gauge-History/1.0'})
+        for attempt in range(4):
+            try:
+                with urlopen(req, timeout=90) as response:
+                    raw = response.read()
+                    if response.headers.get('Content-Encoding') == 'gzip':
+                        raw = gzip.decompress(raw)
+                series = json.loads(raw)
+                if 'No data was found' not in str(series.get('error', '')):
+                    result['data'].extend(checked_data(series, site))
+                break
+            except (OSError, EOFError, ValueError, KeyError):
+                if attempt == 3:
+                    raise
+                time.sleep(2 ** (attempt + 1))
+        start = stop
+    return result
+
+
+def matches(payload, site):
+    return (payload.get('site') == site == STATION and payload.get('agency') == 'NOAA'
+            and payload.get('parameterCd') == PARAMETER and payload.get('datum') == 'NAVD88'
+            and payload.get('unit') == 'ft' and payload.get('scale') == 100)
 
 
 def archive_month(root, site, month, series, through=None):
+    """Convert NOAA water_level data (GMT, feet MLLW) to a compact NAVD88 shard."""
     start, end = month_bounds(month)
+    first, last = start.timestamp(), end.timestamp()
     readings = {}
-    for item in series:
-        codes = item['sourceInfo']['siteCode']
-        variable = item['variable']
-        if not any(c['value'] == site and c.get('agencyCode') == 'USGS' for c in codes):
+    for row in checked_data(series, site):
+        try:
+            value = float(row['v'])
+        except (TypeError, ValueError, KeyError):
             continue
-        if not any(c['value'] == PARAMETER for c in variable['variableCode']):
+        if not math.isfinite(value) or abs(value) >= 100:
             continue
-        if variable['unit']['unitCode'] != 'ft' or 'NAVD88' not in variable['variableName']:
-            raise ValueError('Unexpected USGS datum or units')
-        missing = Decimal(str(variable['noDataValue']))
-        for block in item['values']:
-            for v in block['value']:
-                try:
-                    value = Decimal(v['value'])
-                except InvalidOperation:
-                    continue
-                if not value.is_finite() or value == missing or abs(value) >= 100:
-                    continue
-                t = datetime.fromisoformat(v['dateTime'].replace('Z', '+00:00'))
-                if t.tzinfo is None:
-                    raise ValueError('Missing time zone in USGS record')
-                if start <= t < end:
-                    sec, level = int(t.timestamp()), int(round(value * 100))
-                    # Omit timestamps with contradictory readings across sensors.
-                    readings[sec] = level if readings.get(sec, level) == level else None
+        t = datetime.fromisoformat(row['t']).replace(tzinfo=timezone.utc)
+        sec = int(t.timestamp())
+        if sec < first or sec >= last or (through is not None and t > through):
+            continue
+        # Match the mapper's MLLW rounding before subtracting its 2.82 ft offset.
+        level = math.floor(value * 100 + 0.5 + 1e-7) - OFFSET_HUNDREDTHS
+        if abs(level) < 10000:
+            readings[sec] = level if readings.get(sec, level) == level else None
     days = {}
     for stamp, value in sorted(readings.items()):
         if value is not None:
             key = datetime.fromtimestamp(stamp, LOCAL).date().isoformat()
             days.setdefault(key, []).append([stamp, value])
-    dest = root / 'data' / 'gauge-history' / (month + '.json')
+    dest = Path(root) / 'data' / 'gauge-history' / (month + '.json')
     if not days:
         if dest.exists():
-            raise ValueError(f'Empty USGS response for existing archive {dest}')
+            raise ValueError(f'Empty NOAA response for existing archive {dest}')
         return 0
-    payload = dict(site=site, parameterCd=PARAMETER, datum='NAVD88', unit='ft', scale=100,
-                   days=days)
+    payload = dict(site=site, agency='NOAA', parameterCd=PARAMETER, datum='NAVD88',
+                   unit='ft', scale=100, days=days)
     if through:
         payload['partialThroughUtc'] = through.astimezone(timezone.utc).isoformat()
         if dest.exists():
             previous = json.loads(dest.read_text())
-            if previous.get('partialThroughUtc', '') > payload['partialThroughUtc']:
-                return sum(map(len, previous['days'].values()))
-            for day, prior in previous['days'].items():
-                combined = dict(prior)
-                combined.update(days.get(day, []))
-                days[day] = sorted(combined.items())
+            if matches(previous, site):
+                cutoff = previous.get('partialThroughUtc')
+                if cutoff and datetime.fromisoformat(cutoff.replace('Z', '+00:00')) > through:
+                    return sum(map(len, previous['days'].values()))
+                for day, prior in previous['days'].items():
+                    combined = dict(prior)
+                    combined.update(days.get(day, []))
+                    days[day] = sorted(combined.items())
     dest.parent.mkdir(parents=True, exist_ok=True)
     content = json.dumps(payload, separators=(',', ':')) + '\n'
     with tempfile.NamedTemporaryFile('w', dir=dest.parent, delete=False) as output:
@@ -119,16 +135,18 @@ def main():
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     config = json.loads((root / 'tools/app/town-profile.json').read_text())['config']
-    site = config['site']['usgsGaugeId']
-    if not re.fullmatch(r'\d{8}', site) or config['observed']['usgsParameterCd'] != PARAMETER:
-        raise ValueError('Unexpected USGS site or parameter in mapper configuration')
+    site = config['site']['noaaGaugeId']
+    if site != STATION or config['observed']['usgsParameterCd'] != PARAMETER:
+        raise ValueError('Unexpected NOAA site or parameter in mapper configuration')
     now = datetime.now(LOCAL)
     month = now.strftime('%Y-%m') if args.current else (args.month or (now.date().replace(day=1) - timedelta(days=1)).strftime('%Y-%m'))
     dest = root / 'data/gauge-history' / (month + '.json')
-    if args.if_missing and dest.is_file() and 'partialThroughUtc' not in json.loads(dest.read_text()):
-        return
+    if args.if_missing and dest.is_file():
+        previous = json.loads(dest.read_text())
+        if matches(previous, site) and 'partialThroughUtc' not in previous:
+            return
     through = now if args.current else None
-    count = archive_month(root, site, month, fetch_month(month, [site], through), through)
+    count = archive_month(root, site, month, fetch_month(month, site, through), through)
     print(f'{site} {month}: {count} measurements')
 
 

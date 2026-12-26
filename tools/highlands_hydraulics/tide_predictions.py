@@ -1,4 +1,4 @@
-"""Pack NOAA Sea Bright GMT high/low MLLW predictions from datagetter JSON files."""
+"""Pack NOAA Sandy Hook GMT high/low MLLW predictions from datagetter JSON files."""
 import argparse
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -24,6 +24,6 @@ if __name__ == "__main__":
     ordered = [extrema[t] for t in sorted(extrema)]
     if not ordered or any(b[0] - a[0] > 24*60 for a,b in zip(ordered, ordered[1:])):
         raise ValueError("Missing NOAA prediction coverage")
-    result = {"station":"8531804", "datum":"MLLW", "source":"https://tidesandcurrents.noaa.gov/noaatidepredictions.html?id=8531804",
+    result = {"station":"8531680", "datum":"MLLW", "source":"https://tidesandcurrents.noaa.gov/noaatidepredictions.html?id=8531680",
               "fields":["UTC epoch minute", "thousandths of a foot", "high tide flag"], "extrema":ordered}
     args.output.write_text(json.dumps(result,separators=(",",":"))+"\n")

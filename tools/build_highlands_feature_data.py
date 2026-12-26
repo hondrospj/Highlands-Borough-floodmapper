@@ -50,6 +50,7 @@ def ground(lon,lat):
  return None
 # Hourly archived maxima retain their documented cadence. No fabricated 15-minute observations.
 obs=json.loads((repo/'observed.json').read_text());series=[]
+if obs['site']!='8531680' or obs['datum']!='NAVD88':raise ValueError('Expected the Sandy Hook NAVD88 archive')
 for day in obs['days']:
  for row in day.get('hours',[]):
   val=row.get('navd88StageFt');stamp=row.get('timeUtc')
@@ -69,8 +70,8 @@ for end in range(1,len(series)+1):
  start=end
 peaks=sorted(e['rebasedNavd88Ft']for e in events)
 cdf=ns['build_cdf_payload'](obs,events,peaks,trend,json.loads((raw/'slr.json').read_text()),trend_meta)
-cdf['schema']='highlands-flood-history-projections-v4';cdf['site']={'name':'Sea Bright USGS 01407600','usgsId':'01407600','noaaScenarioStationId':'8531680','noaaScenarioStationName':'Sandy Hook'}
-cdf['sources']['observed']='Existing Sea Bright USGS 01407600 hourly-max archive';cdf['sources']['localObservedTrend']='Equal-weight monthly means of the existing hourly-max archive; hourly maxima may bias the mean.'
+cdf['schema']='highlands-flood-history-projections-v4';cdf['site']={'name':'Sandy Hook NOAA 8531680','noaaGaugeId':'8531680','noaaScenarioStationId':'8531680','noaaScenarioStationName':'Sandy Hook'}
+cdf['sources']['observed']='Existing Sandy Hook NOAA 8531680 hourly-max archive';cdf['sources']['localObservedTrend']='Equal-weight monthly means of the existing hourly-max archive; hourly maxima may bias the mean.'
 cdf['method']['historic']='Local maxima in contiguous hourly-max records, separated by at least six hours with 0.2 ft prominence; gauge exceedances, not documented property flood events.'
 cdf['floodDefinition']['elevationRule']='Local five-foot terrain at NSI structure point plus USACE modeled foundation height; parcel representative point if no structure is matched.'
 cdf['limitations']=['Screening estimate, not surveyed first-floor elevation or validated property flood history.','Projected counts assume a stationary tide distribution shifted by relative sea-level change; do not include changing storm climatology, waves, or future defenses.','Bootstrap range describes sample variation only; excludes floor, terrain, sea-level-scenario and hydraulic-model uncertainty.','No inference that a parcel is hydrologically connected solely because a gauge exceeds its floor.']
@@ -123,7 +124,7 @@ for years in [1,2,5,10,20,50,100,200,500,1000,2000,5000,10000]:
  for i in range(97):
   offset=i/4-12;stage=target-6*(1-math.cos(math.pi*offset/12))/2
   stamp=datetime.datetime(2026,1,1,tzinfo=datetime.timezone.utc)+datetime.timedelta(hours=12+offset)
-  rows.append({'timeUtc':stamp.isoformat().replace('+00:00','Z'),'offsetHours':offset,'navd88StageFt':round(stage,3),'mllwStageFt':round(stage+2.13,3),'syntheticStorm':True,'observationInterval':'15min'})
+  rows.append({'timeUtc':stamp.isoformat().replace('+00:00','Z'),'offsetHours':offset,'navd88StageFt':round(stage,3),'mllwStageFt':round(stage+2.82,3),'syntheticStorm':True,'observationInterval':'15min'})
  intervals.append({'years':years,'targetNavd88Ft':round(target,4),'series15min':rows})
 save('return-intervals.json',{'schema':'highlands-published-naccs-scenarios-v1','generatedUtc':now,'stationId':11544,'stationCoordinates':station['geometry'],'source':'https://services.northeastoceandata.org/arcgis1/rest/services/NACCS/NACCS/MapServer/1','sourceDatum':'NAVD88','method':'Published NACCS 2015 mean still-water ARI level at nearby Sandy Hook Bay save point 11544. Direct levels, no local-gauge weighting.','shapeMethod':'Illustrative symmetric 24-hour 6-foot rise/fall centered on each published crest. Shape and duration have no return-period interpretation and are not a local storm simulation.','windowHours':24,'intervals':intervals})
 roads=json.loads((raw/'roads.json').read_text());save('roads.geojson',roads)

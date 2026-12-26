@@ -42,7 +42,7 @@ def fit_local_gauge_trend(times: list[int], levels: list[float]) -> tuple[float,
     fitted = np.asarray(xs) * slope + intercept
     residual = np.asarray(ys) - fitted
     return float(slope), {
-        "method": "ordinary least squares on equal-weight monthly means of the existing Sea Bright hourly-max archive",
+        "method": "ordinary least squares on equal-weight monthly means of the existing Sandy Hook hourly-max archive",
         "monthlyMeanCount": len(xs),
         "firstMonth": min(monthly),
         "lastMonth": max(monthly),
@@ -266,13 +266,13 @@ def build_cdf_payload(
         "generatedUtc": datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
         "currentYear": CURRENT_YEAR,
         "site": {
-            "name": "Sea Bright USGS 01407600",
-                        "usgsId": "01407600",
+            "name": "Sandy Hook NOAA 8531680",
+            "noaaGaugeId": "8531680",
             "noaaScenarioStationId": "8531680",
             "noaaScenarioStationName": "Sandy Hook",
         },
         "sources": {
-            "observed": "Existing Sea Bright USGS 01407600 hourly-max archive",
+            "observed": "Existing Sandy Hook NOAA 8531680 hourly-max archive",
             "seaLevelScenarios": "NOAA CO-OPS 2022 Interagency Sea Level Report station projections",
             "scenarioReportYear": 2022,
             "localObservedTrend": "Equal-weight monthly means of the existing hourly-max archive",

@@ -44,6 +44,8 @@ jobs:
             /tools/archive_gauge_month.py
             /tools/app/town-profile.json
             /tools/refresh_contract.py
+            /tests/highlands-forecast-cycle.test.cjs
+            /tools/test_highlands_v41.mjs
             /index.html
             /forecast.json
             /observed.json

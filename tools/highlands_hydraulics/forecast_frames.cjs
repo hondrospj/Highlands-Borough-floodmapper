@@ -1,4 +1,4 @@
-// Use the most recent contiguous measured Sea Bright series ending before the
+// Use the most recent contiguous measured Sandy Hook series ending before the
 // forecast. A gauge outage breaks continuity; an old crest cannot seed a new run.
 const fs = require("node:fs");
 const path = require("node:path");
@@ -14,12 +14,12 @@ function antecedents(root, start) {
     const file = path.join(directory,month+".json");
     if (!fs.existsSync(file)) continue;
     const archive = JSON.parse(fs.readFileSync(file));
-    if (archive.site !== "01407600" || archive.parameterCd !== "72279" || archive.datum !== "NAVD88" ||
+    if (archive.site !== "8531680" || archive.agency !== "NOAA" || archive.parameterCd !== "water_level" || archive.datum !== "NAVD88" ||
         archive.unit !== "ft" || archive.scale !== 100) throw Error("Unexpected forecast initialization gauge");
     for (const day of Object.values(archive.days)) for (const [sec,value] of day) {
       const time = sec*1000;
       if (time < start && time >= start-25*hour) byTime.set(time,{
-        time,level:value/100,row:{source:"usgs-iv", sourceStationId:archive.site, observationInterval:"instantaneous"}
+        time,level:value/100,row:{source:"noaa-water-level", sourceStationId:archive.site, observationInterval:"instantaneous"}
       });
     }
   }
@@ -32,12 +32,14 @@ function antecedents(root, start) {
 }
 
 function* forecastFrames(forecast, root, thresholds, report) {
-  const tides = require(path.join(root,"assets/highlands-hydraulics/sea-bright-tides.json"));
+  const tides = require(path.join(root,"assets/highlands-hydraulics/sandy-hook-tides.json"));
+  if (tides.station !== "8531680" || tides.datum !== "MLLW" || forecast.stationId !== tides.station ||
+      forecast.navd88OffsetFromMllwFt !== -2.82) throw Error("Highlands needs matching Sandy Hook tides and forecast");
   for (const scenario of ["mean","lowEnd","highEnd"]) {
     const rows = forecast.scenarioForecasts[scenario].hours;
     const start=Date.parse(rows[0].timeUtc);
     const history = antecedents(root, start);
-    report[scenario] = {measuredSamples:history.length, firstMeasuredUtc:history.length ?
+    report[scenario] = {stationId:tides.station,measuredSamples:history.length, firstMeasuredUtc:history.length ?
       new Date(history[0].time).toISOString() : null, lastMeasuredUtc:history.length ?
       new Date(history.at(-1).time).toISOString() : null};
     const slots = [];

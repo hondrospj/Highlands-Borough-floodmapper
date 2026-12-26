@@ -58,21 +58,22 @@ jobs:
               "id": "default",
               "zoneName": "Highlands Borough",
               "label": "Highlands Borough",
-              "gaugeName": "Sea Bright",
-              "petssGaugeId": "8531804",
-              "usgsGaugeId": "01407600",
-              "noaaGaugeId": "8531804",
-              "observedSource": "usgs",
-              "navd88OffsetFromMllwFt": -2.13,
+              "gaugeName": "Sandy Hook",
+              "gaugeAgency": "NOAA",
+              "petssGaugeId": "8531680",
+              "usgsGaugeId": "8531680",
+              "noaaGaugeId": "8531680",
+              "observedSource": "noaa",
+              "navd88OffsetFromMllwFt": -2.82,
               "thresholdsMllw": {
-                "minorLow": 5.2,
-                "moderateLow": 6.2,
-                "majorLow": 7.2
+                "minorLow": 6.7,
+                "moderateLow": 7.7,
+                "majorLow": 8.7
               },
               "thresholdsNavd88": {
-                "minorLow": 3.07,
-                "moderateLow": 4.07,
-                "majorLow": 5.07
+                "minorLow": 3.88,
+                "moderateLow": 4.88,
+                "majorLow": 5.88
               }
             }
           ]
@@ -344,6 +345,8 @@ jobs:
                   "zoneId": zone["id"],
                   "zoneName": zone["zoneName"],
                   "gaugeName": zone["gaugeName"],
+                  "gaugeAgency": zone["gaugeAgency"],
+                  "observedSource": zone["observedSource"],
                   "stationId": zone["petssGaugeId"],
                   "stationName": f"{zone['gaugeName'].upper()}, NJ",
                   "noaaGaugeId": zone["noaaGaugeId"],

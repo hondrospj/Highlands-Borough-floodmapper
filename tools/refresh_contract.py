@@ -29,10 +29,18 @@ def observations(root,now):
 def validate(root,profile,now=None,part="all"):
     now=now or datetime.now(timezone.utc);info={"profile":profile,"checkedAtUtc":iso(now)};files=[]
     if profile=="mapper":
-        f=load(root,"forecast.json");o=load(root,"observed.json");assert str(f["stationId"])=="8531804" and str(o["site"])=="01407600" and o["datum"]=="NAVD88","Mapper gauge/datum mismatch"
+        f=load(root,"forecast.json");o=load(root,"observed.json")
+        station="8531680"
+        assert (f.get("stationId")==f.get("noaaGaugeId")==f.get("usgsGaugeId")==station
+                and f.get("gaugeAgency")=="NOAA" and f.get("observedSource")=="noaa"
+                and Path(f.get("sourceMember","")).name==station+".csv"),"Mapper forecast must use NOAA Sandy Hook"
+        assert (o.get("site")==station
+                and o.get("sourceType")=="NOAA_COOPS_water_level_hourly_max_MLLW_converted_to_NAVD88"),"Mapper observations must use NOAA Sandy Hook"
+        assert (f.get("sourceDatum")=="MLLW" and f.get("mapDatum")==o.get("datum")=="NAVD88"
+                and f.get("navd88OffsetFromMllwFt")==o.get("navd88OffsetFromMllwFt")==-2.82),"Mapper gauge/datum mismatch"
         assert f.get("operationalForecastStatistic")=="ensemble_mean","Operational forecast must remain NOAA mean"
         latest=max(r["timeUtc"]for d in o["days"]for r in d.get("hours",[])if r.get("timeUtc")and isinstance(r.get("navd88StageFt"),(int,float))and math.isfinite(r["navd88StageFt"]))
-        info.update(station="8531804",observationStation="01407600",datum="NAVD88",latestObservationUtc=latest,latestUpstreamCycleUtc=f["petssCycleUtc"],forecastEndUtc=f["forecastEndUtc"])
+        info.update(station=station,observationStation=station,datum="NAVD88",latestObservationUtc=latest,latestUpstreamCycleUtc=f["petssCycleUtc"],forecastEndUtc=f["forecastEndUtc"])
         if part in ("all","forecast"):
             age(f["issuedUtc"],now,6);age(f["petssCycleUtc"],now,18);assert instant(f["forecastEndUtc"])>=now+timedelta(hours=48),"Forecast coverage too short"
         if part in ("all","observed"):age(latest,now,6);age(o["lastProcessedISO"],now,6)

@@ -12,7 +12,7 @@
     const nativeDownload = getDownloadFrameItems;
     const site = getUsgsObservedSiteId();
     const parameter = getUsgsObservedParameterCd();
-    if (!site || parameter !== '72279') return;
+    if (site !== '8531680' || parameter !== 'water_level') return;
 
     const usesBucketMaxima = typeof buildObservedQuarterHourMaxima === 'function';
     let store;
@@ -43,7 +43,7 @@
       }
       const file = await request.promise;
       if (file?.partialThroughUtc && request.expires === Infinity) request.expires = Date.now() + 15*60000;
-      if (file?.site !== site || file.parameterCd !== parameter || file.datum !== 'NAVD88' ||
+      if (file?.agency !== 'NOAA' || file.site !== site || file.parameterCd !== parameter || file.datum !== 'NAVD88' ||
           file.unit !== 'ft' || file.scale !== 100 || !Array.isArray(file.days?.[date])) return null;
       const samples = [];
       let lastTime = -Infinity;
@@ -60,25 +60,52 @@
     }
 
     async function officialRows(startMs, endMs) {
-      const url = new URL('https://waterservices.usgs.gov/nwis/iv/');
-      const iso = ms => new Date(ms).toISOString().replace(/\.\d{3}Z$/, 'Z');
-      url.search = new URLSearchParams({format: 'json', sites: site, parameterCd: parameter,
-        startDT: iso(startMs - 7200000), endDT: iso(Math.min(endMs + 7200000, Date.now())), siteStatus: 'all'});
-      const data = await fetchJson(url.href, {timeoutMs: 15000});
-      const samples = [];
-      for (const series of data?.value?.timeSeries || []) {
-        if (!series.sourceInfo?.siteCode?.some(code => code.value === site) ||
-            !series.variable?.variableCode?.some(code => code.value === parameter) ||
-            series.variable.unit?.unitCode !== 'ft') continue;
-        const noData = Number(series.variable.noDataValue);
-        for (const group of series.values || []) for (const row of group.value || []) {
-          const time = Date.parse(row.dateTime);
-          const value = normalizeStageValue(row.value);
-          if (Number.isFinite(value) && Math.abs(value) < 100 && value !== noData &&
-              /(?:Z|[+-]\d\d:\d\d)$/i.test(row.dateTime) && time >= startMs && time < endMs) samples.push(row);
+      const utc = ms => new Date(ms).toISOString().slice(0, 16).replace(/-/g, '').replace('T', ' ');
+      const samples = new Map();
+      const stop = Math.min(endMs, Date.now() + 1);
+      // Keep every request within the CO-OPS water_level product's date limit.
+      for (let start = startMs; start < stop; start += 30 * 86400000) {
+        const until = Math.min(start + 30 * 86400000, stop);
+        const url = new URL('https://api.tidesandcurrents.noaa.gov/api/prod/datagetter');
+        url.search = new URLSearchParams({format: 'json', station: site, product: parameter,
+          datum: 'MLLW', units: 'english', time_zone: 'gmt', application: 'ShorelySafe',
+          begin_date: utc(start), end_date: utc(until - 1)});
+        const data = await fetchJson(url.href, {timeoutMs: 15000});
+        if (data?.metadata?.id !== site || !Array.isArray(data.data) || data.error) continue;
+        for (const row of data.data) {
+          if (!/^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(row?.t)) continue;
+          const time = Date.parse(row.t.replace(' ', 'T') + ':00Z');
+          const mllw = normalizeStageValue(row.v);
+          if (!(time >= start && time < until) || !Number.isFinite(mllw) || Math.abs(mllw) >= 100) continue;
+          // Round in MLLW first, as in the hourly and monthly ingestion paths.
+          const value = (Math.round(mllw * 100 + 1e-7) - 282) / 100;
+          if (Math.abs(value) >= 100) continue;
+          samples.set(time, samples.has(time) && samples.get(time) !== value ? null : value);
         }
       }
-      return samples;
+      return [...samples].filter(([, value]) => value !== null)
+        .map(([time, value]) => ({dateTime: new Date(time).toISOString(), value}));
+    }
+
+    function normalizeReadings(samples) {
+      // Keep the existing spike screening, six-minute metadata and gap policy.
+      const groups = normalizeUsgsIvObservedDays({value: {timeSeries: [{sourceInfo: {siteCode: [{value: site}]},
+        variable: {variableCode: [{value: parameter}], noDataValue: -999999}, values: [{value: samples}]}]}});
+      for (const day of groups) {
+        day.source = 'noaa-coops-water-level';
+        for (const row of day.hours) row.source = day.source;
+      }
+      return groups;
+    }
+
+    if (typeof fetchRecentUsgsObservedDays === 'function') {
+      fetchRecentUsgsObservedDays = async (startDate, endDate) => {
+        if (!startDate || !endDate || startDate > endDate) return [];
+        const start = parseStoredLocalNyToDate(startDate + 'T00:00');
+        const end = parseStoredLocalNyToDate(addDaysToDateKey(endDate, 1) + 'T00:00');
+        if (!start || !end) return [];
+        return normalizeReadings(await officialRows(start.getTime(), end.getTime()));
+      };
     }
 
     function loadDay(cache, date) {
@@ -149,10 +176,7 @@
           if (time >= startMs - 1800000 && time < endMs + 1800000) samples.push(row);
         }
       }
-      // Reuse the mapper's spike screening, six-minute measurement metadata, and gap policy.
-      const groups = normalizeUsgsIvObservedDays({value: {timeSeries: [{sourceInfo: {siteCode: [{value: site}]},
-        variable: {variableCode: [{value: parameter}], noDataValue: -999999}, values: [{value: samples}]}]}});
-      const raw = groups.flatMap(group => group.hours);
+      const raw = normalizeReadings(samples).flatMap(group => group.hours);
       // The native reader can already have today's provisional readings in memory.
       const provisional = (day.timelineRawHours || day.hours || []).filter(hour => hour.isLiveObservedBackfill);
       if (provisional.length) {

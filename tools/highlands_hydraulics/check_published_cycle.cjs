@@ -1,14 +1,11 @@
 const fs = require("node:fs");
 const { config } = require("../app/town-profile.json");
-const { selectForecast } = require("./forecast_source.cjs");
+const { selectForecast, validateForecastGauge } = require("./forecast_source.cjs");
 const url = "https://hondrospj.github.io/Highlands-Borough-floodmapper/assets/highlands-forecast/current.json";
 
 function needsRefresh(source, live) {
-  for (const forecast of [source, live]) {
-    if (forecast?.stationId !== config.site.petssGaugeId || forecast.usgsGaugeId !== config.site.usgsGaugeId) {
-      throw Error("Cannot compare Highlands forecasts from different gauges");
-    }
-  }
+  validateForecastGauge(source);
+  validateForecastGauge(live);
   const latest = Date.parse(source.sourceCycleUtc);
   const current = Date.parse(live.sourceCycleUtc ?? live.petssCycleUtc);
   if (![latest, current].every(Number.isFinite)) throw Error("Missing or invalid model cycle");

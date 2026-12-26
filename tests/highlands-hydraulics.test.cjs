@@ -183,7 +183,7 @@ test("a disconnected depression drains through the ebb and stays dry on a sub-si
 
 test("hourly playback keeps native crest timestamps, respects gaps and skips daily peaks as history", () => {
   const row = (minutes, level, extras = {}) => ({time: minutes * 60000, level,
-    timelineIntervalMinutes: 60, sourceStationId: "01407600", ...extras});
+    timelineIntervalMinutes: 60, sourceStationId: "8531680", ...extras});
   const native = (minutes, level) => row(minutes, level, {observationInterval: "instantaneous"});
   const rows = [row(-60, 4), row(0, 4.8), row(60, 3.7)];
   const end = {...rows[2], [NATIVE_HISTORY]: [native(-6, 4.7), native(12, 5.09), native(24, 4.6), native(42, 4.1)]};
@@ -219,7 +219,7 @@ test("surge at both ends of a continuous history is required for delayed drainag
   const history = historyAtHours([[-1,3],[0,5.2],[3,3.3],[5,3.1],[6,3.4]]);
   const model = () => routedWater(history, floodThresholds, 20);
   near(model().lag.addition, 1.5);
-  history[1].row.tideMllwFt = history[1].level + 2.13;
+  history[1].row.tideMllwFt = history[1].level + 2.82;
   assert.equal(model().lag, null);
   delete history[1].row.tideMllwFt;
   history.at(-1).row = {};
@@ -228,9 +228,9 @@ test("surge at both ends of a continuous history is required for delayed drainag
   near(predictedTideFt(3 * 3600000, [[0,0,0],[360,4000,1]]), 2);
   assert.equal(predictedTideFt(3 * 3600000, [[0,0,0],[600,4000,1]]), null);
   const extrema = [[-360,3400,0],[0,6200,1],[360,3000,0]];
-  for (const sample of history) sample.row = {sourceStationId:"01407600"};
+  for (const sample of history) sample.row = {sourceStationId:"8531680"};
   assert.equal(routedWater(history, floodThresholds, 20, extrema).lag, null, "forecast lacks an issued surge or tide");
-  for (const sample of history) sample.row.source = "usgs-iv-live";
+  for (const sample of history) sample.row.source = "noaa-water-level";
   near(routedWater(history, floodThresholds, 20, extrema).lag.addition, 1.5);
   history.at(-1).row.sourceStationId = "other";
   assert.equal(routedWater(history, floodThresholds, 20, extrema).lag, null);

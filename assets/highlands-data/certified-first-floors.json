@@ -1,7 +1,7 @@
 {
   "schema": "highlands-certified-first-floors-v1",
   "source": "https://highlandsboroughnj.withforerunner.com/elevation-certificates",
-  "historicBaselineGeneratedUtc": "2026-10-16T20:25:09Z",
+  "historicBaselineGeneratedUtc": "2026-12-26T16:20:56Z",
   "buildings": {
     "34025_103288": {
       "parcelId": "1319_59_8",
@@ -194,7 +194,7 @@
       "certificateId": "bb903f5d-4eba-4c33-9c04-cd960329abf9",
       "certificateDate": "2024-06-03",
       "firstFloorField": "C2.a",
-      "historicFloodEventCount": 8
+      "historicFloodEventCount": 19
     },
     "34025_292541": {
       "parcelId": "1319_78_9.03",

@@ -6,9 +6,11 @@ runs:
     - uses: actions/setup-node@v4
       with:
         node-version: '24'
-    - name: Verify forecast cycle selection
+    - name: Verify Sandy Hook forecast selection and mapper compatibility
       shell: bash
-      run: node --test tests/highlands-forecast-cycle.test.cjs
+      run: |
+        node --test tests/highlands-forecast-cycle.test.cjs
+        node tools/test_highlands_v41.mjs
     - name: Install offline raster encoders
       shell: bash
       run: npm ci --prefix tools/highlands_hydraulics --no-audit --no-fund
@@ -16,7 +18,7 @@ runs:
       shell: bash
       continue-on-error: true
       run: python3 tools/archive_gauge_month.py --current
-    - name: Select the current Sea Bright forecast and render every quarter hour
+    - name: Select the current NOAA Sandy Hook forecast and render every quarter hour
       shell: bash
       run: |
         node tools/highlands_hydraulics/forecast_source.cjs "$RUNNER_TEMP/highlands-forcing.json"

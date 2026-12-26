@@ -13,16 +13,22 @@ const hour = 3600000;
 const formatTime = time => new Date(time).toISOString();
 const v41Url = 'https://hondrospj.github.io/statewide-service/data/v41_forecasts_mllw.json';
 const petssUrl = 'https://fixture.example/highlands/forecast.json';
+const localPetss = JSON.parse(fs.readFileSync(new URL('../forecast.json', import.meta.url), 'utf8'));
 
-assert.equal(config.site.petssGaugeId, '8531804');
-assert.equal(config.site.usgsGaugeId, '01407600');
-assert.equal(config.datums.navd88OffsetFromMllwFt, -2.13);
+assert.equal(config.site.petssGaugeId, '8531680');
+assert.equal(config.site.noaaGaugeId, '8531680');
+assert.equal(config.site.usgsGaugeId, '8531680');
+assert.equal(config.site.gaugeAgency, 'NOAA');
+assert.equal(config.site.gaugeName, 'Sandy Hook');
+assert.equal(config.datums.navd88OffsetFromMllwFt, -2.82);
+assert.deepEqual(config.thresholds.mllw, {minor: 6.7, moderate: 7.7, major: 8.7});
+assert.deepEqual(config.thresholds.navd88, {minor: 3.88, moderate: 4.88, major: 5.88});
 
-const seaBright = {
-  station_id: '8531804',
-  gauge_id: '01407600',
-  gauge_agency: 'USGS',
-  navd88_to_mllw_ft: 2.13,
+const sandyHook = {
+  station_id: '8531680',
+  gauge_id: '8531680',
+  gauge_agency: 'NOAA',
+  navd88_to_mllw_ft: 2.82,
   datum: 'MLLW',
   model_time_utc: formatTime(issue),
   forecast_hours: 144,
@@ -46,18 +52,17 @@ const originalFeed = {
   units: 'ft',
   forecast_statistic: 'ensemble_mean',
   stations: {
-    '8531804': seaBright,
-    '8531680': {...seaBright, station_id: '8531680', gauge_id: '8531680',
-      gauge_agency: 'NOAA', navd88_to_mllw_ft: 2.82},
+    '8531680': sandyHook,
+    '8531804': {...sandyHook, station_id: '8531804', gauge_id: '01407600',
+      gauge_agency: 'USGS', navd88_to_mllw_ft: 2.13},
   },
 };
 
-async function start({ mutate, now = issue + 8.5 * hour, outage = false } = {}) {
+async function start({ mutate, now = issue + 8.5 * hour, outage = false, petss = localPetss } = {}) {
   const feed = structuredClone(originalFeed);
   mutate?.(feed);
   const window = {location: {href:'https://fixture.example/highlands/'}, setTimeout, clearTimeout};
   const requests = [];
-  const petss = {sourceType: 'PETSS fallback'};
   class TestDate extends Date {
     static now() { return now; }
   }
@@ -78,7 +83,9 @@ async function start({ mutate, now = issue + 8.5 * hour, outage = false } = {}) 
     return petss;
   },ctx.fetch);
   if (data !== petss) {
-    const pack = {version:1,run:'a'.repeat(24),frames:{},forecast:data};
+    const initialization = Object.fromEntries(Object.keys(data.scenarioForecasts)
+      .map(name => [name, {stationId: '8531680'}]));
+    const pack = {version:1,run:'a'.repeat(24),frames:{},forecast:data,initialization};
     ctx.fetch = async input => {
       assert.equal(new URL(input).pathname,'/highlands/assets/highlands-forecast/current.json');
       return {ok:true,json:async()=>structuredClone(pack)};
@@ -94,13 +101,16 @@ async function start({ mutate, now = issue + 8.5 * hour, outage = false } = {}) 
 const {ctx, data, petss, requests} = await start();
 assert.equal(data.sourceType, 'SHORELYSAFE_V41_WEIGHTED_ECMWF_103_PATHS');
 assert.equal(data.sourceCycleUtc, formatTime(issue));
-assert.equal(data.usgsGaugeId, '01407600');
-assert.equal(data.stationId, '8531804');
+assert.equal(data.usgsGaugeId, '8531680');
+assert.equal(data.noaaGaugeId, '8531680');
+assert.equal(data.stationId, '8531680');
+assert.equal(data.gaugeAgency, 'NOAA');
+assert.equal(data.gaugeName, 'Sandy Hook');
 assert.equal(data.weatherPaths, 103);
 assert.equal(data.forecastStartUtc, formatTime(issue + 9 * hour));
 assert.equal(data.forecastEndUtc, formatTime(issue + 93 * hour));
 for (const [scenario, navd, mllw] of [
-  ['mean', 4.2784, 6.4084], ['lowEnd', 3.9457, 6.0757], ['highEnd', 4.5341, 6.6641],
+  ['mean', 3.5884, 6.4084], ['lowEnd', 3.2557, 6.0757], ['highEnd', 3.8441, 6.6641],
 ]) {
   const rows = data.scenarioForecasts[scenario].hours;
   assert.equal(rows.length, 85);
@@ -117,6 +127,9 @@ assert.throws(() => validateForecastWindow(incomplete), /lowEnd/);
 const shifted = structuredClone(data);
 shifted.scenarioForecasts.highEnd.hours[24].timeUtc = shifted.scenarioForecasts.highEnd.hours[23].timeUtc;
 assert.throws(() => validateForecastWindow(shifted), /highEnd/);
+const wrongDatum = structuredClone(data);
+wrongDatum.scenarioForecasts.mean.hours[0].navd88StageFt += 0.69;
+assert.throws(() => validateForecastWindow(wrongDatum), /mean/);
 assert.throws(() => validateForecastWindow({...data, forecastEndUtc:formatTime(issue + 105 * hour)}), /84-hour/);
 
 ctx.FORECAST_URL = petssUrl;
@@ -135,12 +148,13 @@ assert.equal(ctx.physicsManifestMatchesForecastCycle({}), true);
 assert.match(ctx.HELP_COPY.forecastType.body, /NOAA PETSS/);
 
 for (const failed of [
-  {mutate: feed => delete feed.stations['8531804']},
-  {mutate: feed => { feed.stations['8531804'] = feed.stations['8531680']; }},
-  {mutate: feed => { feed.stations['8531804'].gauge_id = '01411360'; }},
-  {mutate: feed => { feed.stations['8531804'].navd88_to_mllw_ft = 2.82; }},
-  {mutate: feed => { feed.stations['8531804'].points[15].t = formatTime(issue + 15 * hour); }},
-  {mutate: feed => { feed.stations['8531804'].points[15].source_twl10p = 8; }},
+  {mutate: feed => delete feed.stations['8531680']},
+  {mutate: feed => { feed.stations['8531680'] = feed.stations['8531804']; }},
+  {mutate: feed => { feed.stations['8531680'].gauge_id = '01407600'; }},
+  {mutate: feed => { feed.stations['8531680'].gauge_agency = 'USGS'; }},
+  {mutate: feed => { feed.stations['8531680'].navd88_to_mllw_ft = 2.13; }},
+  {mutate: feed => { feed.stations['8531680'].points[15].t = formatTime(issue + 15 * hour); }},
+  {mutate: feed => { feed.stations['8531680'].points[15].source_twl10p = 8; }},
   {now: issue + 18 * hour + 1},
   {outage: true},
 ]) {
@@ -149,4 +163,12 @@ for (const failed of [
   assert.deepEqual(fallback.requests, [v41Url, petssUrl]);
 }
 
-console.log('Highlands Version 41 station, datum, three scenarios, reload, and fallback verified.');
+for (const mismatch of [
+  {stationId: '8531804'}, {noaaGaugeId: '8531804'}, {usgsGaugeId: '01407600'},
+  {gaugeAgency: 'USGS'}, {gaugeName: 'Sea Bright'}, {navd88OffsetFromMllwFt: -2.13},
+  {sourceMember: 'petss.20261226/t06z.csv/8531804.csv'}, {sourceType: data.sourceType},
+]) {
+  await assert.rejects(start({outage:true, petss: {...localPetss, ...mismatch}}), /Sandy Hook/);
+}
+
+console.log('Highlands Sandy Hook V41 station, datum, three scenarios, reload and PETSS fallback verified.');

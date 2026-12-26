@@ -1,16 +1,38 @@
 const FORECAST_HOURS = 84;
 const HOUR_MS = 3600000;
+const SANDY_HOOK = "8531680";
+const NAVD_OFFSET_FT = -2.82;
+const PETSS_SOURCE = "NOMADS_PETSS_FORECAST_ONLY_station_csv_TWL_TWL10p_TWL90p";
+
+// usgsGaugeId is the shared mapper's legacy field name, including for NOAA gauges.
+function validateGauge(site, stationId, navdOffset) {
+  if (stationId !== SANDY_HOOK || site?.noaaGaugeId !== SANDY_HOOK ||
+      site.usgsGaugeId !== SANDY_HOOK || site.gaugeAgency !== "NOAA" ||
+      site.gaugeName !== "Sandy Hook" || navdOffset !== NAVD_OFFSET_FT) {
+    throw Error("Highlands requires NOAA Sandy Hook 8531680 with the -2.82 ft NAVD88 offset.");
+  }
+}
+
+function validateForecastGauge(forecast) {
+  validateGauge(forecast, forecast?.stationId, forecast?.navd88OffsetFromMllwFt);
+  if (forecast.sourceDatum !== "MLLW" || forecast.mapDatum !== "NAVD88")
+    throw Error("Expected Sandy Hook MLLW guidance and NAVD88 map levels.");
+}
 
 function validateForecastWindow(forecast) {
+  validateForecastGauge(forecast);
   const start = Date.parse(forecast.forecastStartUtc);
   const end = Date.parse(forecast.forecastEndUtc);
   if (!Number.isFinite(start) || end !== start + FORECAST_HOURS * HOUR_MS)
     throw Error("Highlands requires an 84-hour forecast before replacing the published cycle.");
+  // PETSS rounds the two reported stages independently to hundredths of a foot.
+  const tolerance = forecast.sourceType === PETSS_SOURCE ? 0.010001 : 0.000001;
   for (const name of ["mean", "lowEnd", "highEnd"]) {
     const rows = forecast.scenarioForecasts?.[name]?.hours;
     if (!Array.isArray(rows) || rows.length !== FORECAST_HOURS + 1 ||
         !rows.every((row, i) => Date.parse(row?.timeUtc) === start + i * HOUR_MS &&
-          Number.isFinite(row.navd88StageFt))) {
+          Number.isFinite(row.navd88StageFt) && Number.isFinite(row.mllwStageFt) &&
+          Math.abs(row.mllwStageFt + NAVD_OFFSET_FT - row.navd88StageFt) <= tolerance)) {
       throw Error("Incomplete hourly forecast coverage for " + name);
     }
   }
@@ -21,14 +43,14 @@ async function selectForecast(config, fallback, fetcher = fetch) {
   const v41Url = "https://hondrospj.github.io/statewide-service/data/v41_forecasts_mllw.json";
   const hour = HOUR_MS;
   const stationId = config.site.petssGaugeId;
-  const gaugeId = config.site.usgsGaugeId;
+  const gaugeId = config.site.noaaGaugeId;
   const navdOffset = config.datums.navd88OffsetFromMllwFt;
+  validateGauge(config.site, stationId, navdOffset);
   const sourceType = "SHORELYSAFE_V41_WEIGHTED_ECMWF_103_PATHS";
   const geps20SourceType = "SHORELYSAFE_V41_WEIGHTED_ECMWF_GEPS20_124_PATHS";
   const geps20Url = new URL("v41_geps20_forecasts_mllw.json", v41Url).href;
   const holdRelease = Date.parse("2026-11-26T05:00:00Z");
   const firstReplacementIssue = Date.parse("2026-11-26T00:00:00Z");
-  const heldStationId = stationId === "8531804" ? "8531680" : stationId;
   const geps20Paths = { ifs: 1, aifs: 1, eps: 50, aifs_ens: 51, geps: 21 };
 
   async function getJson(url, timeout) {
@@ -61,13 +83,11 @@ async function selectForecast(config, fallback, fetcher = fetch) {
   }
 
   function canLoadGeps20(feed, now) {
-    // The Sea Bright mapper shares Highlands' release gate with its Sandy Hook counterpart.
-    const heldStation = feed.stations?.[heldStationId];
+    const heldStation = feed.stations?.[stationId];
     return now >= holdRelease && Date.parse(feed.model_time_utc) >= firstReplacementIssue &&
-      heldStation?.station_id === heldStationId &&
+      heldStation?.station_id === stationId &&
       heldStation.model_time_utc === feed.model_time_utc &&
-      !Object.hasOwn(heldStation, "issued_crest_hold") &&
-      !Object.hasOwn(feed.stations[stationId], "issued_crest_hold");
+      !Object.hasOwn(heldStation, "issued_crest_hold");
   }
 
   function toTownForecast(feed, now, geps20 = false) {
@@ -78,14 +98,13 @@ async function selectForecast(config, fallback, fetcher = fetch) {
     const rows = station?.points;
     if (feed?.schema_version !== 1 || feed.model_version !== "v41" ||
         feed.datum !== "MLLW" || feed.units !== "ft" || feed.forecast_statistic !== "ensemble_mean" ||
-        station?.station_id !== stationId || station.gauge_id !== gaugeId || station.gauge_agency !== "USGS" ||
+        station?.station_id !== stationId || station.gauge_id !== gaugeId || station.gauge_agency !== "NOAA" ||
         station.datum !== "MLLW" || station.model_time_utc !== feed.model_time_utc ||
         station.physical_paths !== (geps20 ? 124 : 103) ||
         !/^[0-9a-f]{64}$/.test(station.forecast_receipt_sha256) ||
         (geps20 && (!isGeps20(feed, issue) || station.forecast_hours < 144 ||
           Object.hasOwn(station, "issued_crest_hold"))) ||
-        !Number.isFinite(sourceOffset) || !Number.isFinite(navdOffset) ||
-        Math.abs(sourceOffset + navdOffset) > 0.1 ||
+        sourceOffset !== -navdOffset ||
         !Number.isFinite(issue) || issue % (6 * hour) !== 0 || issue > now ||
         now - issue > (geps20 ? 30 : 18) * hour ||
         !Number.isFinite(generated) || generated < issue || generated > now + 5 * 60000 ||
@@ -128,7 +147,9 @@ async function selectForecast(config, fallback, fetcher = fetch) {
       forecastReceiptSha256: station.forecast_receipt_sha256,
       experimental: true,
       gaugeName: config.site.gaugeName,
+      gaugeAgency: config.site.gaugeAgency,
       stationId,
+      noaaGaugeId: gaugeId,
       usgsGaugeId: gaugeId,
       weatherPaths: station.physical_paths,
       sourceCycleUtc: feed.model_time_utc,
@@ -160,13 +181,18 @@ async function selectForecast(config, fallback, fetcher = fetch) {
       }
       return baseline;
     } catch (error) {
-      console.warn("V41 forecast unavailable; using NOAA PETSS guidance.", error);
-      return fallback();
+      const petss = await fallback();
+      if (petss === null) return null; // Late-cycle checks compare V41 only.
+      if (petss?.sourceType !== PETSS_SOURCE || !/(?:^|\/)8531680\.csv$/i.test(petss.sourceMember))
+        throw Error("Expected NOAA PETSS guidance from the Sandy Hook station CSV.");
+      validateForecastWindow(petss);
+      console.warn("V41 forecast unavailable; using NOAA Sandy Hook PETSS guidance.", error);
+      return petss;
     }
   }
   return chooseForecast();
 }
-module.exports = { selectForecast, validateForecastWindow };
+module.exports = { selectForecast, validateForecastGauge, validateForecastWindow };
 
 if (require.main === module) {
   const fs = require("node:fs");

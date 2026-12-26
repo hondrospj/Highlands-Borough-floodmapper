@@ -15,15 +15,16 @@ const local = new Intl.DateTimeFormat('sv-SE', {timeZone: 'America/New_York', ye
   day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'});
 const localIso = date => local.format(date).replace(' ', 'T');
 const shift = (date, days) => new Date(Date.parse(date + 'T12:00Z') + days * 86400000).toISOString().slice(0, 10);
-const site = '01407600';
-const parameter = '72279';
+const site = '8531680';
+const parameter = 'water_level';
 function archive(rows, station = site) {
-  return {site: station, parameterCd: parameter, unit: 'ft', datum: 'NAVD88', scale: 100, days: rows};
+  return {site: station, agency: 'NOAA', parameterCd: parameter, unit: 'ft', datum: 'NAVD88', scale: 100, days: rows};
 }
 function pair(utc, feet) { return [Date.parse(utc) / 1000, Math.round(feet * 100)]; }
 function harness(fetchJson, canonical = false) {
   const day = date => ({date, hours: [{navd88StageFt: 7, source: 'hourly-max'}]});
   const ctx = vm.createContext({Date, URL, URLSearchParams, console: {warn() {}}, fetchJson,
+    fetchRecentUsgsObservedDays() { throw new Error('old endpoint called'); },
     installDailyObservationReader() {}, ensureObservedArchiveForDate: async () => true,
     ensureObservedArchiveRange: async () => true, getObservedDayRecord: day,
     getObservedSourceHoursForDay: row => row.hours,
@@ -62,7 +63,7 @@ test('historical replay preserves exact levels, bounded interpolation, hourly an
   const date = '2026-11-01';
   const compact = archive({[date]: [pair('2026-11-01T05:30Z', 1), pair('2026-11-01T06:12Z', 2),
     pair('2026-11-01T06:18Z', 2.6), pair('2026-11-01T06:30Z', 3)]});
-  const ctx = harness(async url => url.includes('/gauge-history/') ? compact : {value: {timeSeries: []}});
+  const ctx = harness(async url => url.includes('/gauge-history/') ? compact : {metadata: {id: site}, data: []});
   await ctx.ensureObservedArchiveForDate(date);
   const frames = series(ctx, date);
   const at = iso => frames.find(row => row.timeUtc === iso);
@@ -78,25 +79,62 @@ test('historical replay preserves exact levels, bounded interpolation, hourly an
   assert.equal(series(ctx, date)[0].source, 'hourly-max');
 });
 
-test('a mismatched shard falls back to the same USGS series, rejects foreign samples and deduplicates concurrent dates', async () => {
+test('a mismatched shard falls back to NOAA Sandy Hook once per requested date', async () => {
   const date = '2026-07-01';
   const calls = [];
-  const usgsSeries = (station, value) => ({sourceInfo: {siteCode: [{value: station}]}, variable: {
-    variableCode: [{value: parameter}], unit: {unitCode: 'ft'}, noDataValue: -999999},
-    values: [{value: [{value, dateTime: '2026-07-02T03:30:00Z'}]}]});
   const ctx = harness(async url => {
     if (url.includes('/gauge-history/')) return archive({[date]: [pair('2026-07-02T03:30Z', 9)]}, 'foreign-site');
     calls.push(new URL(url));
-    return {value: {timeSeries: [usgsSeries('foreign-site', 8), usgsSeries(site, 2.66)]}};
+    return {metadata: {id: site}, data: [{v: '5.475', t: '2026-07-02 03:30'}]};
   });
   await Promise.all([ctx.ensureObservedArchiveForDate(date), ctx.ensureObservedArchiveForDate(date)]);
   const rows = series(ctx, date);
   assert.equal(calls.length, 3);
-  assert.equal(calls[1].searchParams.get('startDT'), '2026-07-01T02:00:00Z');
-  assert.equal(calls[1].searchParams.get('endDT'), '2026-07-02T06:00:00Z');
+  assert.equal(calls[1].hostname, 'api.tidesandcurrents.noaa.gov');
+  const params = calls[1].searchParams;
+  assert.equal(params.get('begin_date'), '20260701 04:00');
+  assert.equal(params.get('end_date'), '20260702 03:59');
+  assert.equal(params.get('station'), site);
+  assert.equal(params.get('time_zone'), 'gmt');
+  assert.equal(params.get('units'), 'english');
+  assert.equal(params.get('datum'), 'MLLW');
+  assert.equal(params.get('product'), 'water_level');
   assert.equal(rows.length, 1);
   assert.equal(rows[0].navd88StageFt, 2.66);
   assert.equal(rows[0].displayTimeEST, '2026-07-01T23:30');
+});
+
+test('recent backfill requests NOAA in UTC and uses identical rounding, clipping and spike rules', async () => {
+  const calls = [];
+  const ctx = harness(async url => {
+    calls.push(new URL(url));
+    return {metadata: {id: site}, data: [
+      {t: '2026-11-01 03:54', v: '5.00'},
+      {t: '2026-11-01 05:30', v: '2.815'},
+      {t: '2026-11-01 06:30', v: '2.666'},
+      {t: '2026-11-01 06:36', v: '9.70'},
+      {t: '2026-11-01 06:42', v: '2.55'},
+      {t: '2026-11-01 06:48', v: ''},
+      {t: '2026-11-01 06:54', v: '-999999'},
+      {t: '2026-11-01 07:00', v: '2.50'},
+      {t: '2026-11-01 07:00', v: '3.50'},
+      {t: '2026-11-02 05:00', v: '6.20'}
+    ]};
+  });
+  const days = await ctx.fetchRecentUsgsObservedDays('2026-11-01', '2026-11-01');
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].searchParams.get('begin_date'), '20261101 04:00');
+  assert.equal(calls[0].searchParams.get('end_date'), '20261102 04:59');
+  assert.equal(days.length, 1);
+  assert.equal(days[0].source, 'noaa-coops-water-level');
+  assert.deepEqual(Array.from(days[0].hours, r => r.navd88StageFt), [0, -0.15, -0.27]);
+  assert.ok(days[0].hours.every(row => row.source === days[0].source && row.sourceStationId === site));
+  assert.equal(days[0].rejectedLiveSampleTimes.length, 1);
+});
+
+test('live backfill rejects a different NOAA gauge', async () => {
+  const ctx = harness(async () => ({metadata: {id: '8531804'}, data: [{t: '2026-07-01 12:00', v: '5'}]}));
+  assert.equal((await ctx.fetchRecentUsgsObservedDays('2026-07-01', '2026-07-01')).length, 0);
 });
 
 test('an unavailable gauge leaves the quarter-hour empty and retains the archived hourly maximum', async () => {
@@ -112,7 +150,7 @@ test('the canonical second pass and export preserve a 36-minute gauge outage', a
   const date = '2026-11-26';
   const compact = archive({[date]: ['23:00', '23:06', '23:42', '23:48'].map((t, i) =>
     pair(`${date}T${t}Z`, 1 + i / 4))});
-  const ctx = harness(async url => url.includes('/gauge-history/') ? compact : {value: {timeSeries: []}}, true);
+  const ctx = harness(async url => url.includes('/gauge-history/') ? compact : {metadata: {id: site}, data: []}, true);
   await ctx.ensureObservedArchiveForDate(date);
   const frames = series(ctx, date);
   const at = minute => frames.find(row => row.timeUtc === `${date}T23:${minute}:00.000Z`);

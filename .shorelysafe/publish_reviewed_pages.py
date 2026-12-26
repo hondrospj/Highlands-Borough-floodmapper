@@ -18,7 +18,7 @@ import urllib.request
 CLIENTS = {
     "hondrospj/Avalon-Borough-floodmapper": ("avalon", "8535419", "01411355", -2.58),
     "hondrospj/Cape-May-floodmapper": ("cape-may", "8535901", "01411390", -2.77),
-    "hondrospj/Highlands-Borough-floodmapper": ("highlands", "8531804", "01407600", -2.13),
+    "hondrospj/Highlands-Borough-floodmapper": ("highlands", "8531680", "8531680", -2.82),
 }
 ROOTS = ("index.html", "forecast.json", "observed.json", "toptides.json",
          "petss_station_index.json", "usgs_crests.json", "Boundaries", "assets", "data")
