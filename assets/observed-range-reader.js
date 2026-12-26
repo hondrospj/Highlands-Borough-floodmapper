@@ -27,6 +27,9 @@ function installDailyObservationReader() {
         currentIndex = null;
         observedDaysCache = null;
         clearExportAvailabilityCache();
+        // A full response can replace the index mid-selection. Restore the
+        // separately published crests before readers look up the chosen day.
+        mergeHistoricalCrestsIntoObservedIndex();
         return data;
       }).catch(error => {
         if (fullRequest === promise) fullRequest = null;

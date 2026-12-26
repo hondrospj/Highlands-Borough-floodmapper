@@ -1406,7 +1406,7 @@ body:has(#contoursToggle[aria-busy="true"]) #contoursStatus{display:none!importa
 })();
 </script>
   <script src="https://cdn.jsdelivr.net/gh/hondrospj/Highlands-Borough-floodmapper@59308111b233ab9cdbbe8c291e0bd434c24bfe5d/assets/app/hydraulic-catalog.js" integrity="sha256-ttK1nUGOedYbgchZxAIlfNlfDORheNAXbjz1Pc3LQ2s=" crossorigin="anonymous"></script>
-<script src="./assets/observed-range-reader.js?v=19b28c64fa9b"></script>
+<script src="./assets/observed-range-reader.js?v=9fed5b75f6d9"></script>
   <script src="./assets/observed-gauge-replay.js?v=8ef13d9efae2e491" integrity="sha256-jvE9nvri5JEwRk4zn77K4p8esaq5CAnwo3hIO4iRMHo=" crossorigin="anonymous"></script>
 
 <script src="./assets/highlands-rasters.js?v=56e8f542079b657f" integrity="sha256-Vuj1QgebZX9Wh5QolT8cyjYGg0+P1KuNvW/zVBFzWMU=" crossorigin="anonymous"></script>
@@ -1940,6 +1940,15 @@ body:has(#contoursToggle[aria-busy="true"]) #contoursStatus{display:none!importa
 
   const originalOpen = setDownloadModalOpen;
   setDownloadModalOpen = function (open, options) {
+    // An unavailable past selection must never seed the current forecast.
+    if (open && !options?.preserveRange && currentDataMode === "observed") {
+      const pending = loadObservedDay.pendingSelection?.generation === selectionGeneration ||
+        loadTopTideEvent.pendingSelectionGeneration === selectionGeneration;
+      if (pending || floodFrameState !== "ready" || !getEntryESTDate(getDownloadCurrentEntry())) {
+        toast("Select a past map and wait for it to load before exporting.");
+        return;
+      }
+    }
     if (!open && cancelPreviewWait) {
       // Closing is a real cancellation even when preview preparation has not
       // yet entered the exporter's progress/Cancel lifecycle.
