@@ -364,8 +364,58 @@
 (() => {
   const config = JSON.parse(document.getElementById("floodmapperTownData").content.textContent);
   const url = new URL(config.data?.forecastPath || "./forecast.json", window.location.href).href;
-  window.floodmapperLoadTownForecast = async () => {
-    const response = await fetch(new URL("assets/highlands-forecast/current.json", url), {
+  // Refresh an open map without interrupting historical views, playback or export.
+  // Reuse the checked manifest instead of fetching an unverified second copy.
+  let checkingCycle = false, handoff = null, resumeTimer;
+  function idleForecast() {
+    return !document.hidden && typeof forecastData !== "undefined" && forecastData &&
+      currentDataMode === "forecast" && currentViewType === "forecast" &&
+      !(typeof exportInProgress !== "undefined" && exportInProgress) &&
+      !(typeof playTimer !== "undefined" && playTimer) &&
+      loadForecast.pendingSelectionGeneration !== selectionGeneration &&
+      document.body?.dataset.floodFrame !== "loading";
+  }
+  async function refreshVisibleCycle() {
+    if (checkingCycle || !idleForecast()) return;
+    checkingCycle = true;
+    try {
+      const before = forecastData, version = selectionGeneration, render = lastRenderToken;
+      const next = await forecast();
+      if (!idleForecast() || version !== selectionGeneration || render !== lastRenderToken ||
+          before !== forecastData || next === before ||
+          next.scenarioForecasts.mean.hours[0].highlandsForecastRun === before.scenarioForecasts.mean.hours[0].highlandsForecastRun) return;
+      const selected = currentSeriesHours[currentHourIndex];
+      const generation = ++selectionGeneration;
+      handoff = next;
+      const loaded = await loadForecast(selected, {forceRefresh:true, deferPhysicsCatalog:true,
+        preserveForecastDay:true, generation});
+      if (loaded === false || generation !== selectionGeneration || render !== lastRenderToken ||
+          currentDataMode !== "forecast" || forecastData !== next || !currentSeriesHours.length) return;
+      renderTopTides();
+      await renderHour(currentHourIndex);
+    } catch (error) {
+      console.warn("Waiting for a complete forecast release", error.message);
+    } finally {
+      checkingCycle = false;
+      handoff = null;
+    }
+  }
+  if (typeof window.setInterval === "function" && typeof document.addEventListener === "function") {
+    const resume = () => {
+      window.clearTimeout(resumeTimer);
+      resumeTimer = window.setTimeout(refreshVisibleCycle, 500);
+    };
+    window.setInterval(refreshVisibleCycle, 5*60*1000);
+    document.addEventListener("visibilitychange", resume);
+    window.addEventListener("pageshow", resume);
+    document.addEventListener("click", event => {
+      if (event.target?.closest?.("#forecastDataBtn")) resume();
+    });
+  }
+
+  let current, pending;
+  async function readPack() {
+    const response = await fetch(new URL("assets/highlands-forecast/current.json?v="+Math.floor(Date.now()/60000), url), {
       cache: "no-cache", priority: "high", signal: AbortSignal.timeout(20000)
     });
     if (!response.ok) throw Error("The packaged Highlands forecast could not load.");
@@ -376,6 +426,33 @@
         !["mean","lowEnd","highEnd"].every(name => pack.initialization?.[name]?.stationId === config.site.noaaGaugeId) ||
         !/^[0-9a-f]{24}$/.test(pack.run) || !pack.frames || !pack.forecast.scenarioForecasts)
       throw Error("The Highlands forecast image set is incomplete.");
+    const f = pack.forecast, hour = 3600000;
+    const cycle = Date.parse(f.sourceCycleUtc), issued = Date.parse(f.issuedUtc);
+    if (f.sourceType !== "SHORELYSAFE_V41_WEIGHTED_ECMWF_103_PATHS" || f.weatherPaths !== 103 ||
+        !/^[a-f0-9]{64}$/.test(f.forecastReceiptSha256) || f.mapDatum !== "NAVD88" || f.sourceDatum !== "MLLW" ||
+        f.noaaGaugeId !== "8531680" || f.usgsGaugeId !== "8531680" ||
+        !Number.isFinite(cycle) || cycle % (6 * hour) !== 0 || cycle > Date.now() ||
+        !(issued >= cycle && issued <= Date.now() + 300000) ||
+        Date.parse(f.forecastStartUtc) !== cycle + hour ||
+        Date.parse(f.forecastEndUtc) !== cycle + 144 * hour || cycle + 144 * hour <= Date.now() ||
+        Object.keys(pack.frames).length !== 1719)
+      throw Error("Expected a complete 144-hour Sandy Hook V41 run.");
+    for (const scenario of ["mean", "lowEnd", "highEnd"]) {
+      const rows = f.scenarioForecasts[scenario]?.hours;
+      if (!Array.isArray(rows) || rows.length !== 144 || rows.some((row,i) =>
+          Date.parse(row.timeUtc) !== cycle+(i+1)*hour || !Number.isFinite(row.navd88StageFt) ||
+          !Number.isFinite(row.mllwStageFt) || Math.abs(row.mllwStageFt-2.82-row.navd88StageFt)>0.000001 ||
+          (scenario==="highEnd" && row.navd88StageFt < f.scenarioForecasts.lowEnd.hours[i].navd88StageFt)))
+        throw Error("Invalid Sandy Hook forecast levels.");
+      for (let n=0;n<573;n++) {
+        const frame=pack.frames[scenario+"/"+((cycle+hour)/1000+n*900)];
+        if (!["depth","dynamic","query"].every(mode => /^[0-9a-f]{24}$/.test(frame?.[mode])))
+          throw Error("Missing Highlands quarter-hour raster.");
+      }
+    }
+    if (current && (pack.run===current.run || cycle<Date.parse(current.forecast.sourceCycleUtc) ||
+        (cycle===Date.parse(current.forecast.sourceCycleUtc) && issued<Date.parse(current.forecast.issuedUtc))))
+      return current.forecast;
     const bundles = window.highlandsForecastRuns ||= new Map();
     bundles.set(pack.run, pack);
     for (const [scenario, record] of Object.entries(pack.forecast.scenarioForecasts)) {
@@ -390,8 +467,15 @@
       if (bundles.size <= 2) break;
       if (key !== pack.run) bundles.delete(key);
     }
+    current=pack;
     return pack.forecast;
-  };
+  }
+  function forecast() {
+    if (handoff) return Promise.resolve(handoff);
+    if (!pending) pending=readPack().finally(()=>{pending=null;});
+    return pending;
+  }
+  window.floodmapperLoadTownForecast=forecast;
   const request = window.floodmapperLoadTownForecast().then(data => ({ data }), error => ({ error }));
   window.floodmapperStartupForecast = { url, request };
 })();
@@ -1426,8 +1510,7 @@ body:has(#contoursToggle[aria-busy="true"]) #contoursStatus{display:none!importa
 <script id="floodmapper-v41-reload">
 (() => {
   const isV41 = (forecast = forecastData) =>
-    forecast?.sourceType === "SHORELYSAFE_V41_WEIGHTED_ECMWF_103_PATHS" ||
-    forecast?.sourceType === "SHORELYSAFE_V41_WEIGHTED_ECMWF_GEPS20_124_PATHS";
+    forecast?.sourceType === "SHORELYSAFE_V41_WEIGHTED_ECMWF_103_PATHS" && forecast.weatherPaths === 103;
   const originalFetchJson = fetchJson;
   fetchJson = function (url, options) {
     if (url === FORECAST_URL && options?.cache === "no-cache" &&

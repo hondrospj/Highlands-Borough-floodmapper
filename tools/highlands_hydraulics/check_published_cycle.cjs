@@ -1,19 +1,22 @@
 const fs = require("node:fs");
 const { config } = require("../app/town-profile.json");
-const { selectForecast, validateForecastGauge } = require("./forecast_source.cjs");
+const { selectForecast, validateForecastGauge, validateForecastWindow } = require("./forecast_source.cjs");
 const url = "https://hondrospj.github.io/Highlands-Borough-floodmapper/assets/highlands-forecast/current.json";
 
 function needsRefresh(source, live) {
-  validateForecastGauge(source);
+  validateForecastWindow(source);
   validateForecastGauge(live);
   const latest = Date.parse(source.sourceCycleUtc);
   const current = Date.parse(live.sourceCycleUtc ?? live.petssCycleUtc);
   if (![latest, current].every(Number.isFinite)) throw Error("Missing or invalid model cycle");
-  return latest > current;
+  if (latest !== current) return latest > current;
+  // The issue may be unchanged when replacing a truncated release.
+  try { validateForecastWindow(live); } catch { return true; }
+  return Date.parse(source.issuedUtc) > Date.parse(live.issuedUtc);
 }
 
 async function check() {
-  const source = await selectForecast(config, () => null);
+  const source = await selectForecast(config);
   if (!source) throw Error("No valid statewide V41 forecast for Highlands");
   const response = await fetch(url + "?check=" + Date.now(), {
     cache: "no-cache", signal: AbortSignal.timeout(20000)

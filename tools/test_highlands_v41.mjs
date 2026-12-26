@@ -44,6 +44,7 @@ const sandyHook = {
   })),
 };
 const originalFeed = {
+  source: "ShorelySafe v41",
   schema_version: 1,
   model_version: 'v41',
   model_time_utc: formatTime(issue),
@@ -71,8 +72,10 @@ async function start({ mutate, now = issue + 8.5 * hour, outage = false, petss =
     document: {getElementById: () => ({content: {textContent: JSON.stringify(config)}})},
     console: {warn() {}},
     fetch: async url => {
-      requests.push(url);
-      assert.ok([v41Url, petssUrl].includes(url));
+      const requested = new URL(url);
+      assert.equal(requested.origin+requested.pathname, v41Url);
+      assert.ok(requested.searchParams.has("v"));
+      requests.push(v41Url);
       return {ok: url === petssUrl || !outage, status: 503,
         json: async () => url === petssUrl ? petss : feed};
     },
@@ -86,6 +89,10 @@ async function start({ mutate, now = issue + 8.5 * hour, outage = false, petss =
     const initialization = Object.fromEntries(Object.keys(data.scenarioForecasts)
       .map(name => [name, {stationId: '8531680'}]));
     const pack = {version:1,run:'a'.repeat(24),frames:{},forecast:data,initialization};
+    for(const scenario of ["mean","lowEnd","highEnd"]) for(let n=0;n<573;n++){
+      const hash="e".repeat(24);
+      pack.frames[scenario+"/"+((issue+hour)/1000+n*900)]={depth:hash,dynamic:hash,query:hash};
+    }
     ctx.fetch = async input => {
       assert.equal(new URL(input).pathname,'/highlands/assets/highlands-forecast/current.json');
       return {ok:true,json:async()=>structuredClone(pack)};
@@ -107,13 +114,13 @@ assert.equal(data.stationId, '8531680');
 assert.equal(data.gaugeAgency, 'NOAA');
 assert.equal(data.gaugeName, 'Sandy Hook');
 assert.equal(data.weatherPaths, 103);
-assert.equal(data.forecastStartUtc, formatTime(issue + 9 * hour));
-assert.equal(data.forecastEndUtc, formatTime(issue + 93 * hour));
+assert.equal(data.forecastStartUtc, formatTime(issue + 1 * hour));
+assert.equal(data.forecastEndUtc, formatTime(issue + 144 * hour));
 for (const [scenario, navd, mllw] of [
   ['mean', 3.5884, 6.4084], ['lowEnd', 3.2557, 6.0757], ['highEnd', 3.8441, 6.6641],
 ]) {
   const rows = data.scenarioForecasts[scenario].hours;
-  assert.equal(rows.length, 85);
+  assert.equal(rows.length, 144);
   const thursday = rows.find(row => row.timeUtc === '2026-11-26T15:00:00.000Z');
   assert.equal(thursday.navd88StageFt, navd);
   assert.equal(thursday.mllwStageFt, mllw);
@@ -130,7 +137,7 @@ assert.throws(() => validateForecastWindow(shifted), /highEnd/);
 const wrongDatum = structuredClone(data);
 wrongDatum.scenarioForecasts.mean.hours[0].navd88StageFt += 0.69;
 assert.throws(() => validateForecastWindow(wrongDatum), /mean/);
-assert.throws(() => validateForecastWindow({...data, forecastEndUtc:formatTime(issue + 105 * hour)}), /84-hour/);
+assert.throws(() => validateForecastWindow({...data, forecastEndUtc:formatTime(issue + 105 * hour)}), /144/);
 
 ctx.FORECAST_URL = petssUrl;
 ctx.forecastData = data;
@@ -158,17 +165,15 @@ for (const failed of [
   {now: issue + 18 * hour + 1},
   {outage: true},
 ]) {
-  const fallback = await start(failed);
-  assert.equal(fallback.data, fallback.petss);
-  assert.deepEqual(fallback.requests, [v41Url, petssUrl]);
+  await assert.rejects(start(failed));
 }
 
 for (const mismatch of [
   {stationId: '8531804'}, {noaaGaugeId: '8531804'}, {usgsGaugeId: '01407600'},
   {gaugeAgency: 'USGS'}, {gaugeName: 'Sea Bright'}, {navd88OffsetFromMllwFt: -2.13},
-  {sourceMember: 'petss.20261226/t06z.csv/8531804.csv'}, {sourceType: data.sourceType},
+  {sourceType:'other'}, {weatherPaths:124}, {forecastReceiptSha256:''},
 ]) {
-  await assert.rejects(start({outage:true, petss: {...localPetss, ...mismatch}}), /Sandy Hook/);
+  assert.throws(() => validateForecastWindow({...data,...mismatch}));
 }
 
-console.log('Highlands Sandy Hook V41 station, datum, three scenarios, reload and PETSS fallback verified.');
+console.log('Highlands Sandy Hook V41 station, datum, three scenarios, reload and fail-closed forecast verified.');

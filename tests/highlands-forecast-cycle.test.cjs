@@ -13,29 +13,12 @@ const gauge = {
   sourceDatum: "MLLW", mapDatum: "NAVD88"
 };
 
-test("catch-up only renders when the source cycle is newer than the public map", () => {
-  const source = {...gauge, sourceCycleUtc: iso(6)};
-  assert.equal(needsRefresh(source, {...gauge, sourceCycleUtc: iso(0), issuedUtc: iso(12)}), true);
-  assert.equal(needsRefresh(source, {...gauge, petssCycleUtc: iso(0)}), true);
-  assert.equal(needsRefresh(source, {...gauge, petssCycleUtc: iso(6)}), false);
-  assert.equal(needsRefresh(source, {...source}), false);
-  assert.equal(needsRefresh(source, {...gauge, sourceCycleUtc: iso(12)}), false);
-  assert.throws(() => needsRefresh(source, gauge), /invalid model cycle/);
-  for (const mismatch of [
-    {stationId: "8531804"}, {usgsGaugeId: "01407600"}, {noaaGaugeId: "8531804"},
-    {gaugeAgency: "USGS"}, {navd88OffsetFromMllwFt: -2.13}, {mapDatum: "MLLW"}
-  ]) {
-    assert.throws(() => needsRefresh(source, {...source, ...mismatch}), /Sandy Hook/);
-    assert.throws(() => needsRefresh({...source, ...mismatch}, source), /Sandy Hook/);
-  }
-});
-
 function fixture(offset, geps) {
   const model_time_utc = iso(offset);
   const family_paths = { ifs: 1, aifs: 1, eps: 50, aifs_ens: 51, geps: 21 };
   const perFamily = value => Object.fromEntries(Object.keys(family_paths).map(name => [name, value]));
   return {
-    schema_version: 1, model_version: "v41", model_time_utc, generated_utc: iso(offset + 8),
+    schema_version: 1, source: "ShorelySafe v41", model_version: "v41", model_time_utc, generated_utc: iso(offset + 8),
     datum: "MLLW", units: "ft", forecast_statistic: "ensemble_mean",
     ...(geps ? {
       variant: "geps20", replay: false, physical_paths: 124, geps_cycle_policy: "same_cycle",
@@ -55,44 +38,70 @@ function fixture(offset, geps) {
   };
 }
 
-for (const [label, primaryHour, blendHour, expectedPaths, invalid] of [
-  ["an older GEPS issue cannot replace the latest 06Z run", 6, -12, 103],
-  ["the 124-path blend wins a same-cycle tie", 0, 0, 124],
-  ["a newer valid blend wins", -6, 0, 124],
-  ["a newer mixed-cycle blend is rejected", -6, 0, 103, blend => { blend.family_issues_utc.geps = iso(-12); }],
-  ["a blend from the wrong agency is rejected", 0, 0, 103, blend => { blend.stations["8531680"].gauge_agency = "USGS"; }],
-  ["a blend for the wrong gauge is rejected", 0, 0, 103, blend => { blend.stations["8531680"].gauge_id = "01407600"; }],
-  ["a blend with a shifted datum is rejected", 0, 0, 103, blend => { blend.stations["8531680"].navd88_to_mllw_ft = 2.81; }]
-]) {
-  test(label, async t => {
-    t.mock.method(Date, "now", () => midnight + (primaryHour === 6 ? 15 : 9) * hour);
-    const primary = fixture(primaryHour, false);
-    const blend = fixture(blendHour, true);
-    invalid?.(blend);
-    const fetcher = async url => ({ok: true, json: async () => url.includes("geps20") ? blend : primary});
-    const data = await selectForecast(config, () => assert.fail("Unexpected fallback"), fetcher);
+async function read(primary) {
+  let requests=0;
+  const data = await selectForecast(config, () => assert.fail("Unexpected fallback"), async url=>{
+    assert.equal(new URL(url).pathname,"/statewide-service/data/v41_forecasts_mllw.json");
+    requests++;
+    return {ok:true, json:async()=>primary};
+  });
+  assert.equal(requests,1);
+  return data;
+}
+
+for (const primaryHour of [0, 6, 12, 18]) {
+  test("uses exactly one 144-hour European release at " + primaryHour + "Z", async t => {
+    t.mock.method(Date, "now", () => midnight + (primaryHour+9)*hour);
+    const data = await read(fixture(primaryHour, false));
     validateForecastWindow(data);
     for (const [key, value] of Object.entries(gauge)) assert.equal(data[key], value, key);
-    assert.equal(data.scenarioForecasts.mean.hours[0].navd88StageFt, 1.18);
+    assert.equal(data.hours[0].navd88StageFt, 1.18);
     assert.equal(data.scenarioForecasts.lowEnd.hours[0].navd88StageFt, 0.68);
     assert.equal(data.scenarioForecasts.highEnd.hours[0].navd88StageFt, 1.68);
     assert.equal(data.hours[0].tideMllwFt, 3);
-    assert.equal(data.weatherPaths, expectedPaths);
-    assert.equal(data.sourceCycleUtc, iso(expectedPaths === 124 ? blendHour : primaryHour));
+    assert.equal(data.weatherPaths,103);
+    assert.equal(data.sourceCycleUtc,iso(primaryHour));
+    assert.equal(Date.parse(data.forecastStartUtc),Date.parse(iso(primaryHour+1)));
+    assert.equal(Date.parse(data.forecastEndUtc),Date.parse(iso(primaryHour+144)));
+    assert.equal(data.hours.length,144);
+    await assert.rejects(read(fixture(primaryHour,true)));
   });
 }
 
-test("a Sandy Hook crest hold suppresses the GEPS20 override", async t => {
-  t.mock.method(Date, "now", () => midnight + 9 * hour);
-  const primary = fixture(0, false);
-  primary.stations["8531680"].issued_crest_hold = true;
-  const calls = [];
-  const data = await selectForecast(config, () => assert.fail("Unexpected fallback"), async url => {
-    calls.push(url);
-    return {ok: true, json: async () => primary};
-  });
-  assert.equal(calls.length, 1);
-  assert.equal(data.weatherPaths, 103);
+test("replace a truncated or five-family run even at the same issue and reject rollbacks", async t => {
+  t.mock.method(Date,"now",()=>midnight+15*hour);
+  const source=await read(fixture(6,false));
+  assert.equal(needsRefresh(source,{...gauge,sourceCycleUtc:iso(0),issuedUtc:iso(16)}),true);
+  assert.equal(needsRefresh(source,{...gauge,petssCycleUtc:iso(0)}),true);
+  assert.equal(needsRefresh(source,{...source,weatherPaths:124}),true);
+  assert.equal(needsRefresh(source,{...source,hours:source.hours.slice(0,85)}),true);
+  assert.equal(needsRefresh(source,{...source,issuedUtc:iso(13)}),true);
+  assert.equal(needsRefresh(source,{...source}),false);
+  assert.equal(needsRefresh(source,{...gauge,sourceCycleUtc:iso(12)}),false);
+  assert.throws(()=>needsRefresh(source,gauge),/invalid model cycle/);
+  for (const mismatch of [
+    {stationId:"8531804"},{usgsGaugeId:"01407600"},{noaaGaugeId:"8531804"},
+    {gaugeAgency:"USGS"},{navd88OffsetFromMllwFt:-2.13},{mapDatum:"MLLW"}
+  ]){
+    assert.throws(()=>needsRefresh(source,{...source,...mismatch}),/Sandy Hook/);
+    assert.throws(()=>needsRefresh({...source,...mismatch},source),/Sandy Hook/);
+  }
+});
+
+test("reject held crests, mixed families, invalid grids and stale forecasts", async t=>{
+  t.mock.method(Date,"now",()=>midnight+9*hour);
+  for(const mutate of [
+    f=>f.stations["8531680"].issued_crest_hold=true,
+    f=>f.family_weights={ifs:0.4,eps:0.2,aifs:0.2,aifs_ens:0.2},
+    f=>f.stations["8531680"].points.pop(),
+    f=>f.family_issues_utc={ifs:iso(0),eps:iso(-6),aifs:iso(0),aifs_ens:iso(0)},
+    f=>f.variant="geps20", f=>f.replay=true
+  ]){
+    const primary=fixture(0,false);
+    mutate(primary);
+    await assert.rejects(read(primary));
+  }
+  await assert.rejects(read(fixture(-12,false)));
 });
 
 test("mixed gauge configuration fails before selecting guidance or a fallback", async () => {
@@ -102,5 +111,5 @@ test("mixed gauge configuration fails before selecting guidance or a fallback", 
 });
 
 test("late-cycle check can decline PETSS when V41 is unavailable", async () => {
-  assert.equal(await selectForecast(config, () => null, async () => ({ok: false, status: 503})), null);
+  await assert.rejects(selectForecast(config, () => assert.fail("Unexpected fallback"), async () => ({ok:false,status:503})), /503/);
 });
