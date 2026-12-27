@@ -1,6 +1,6 @@
 {
   "schema": "experimental-petss-guidance-v1",
-  "generatedUtc": "2026-12-27T02:13:41.116512Z",
+  "generatedUtc": "2026-12-27T02:33:12.806575Z",
   "model": {
     "version": "research-pooled-v2-90-exceedance-20260923",
     "official": false,
@@ -79,7 +79,7 @@
       "stationId": "8531680",
       "petssCycleUtc": "2026-12-26T18:00:00Z",
       "sourceUrl": "https://nomads.ncep.noaa.gov/pub/data/nccf/com/petss/prod/petss.20261226/petss.t18z.csv.tar.gz",
-      "cycleAgeHours": 8.23,
+      "cycleAgeHours": 8.55,
       "status": "experimental",
       "hours": [
         {
