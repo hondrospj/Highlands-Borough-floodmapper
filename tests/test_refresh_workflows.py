@@ -37,11 +37,19 @@ class CoordinatedRefreshTests(unittest.TestCase):
 
     def test_only_coordinator_schedules_the_mapper_refresh(self):
         trigger = block(self.coordinator, 'on')
-        self.assertIn('cron: "25 2,8,14,20 * * *"', trigger)
+        self.assertIn('cron: "3 2,8,14,20 * * *"', trigger)
         self.assertIn('workflow_dispatch:', trigger)
         for producer in self.producers.values():
             self.assertNotIn('schedule:', block(producer, 'on'))
             self.assertIn('workflow_dispatch:', block(producer, 'on'))
+
+    def test_early_start_checks_for_the_issued_model_before_rendering(self):
+        pages = (WORKFLOWS / 'highlands-forecast-pages.yml').read_text()
+        wait = 'python3 -B tools/wait_for_v41.py statewide'
+        self.assertEqual(pages.count(wait), 1)
+        self.assertLess(pages.index(wait), pages.index('uses: ./.github/actions/highlands-forecast'))
+        self.assertIn("if: github.event_name == 'schedule'", pages)
+        self.assertEqual(block(self.coordinator, 'on').count('cron:'), 1)
 
     def test_both_producers_must_succeed_before_publication(self):
         jobs = block(self.coordinator, 'jobs')

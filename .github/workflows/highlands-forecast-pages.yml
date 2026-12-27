@@ -27,6 +27,9 @@ jobs:
           mkdir _site
           cp -a .nojekyll index.html forecast.json observed.json toptides.json \
             petss_station_index.json usgs_crests.json Boundaries assets data _site/
+      - name: Check for the new V41 issue before rendering
+        if: github.event_name == 'schedule'
+        run: python3 -B tools/wait_for_v41.py statewide
       - uses: ./.github/actions/highlands-forecast
       - uses: actions/upload-pages-artifact@v5
         with:
