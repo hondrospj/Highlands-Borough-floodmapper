@@ -1223,6 +1223,7 @@ function cloneStyleObject(value) {
     let floodFrameState = "unavailable";
     let currentSelectionQualityNote = "";
     let nwsAlertRefreshTimer = null;
+    let nwsAlertExpiryTimer = null;
     let nwsAlertPromise = null;
     let lastSuccessfulNwsAlerts = null;
     let imageExistsCache = new Map();
@@ -1294,6 +1295,7 @@ function cloneStyleObject(value) {
       const identity = JSON.stringify([title, meta, count, alertIds]);
       if (!active || banner.dataset.alertIdentity !== identity) floodBannerDismissed = false;
       banner.dataset.alertIdentity = identity;
+      banner.setAttribute("aria-describedby", "bannerTitle bannerMeta bannerCount");
       banner.hidden = !active || passive || floodBannerDismissed;
       banner.setAttribute("aria-hidden", String(banner.hidden));
       banner.classList.toggle("alert", !banner.hidden);
@@ -15600,8 +15602,92 @@ function populateCalendarSelectors() {
       return formatFixedESTFromUtc(d.toISOString());
     }
 
+    // The bulletin can expire before (or after) the underlying hazard.
+    // Stop displaying it at the earlier cutoff, but label the event's own end.
+    function nwsAlertTimes(p) {
+      const ends = Date.parse(p.ends || "");
+      const expires = Date.parse(p.expires || "");
+      const validUntil = Math.min(Number.isFinite(ends) ? ends : Infinity,
+        Number.isFinite(expires) ? expires : Infinity);
+      return { ends, expires, validUntil };
+    }
+
+    function nwsAlertIds(feature) {
+      return [feature.id, feature.properties.id, feature.properties["@id"]].filter(Boolean);
+    }
+
+    function activeNwsAlerts(byZone, failedZones) {
+      const superseded = new Set();
+      const now = Date.now();
+      // Updates and cancellations can reference a bulletin in another zone.
+      // Resolve them before caching so a failed zone cannot resurrect the old ID.
+      for (const features of byZone.values()) {
+        for (const feature of features) {
+          const p = feature?.properties;
+          if (!p || (p.status ?? "Actual") !== "Actual" ||
+              !["Cancel", "Update"].includes(p.messageType) || !Array.isArray(p.references)) continue;
+          for (const ref of p.references) {
+            if (ref?.identifier) superseded.add(ref.identifier);
+            if (ref?.["@id"]) superseded.add(ref["@id"]);
+          }
+        }
+      }
+      const seen = new Set();
+      const active = [];
+      // Fresh records win when both the forecast and county zones mention a bulletin.
+      const zones = Array.from(byZone.keys()).sort((a, b) => Number(failedZones.has(a)) - Number(failedZones.has(b)));
+      for (const zone of zones) {
+        const current = byZone.get(zone).filter(feature => {
+          const p = feature?.properties;
+          if (!p || (p.status ?? "Actual") !== "Actual" || !["Alert", "Update"].includes(p.messageType ?? "Alert")) return false;
+          if (typeof p.event !== "string" || !/(coastal flood|storm surge|lakeshore flood|flood warning|flood watch|flood advisory)/i.test(p.event)) return false;
+          const ids = nwsAlertIds(feature);
+          const { validUntil } = nwsAlertTimes(p);
+          if (ids.some(id => superseded.has(id)) || validUntil <= now ||
+              (failedZones.has(zone) && !Number.isFinite(validUntil))) return false;
+          if (!ids.some(id => seen.has(id))) active.push(feature);
+          ids.forEach(id => seen.add(id));
+          return true;
+        });
+        byZone.set(zone, current);
+      }
+      const priority = p => /warning/i.test(p.event) ? 3 : /advisory/i.test(p.event) ? 2
+        : /^coastal flood watch$/i.test(p.event) ? 0 : 1;
+      return active.sort((a, b) => priority(b.properties) - priority(a.properties) ||
+        (Date.parse(b.properties.sent) || 0) - (Date.parse(a.properties.sent) || 0) ||
+        String(nwsAlertIds(a)[0] || a.properties.event).localeCompare(String(nwsAlertIds(b)[0] || b.properties.event)));
+    }
+
+    function renderNwsAlerts(unavailable) {
+      if (nwsAlertExpiryTimer !== null) window.clearTimeout(nwsAlertExpiryTimer);
+      nwsAlertExpiryTimer = null;
+      const now = Date.now();
+      const checked = lastSuccessfulNwsAlerts?.checkedAt;
+      const shown = (lastSuccessfulNwsAlerts?.features || []).filter(feature => nwsAlertTimes(feature.properties).validUntil > now);
+      const next = shown.reduce((time, feature) => Math.min(time, nwsAlertTimes(feature.properties).validUntil), Infinity);
+      if (Number.isFinite(next)) {
+        nwsAlertExpiryTimer = window.setTimeout(() => renderNwsAlerts(unavailable), Math.min(next - now, 2147483647));
+      }
+      const state = unavailable ? (checked || shown.length ? "stale" : "unavailable") : shown.length ? "active" : "none";
+      document.body.dataset.nwsAlertState = state;
+      const primary = shown[0]?.properties || {};
+      const { ends, expires } = nwsAlertTimes(primary);
+      const time = Number.isFinite(ends) ? `Ends ${formatLocalBannerTime(ends)}`
+        : Number.isFinite(expires) ? `Message expires ${formatLocalBannerTime(expires)}` : "";
+      const meta = unavailable
+        ? `Alert updates unavailable${checked ? "; last checked " + formatLocalBannerTime(checked) : ". Please check weather.gov"}`
+        : [primary.severity, time].filter(Boolean).join(" • ");
+      setBanner(unavailable || shown.length > 0, primary.event || (unavailable ? "Flood alert status unavailable" : "No active flood alerts"), meta, shown.length,
+        shown.map(feature => nwsAlertIds(feature)[0] || feature.properties.sent || "").sort());
+      const countLabel = document.getElementById("bannerCount");
+      if (unavailable && countLabel) countLabel.textContent = shown.length ? `${shown.length} last reported` : "Status unknown";
+      return state;
+    }
+
     async function checkNwsAlerts() {
       if (TOWN_CONFIG?.alerts?.enabled === false) {
+        if (nwsAlertExpiryTimer !== null) window.clearTimeout(nwsAlertExpiryTimer);
+        nwsAlertExpiryTimer = null;
         setBanner(false);
         document.body.dataset.nwsAlertState = "disabled";
         return "disabled";
@@ -15613,74 +15699,37 @@ function populateCalendarSelectors() {
         if (NWS_POINT_URL) {
           try {
             const point = await fetchJson(NWS_POINT_URL, { timeoutMs: 15000 });
-            [point?.properties?.forecastZone, point?.properties?.county].forEach(url => {
-              const code = String(url || "").split("/").pop();
-              if (code) zoneCodes.add(code);
-            });
+            const codes = [point?.properties?.forecastZone, point?.properties?.county]
+              .map(url => typeof url === "string" ? url.split("/").pop() : "").filter(Boolean);
+            if (!codes.length) throw new Error("Missing NWS alert zones");
+            codes.forEach(code => zoneCodes.add(code));
           } catch (error) {
             incomplete = true;
             // A failed point lookup can still refresh zones discovered earlier.
             for (const zoneCode of lastSuccessfulNwsAlerts?.byZone?.keys() || []) zoneCodes.add(zoneCode);
           }
         }
-        const allFeatures = [];
-        const cachedFeatures = [];
         const byZone = new Map();
+        const failedZones = new Set();
         await Promise.all(Array.from(zoneCodes, async zoneCode => {
           try {
             const alerts = await fetchJson(`https://api.weather.gov/alerts/active?zone=${encodeURIComponent(zoneCode)}`,
               { timeoutMs: 15000 });
             if (!Array.isArray(alerts?.features)) throw new Error("Invalid alert response");
             byZone.set(zoneCode, alerts.features);
-            allFeatures.push(...alerts.features);
           } catch (error) {
             incomplete = true;
+            failedZones.add(zoneCode);
             const cached = lastSuccessfulNwsAlerts?.byZone?.get(zoneCode);
-            if (cached) {
-              byZone.set(zoneCode, cached);
-              cachedFeatures.push(...cached);
-            }
+            if (cached) byZone.set(zoneCode, cached);
           }
         }));
-        // Only failed zones reuse cached alerts. A healthy empty response is
-        // authoritative for its own zone; fresh copies win across zone overlap.
-        const candidates = allFeatures.concat(cachedFeatures);
-        const now = Date.now();
-        const seen = new Set();
-        const floodAlerts = candidates.filter(feature => {
-          const id = String(feature?.id || feature?.properties?.id || "");
-          if (id && seen.has(id)) return false;
-          if (id) seen.add(id);
-          const expires = Date.parse(feature?.properties?.expires || "");
-          if (Number.isFinite(expires) && expires <= now) return false;
-          return /(coastal flood|storm surge|lakeshore flood|flood warning|flood watch|flood advisory)/i.test(feature?.properties?.event || "");
-        });
-        const alertPriority = feature => /warning/i.test(feature?.properties?.event || "") ? 3
-          : /watch/i.test(feature?.properties?.event || "") ? 2 : 1;
-        floodAlerts.sort((a, b) => alertPriority(b) - alertPriority(a));
         const unavailable = incomplete || !zoneCodes.size;
         if (byZone.size || lastSuccessfulNwsAlerts) {
-          lastSuccessfulNwsAlerts = { features: floodAlerts, byZone,
+          lastSuccessfulNwsAlerts = { features: activeNwsAlerts(byZone, failedZones), byZone,
             checkedAt: unavailable ? lastSuccessfulNwsAlerts?.checkedAt : new Date().toISOString() };
         }
-        const shown = floodAlerts;
-        // Never let the passive coastal watch mask an actionable advisory.
-        if (shown.length > 1 && /^coastal flood watch$/i.test(shown[0].properties.event)) {
-          const index = shown.findIndex(feature => !/^coastal flood watch$/i.test(feature.properties?.event));
-          if (index > 0) shown.unshift(...shown.splice(index, 1));
-        }
-        const state = unavailable ? (lastSuccessfulNwsAlerts?.checkedAt || shown.length ? "stale" : "unavailable") : shown.length ? "active" : "none";
-        document.body.dataset.nwsAlertState = state;
-        const primary = shown[0]?.properties || {};
-        const checked = lastSuccessfulNwsAlerts?.checkedAt;
-        const meta = unavailable
-          ? `Alert updates unavailable${checked ? "; last checked " + formatLocalBannerTime(checked) : ". Please check weather.gov"}`
-          : [primary.severity, primary.expires ? `Until ${formatLocalBannerTime(primary.expires)}` : ""].filter(Boolean).join(" • ");
-        setBanner(unavailable || shown.length > 0, primary.event || (unavailable ? "Flood alert status unavailable" : "No active flood alerts"), meta, shown.length,
-          shown.map(feature => feature?.id || feature?.properties?.id || feature?.properties?.sent || "").sort());
-        const countLabel = document.getElementById("bannerCount");
-        if (unavailable && countLabel) countLabel.textContent = shown.length ? `${shown.length} last reported` : "Status unknown";
-        return state;
+        return renderNwsAlerts(unavailable);
       })().finally(() => { nwsAlertPromise = null; });
       return nwsAlertPromise;
     }
