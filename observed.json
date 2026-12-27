@@ -7,7 +7,7 @@
   "datum": "NAVD88",
   "timeZone": "America/New_York",
   "method": "hourly_max_operational_record_incremental_v3",
-  "lastProcessedISO": "2026-12-26T20:00:00Z",
+  "lastProcessedISO": "2026-12-27T02:00:00Z",
   "archiveStartDate": "2007-10-01",
   "archiveEndDate": "2026-12-26",
   "navd88OffsetFromMllwFt": -2.82,
@@ -1563520,11 +1563520,65 @@
           "displayTimeEST": "2026-12-26T15:00",
           "navd88StageFt": -3.75,
           "mllwStageFt": -0.93
+        },
+        {
+          "hourIndex": 16,
+          "timeUtc": "2026-12-26T21:00:00Z",
+          "timeLocal": "2026-12-26T16:00",
+          "timeEST": "2026-12-26T16:00",
+          "displayTimeEST": "2026-12-26T16:00",
+          "navd88StageFt": -3.87,
+          "mllwStageFt": -1.05
+        },
+        {
+          "hourIndex": 17,
+          "timeUtc": "2026-12-26T22:00:00Z",
+          "timeLocal": "2026-12-26T17:00",
+          "timeEST": "2026-12-26T17:00",
+          "displayTimeEST": "2026-12-26T17:00",
+          "navd88StageFt": -2.62,
+          "mllwStageFt": 0.2
+        },
+        {
+          "hourIndex": 18,
+          "timeUtc": "2026-12-26T23:00:00Z",
+          "timeLocal": "2026-12-26T18:00",
+          "timeEST": "2026-12-26T18:00",
+          "displayTimeEST": "2026-12-26T18:00",
+          "navd88StageFt": -0.98,
+          "mllwStageFt": 1.84
+        },
+        {
+          "hourIndex": 19,
+          "timeUtc": "2026-12-27T00:00:00Z",
+          "timeLocal": "2026-12-26T19:00",
+          "timeEST": "2026-12-26T19:00",
+          "displayTimeEST": "2026-12-26T19:00",
+          "navd88StageFt": 0.53,
+          "mllwStageFt": 3.35
+        },
+        {
+          "hourIndex": 20,
+          "timeUtc": "2026-12-27T01:00:00Z",
+          "timeLocal": "2026-12-26T20:00",
+          "timeEST": "2026-12-26T20:00",
+          "displayTimeEST": "2026-12-26T20:00",
+          "navd88StageFt": 1.66,
+          "mllwStageFt": 4.48
+        },
+        {
+          "hourIndex": 21,
+          "timeUtc": "2026-12-27T02:00:00Z",
+          "timeLocal": "2026-12-26T21:00",
+          "timeEST": "2026-12-26T21:00",
+          "displayTimeEST": "2026-12-26T21:00",
+          "navd88StageFt": 1.74,
+          "mllwStageFt": 4.56
         }
       ]
     }
   ],
-  "fullArchiveBuiltISO": "2026-12-26T20:28:47Z",
-  "sourceUrlTemplate": "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?begin_date=20261226+05%3A00&end_date=20261226+20%3A00&station=8531680&product=water_level&datum=MLLW&time_zone=gmt&units=english&format=json&application=shorelysafe_floodmapper",
-  "lastIncrementalUpdateISO": "2026-12-26T20:00:00Z"
+  "fullArchiveBuiltISO": "2026-12-27T02:13:41Z",
+  "sourceUrlTemplate": "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?begin_date=20261226+05%3A00&end_date=20261227+02%3A00&station=8531680&product=water_level&datum=MLLW&time_zone=gmt&units=english&format=json&application=shorelysafe_floodmapper",
+  "lastIncrementalUpdateISO": "2026-12-27T02:00:00Z"
 }
