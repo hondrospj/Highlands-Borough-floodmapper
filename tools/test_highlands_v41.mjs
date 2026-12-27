@@ -45,6 +45,10 @@ const sandyHook = {
 };
 const originalFeed = {
   source: "ShorelySafe v41",
+  physical_paths:103, eps_control:"ifs:00",
+  family_weights:{ifs:.25, eps:.25, aifs:.25, aifs_ens:.25},
+  family_paths:{ifs:1, eps:50, aifs:1, aifs_ens:51},
+  family_issues_utc:{ifs:formatTime(issue), eps:formatTime(issue), aifs:formatTime(issue), aifs_ens:formatTime(issue)},
   schema_version: 1,
   model_version: 'v41',
   model_time_utc: formatTime(issue),

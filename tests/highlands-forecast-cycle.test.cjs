@@ -20,6 +20,10 @@ function fixture(offset, geps) {
   return {
     schema_version: 1, source: "ShorelySafe v41", model_version: "v41", model_time_utc, generated_utc: iso(offset + 8),
     datum: "MLLW", units: "ft", forecast_statistic: "ensemble_mean",
+    physical_paths:103, eps_control:"ifs:00",
+    family_weights:{ifs:.25, eps:.25, aifs:.25, aifs_ens:.25},
+    family_paths:{ifs:1, eps:50, aifs:1, aifs_ens:51},
+    family_issues_utc:{ifs:model_time_utc, eps:model_time_utc, aifs:model_time_utc, aifs_ens:model_time_utc},
     ...(geps ? {
       variant: "geps20", replay: false, physical_paths: 124, geps_cycle_policy: "same_cycle",
       family_paths, family_weights: perFamily(0.2), family_issues_utc: perFamily(model_time_utc)
@@ -92,6 +96,12 @@ test("reject held crests, mixed families, invalid grids and stale forecasts", as
   t.mock.method(Date,"now",()=>midnight+9*hour);
   for(const mutate of [
     f=>f.stations["8531680"].issued_crest_hold=true,
+    f=>delete f.family_paths,
+    f=>delete f.family_issues_utc,
+    f=>delete f.family_weights,
+    f=>f.stations["8531680"].variant="geps20",
+    f=>f.stations["8531680"].v41_family_weights={geps:1},
+    f=>f.stations["8531680"].replay=true,
     f=>f.family_weights={ifs:0.4,eps:0.2,aifs:0.2,aifs_ens:0.2},
     f=>f.stations["8531680"].points.pop(),
     f=>f.family_issues_utc={ifs:iso(0),eps:iso(-6),aifs:iso(0),aifs_ens:iso(0)},
