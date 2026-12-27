@@ -2606,6 +2606,7 @@
         canvasContextAttributes: { antialias: false }
       });
       initialization.map = glMap;
+      installFloodGlZoom(glMap);
       if (glMap.touchZoomRotate && typeof glMap.touchZoomRotate.disableRotation === "function") {
         glMap.touchZoomRotate.disableRotation();
       }

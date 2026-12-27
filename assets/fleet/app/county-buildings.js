@@ -123,6 +123,7 @@
       style.sources={esri:{type:'vector',tiles:['https://basemaps.arcgis.com/arcgis/rest/services/OpenStreetMap_v2/VectorTileServer/tile/{z}/{y}/{x}.pbf'],maxzoom:22,attribution:'© Esri · © OpenStreetMap contributors'}};
       const mobile=matchMedia('(pointer:coarse), (max-width:900px)').matches;
       standaloneMap=new maplibregl.Map({container:host,style,center:[center.lng,center.lat],zoom:14,pitch:60,maxZoom:22,attributionControl:true,pixelRatio:mobile?1:Math.min(devicePixelRatio||1,2),antialias:!mobile,maxTileCacheSize:mobile?64:256,maxTileCacheZoomLevels:mobile?3:8,powerPreference:mobile?'low-power':'default',canvasContextAttributes:{antialias:!mobile}});
+      installFloodGlZoom(standaloneMap);
       document.body.dataset.countyStandalonePixelRatio=String(standaloneMap.getPixelRatio());
       standaloneMap.addControl(new maplibregl.NavigationControl({showCompass:true,visualizePitch:true}),'top-right');
       await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('The 3D basemap timed out.')),20000);standaloneMap.once('load',()=>{clearTimeout(timer);resolve();});});
