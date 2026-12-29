@@ -9,23 +9,18 @@
 <link rel="preload" as="script" href="./assets/fleet/runtime.js?v=c721a90cd7c26424" integrity="sha256-xyGpDNfCZCTBZrPE9qxqdyVgbJp32RbvvGXlAl4l594=" crossorigin="anonymous">
 <script src="./assets/fleet/site.js?v=beafd5301c46edc2" integrity="sha256-vq/VMBxG7cKH0E59reFxfBgoz4hn4nEWZZq+9BsSACg=" crossorigin="anonymous"></script>
 
-<script>
-  // The mapper uses a shared layout on all platforms. Only the help artwork changes.
-  if (/^Win/i.test(navigator.userAgentData?.platform || navigator.platform) ||
-      /\bWindows NT\b/i.test(navigator.userAgent)) {
-    document.documentElement.setAttribute('data-windows-help', '');
-  }
-</script>
-<style id="windows-help">
-  html[data-windows-help] .help-glyph,
-  html[data-windows-help] .nww-mobile-icon--tour::before {
-    scale: 0.8;
-  }
-
-  /* Older first-floor popups render a text question mark directly in the summary. */
-  @layer windows-help {
-    html[data-windows-help] .property-help > summary:not(:has(.help-glyph)) {
-      font-size: 11px !important;
+<style id="highlands-help">
+  /* Keep the shared 20 / 28 / 44 px targets. Only the inner 14 / 18 / 22 px circles are painted. */
+  @layer highlands-help {
+    @media (forced-colors: none) {
+      :is(button.help-btn, .property-help > summary) {
+        --help-face: min(22px, calc(var(--nww-help-size) / 2 + 4px));
+        border: calc((var(--nww-help-size) - var(--help-face)) / 2) solid transparent !important;
+        background-clip: padding-box !important;
+        box-shadow: inset 0 0 0 1px var(--desktop-help-border, rgba(191,219,254,.28)) !important;
+        font-size: calc(var(--help-face) / 2 + 1.5px) !important;
+      }
+      .nww-mobile-icon--tour { scale: .875; }
     }
   }
 </style>
