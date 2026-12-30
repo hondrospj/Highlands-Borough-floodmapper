@@ -18,6 +18,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
+    # Only Cup A Joe requires this opt-in. Pages and data generation run independently.
+    if: vars.SHORELYSAFE_CUPAJOE_PUBLISH_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
