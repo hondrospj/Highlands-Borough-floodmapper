@@ -7,7 +7,7 @@
   "datum": "NAVD88",
   "timeZone": "America/New_York",
   "method": "hourly_max_operational_record_incremental_v3",
-  "lastProcessedISO": "2026-12-30T20:00:00Z",
+  "lastProcessedISO": "2026-12-31T00:00:00Z",
   "archiveStartDate": "2007-10-01",
   "archiveEndDate": "2026-12-30",
   "navd88OffsetFromMllwFt": -2.82,
@@ -1564416,11 +1564416,47 @@
           "displayTimeEST": "2026-12-30T15:00",
           "navd88StageFt": 0.87,
           "mllwStageFt": 3.69
+        },
+        {
+          "hourIndex": 16,
+          "timeUtc": "2026-12-30T21:00:00Z",
+          "timeLocal": "2026-12-30T16:00",
+          "timeEST": "2026-12-30T16:00",
+          "displayTimeEST": "2026-12-30T16:00",
+          "navd88StageFt": -0.19,
+          "mllwStageFt": 2.63
+        },
+        {
+          "hourIndex": 17,
+          "timeUtc": "2026-12-30T22:00:00Z",
+          "timeLocal": "2026-12-30T17:00",
+          "timeEST": "2026-12-30T17:00",
+          "displayTimeEST": "2026-12-30T17:00",
+          "navd88StageFt": -1.05,
+          "mllwStageFt": 1.77
+        },
+        {
+          "hourIndex": 18,
+          "timeUtc": "2026-12-30T23:00:00Z",
+          "timeLocal": "2026-12-30T18:00",
+          "timeEST": "2026-12-30T18:00",
+          "displayTimeEST": "2026-12-30T18:00",
+          "navd88StageFt": -1.96,
+          "mllwStageFt": 0.86
+        },
+        {
+          "hourIndex": 19,
+          "timeUtc": "2026-12-31T00:00:00Z",
+          "timeLocal": "2026-12-30T19:00",
+          "timeEST": "2026-12-30T19:00",
+          "displayTimeEST": "2026-12-30T19:00",
+          "navd88StageFt": -2.41,
+          "mllwStageFt": 0.41
         }
       ]
     }
   ],
-  "fullArchiveBuiltISO": "2026-12-30T20:13:42Z",
-  "sourceUrlTemplate": "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?begin_date=20261230+05%3A00&end_date=20261230+20%3A00&station=8531680&product=water_level&datum=MLLW&time_zone=gmt&units=english&format=json&application=shorelysafe_floodmapper",
-  "lastIncrementalUpdateISO": "2026-12-30T20:00:00Z"
+  "fullArchiveBuiltISO": "2026-12-31T00:58:52Z",
+  "sourceUrlTemplate": "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?begin_date=20261230+05%3A00&end_date=20261231+00%3A00&station=8531680&product=water_level&datum=MLLW&time_zone=gmt&units=english&format=json&application=shorelysafe_floodmapper",
+  "lastIncrementalUpdateISO": "2026-12-31T00:00:00Z"
 }
