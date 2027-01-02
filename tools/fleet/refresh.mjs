@@ -42,12 +42,15 @@ const stage = (name,data) => {
   }
 };
 const selected = new Map();
-const own = /\/(?:site\.js|ground-contours\.json)$/;
+const own = /\/(?:site\.js|ground-contours\.json|avalon-avln4-ranges\.json|coast-(?:data\.js|streets\.js|landmarks\.json|footprints\.bin|surfaces\.bin))$/;
 for (const [file,old] of Object.entries(release.files)) {
   assert.match(file,/^assets\/fleet\/[A-Za-z0-9@_./-]+$/);
   assert(!file.includes(".."));
   const local = read(file);
-  if (peer && !own.test(file) && Object.hasOwn(peer.files,file)) {
+  // Avalon translates older stage bands in its own coastal image reader.
+  const regionalReader = file === "assets/fleet/coastal-reader.js" &&
+    (release.site === "avalon" || peer?.site === "avalon");
+  if (peer && !regionalReader && !own.test(file) && Object.hasOwn(peer.files,file)) {
     const bytes = read(file, source);
     assert.equal(sha(bytes),peer.files[file], "Unverified peer file " + file);
     assert(sha(local)===old || local.equals(bytes), "Local edits in " + file);
@@ -69,13 +72,32 @@ function refresh(text) {
     }
     return (prefix || "") + ref + "?v=" + now.slice(0,16);
   });
+  if (text.includes('data-ui-sha256="')) {
+    const control = "assets/fleet/coast-controls.js";
+    text = text.replace(/<script [^>]*src="\.\/assets\/fleet\/coast-controls\.js\?[^>]+>/g,
+      tag => tag.replace(/data-ui-sha256="[0-9a-f]{64}"/,'data-ui-sha256="'+sha(selected.get(control))+'"'));
+  }
   return text.replace(/sha256-[A-Za-z0-9+/]{43}=/g,m=>digests.get(m) || m);
 }
 // Rehash leaves first, then dependent scripts, then HTML. There are no
-// dependencies between the three script entry points.
-for (const file of ["runtime.js","mapper-export-3d.js","site.js"]) {
+// dependencies between the script entry points.
+for (const file of ["runtime.js","mapper-export-3d.js","site.js","coast-data.js","coastal-reader.js"]) {
   const name = "assets/fleet/"+file;
-  selected.set(name, Buffer.from(refresh(selected.get(name).toString("utf8"))));
+  if (!selected.has(name)) continue;
+  let source = refresh(selected.get(name).toString("utf8"));
+  if (file === "coast-data.js") {
+    // Update byte limits together with the integrity digests. Rebuilding
+    // town geometry still requires regenerating the complete place index.
+    const prefix = "window.coastalDistrict = Object.freeze(";
+    assert(source.startsWith(prefix) && source.endsWith(");\n"));
+    const data = JSON.parse(source.slice(prefix.length, -3));
+    for (const member of ["renderer","decoder","footprints","surfaces"]) {
+      const ref = data[member].url.split("?")[0].slice(2);
+      data[member].bytes = selected.get(ref).length;
+    }
+    source = prefix + JSON.stringify(data) + ");\n";
+  }
+  selected.set(name,Buffer.from(source));
 }
 const index = Buffer.from(refresh(read("index.html").toString("utf8")));
 const template = "tools/app/index.template.html";

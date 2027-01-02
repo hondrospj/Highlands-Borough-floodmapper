@@ -62,13 +62,26 @@ if (html.includes('function v11PopupHtml(')) {
   if (isV2) load('formatDepthQueryValue');
   load('getDepthQueryPopupHeading');
   load('buildDepthQueryValueHtml');
-  const valueText = markup => markup.match(/class="depth-query-value">([\s\S]*?)<\/div>/)[1].replace(/<[^>]*>/g, '');
-  context.window = {crestPointDepthTitle: () => 'Depth forecast'};
   load('buildPointDepthActionHtml');
   load('buildDepthQueryPopupHtml');
-  assert.match(context.buildDepthQueryPopupHtml(0.5),/class="point-forecast-action"[^>]*>Depth forecast/);
-  for (const [depth, text] of [[0, '0 in'], [0.5, '6 in'], [1, '1.00 ft'], [null, 'N/A']]) {
-    assert.equal(valueText(context.buildDepthQueryPopupHtml(depth)),text);
+  Object.assign(context,{
+    currentFloodLayer:null, lastRenderToken:7, getPointDepthChartTitle:()=>'Visualize flood',
+    buildPointDepthStreetHtml:location=>'<p class="point-street">'+location.name+'</p>'
+  });
+  const valueText = popup => {
+    const reading=popup.match(/<span class="depth-query-value">([\s\S]*?)<\/span><\/span><span class="point-forecast-label">/);
+    assert.ok(reading,popup);
+    return reading[1].replace(/<[^>]*>/g,'');
+  };
+  const button=context.buildDepthQueryPopupHtml(.5,{name:'Ocean Avenue'});
+  assert.match(button,/class="point-forecast-action point-visualize-entry"[^>]*aria-haspopup="dialog"/);
+  assert.match(button,/<span class="point-forecast-label">Visualize flood/);
+  assert.match(button,/class="point-street">Ocean Avenue/);
+  assert.match(button,/data-depth-ft="0.5" data-depth-frame="7"/);
+  assert.doesNotMatch(context.buildDepthQueryPopupHtml(null),/data-depth-ft/);
+  for (const [depth, text] of [[0,'0 in'],[.5,'6 in'],[1,'1.00 ft'],[null,'N/A']]) {
+    const popup = context.buildDepthQueryPopupHtml(depth);
+    assert.equal(valueText(popup),text);
   }
   if (isV2) {
     assert.equal(context.formatDepthQueryValue(0.1), '0–1.2 in');

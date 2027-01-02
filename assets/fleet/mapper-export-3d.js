@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  var TERRAIN_EXAGGERATION = 4;
+  var TERRAIN_EXAGGERATION = 1;
   var MAP_MAX_ZOOM = 22;
   var DEFAULT_PITCH = 0;
   var DEFAULT_BEARING = 0;
@@ -10,7 +10,7 @@
   var GRAPHICS_FALLBACK_NOTICE = "Map graphics were interrupted. The 2D map is active.";
   var WEB_MERCATOR_EARTH_CIRCUMFERENCE_METERS = 40075016.68557849;
   var MAPLIBRE_TILE_SIZE = 512;
-  var MAPLIBRE_STREET_CREDIT = "&copy; OpenStreetMap contributors, Esri";
+  var MAPLIBRE_STREET_CREDIT = "&copy; OpenStreetMap contributors, Esri · Overture Maps Foundation · NOAA · USGS";
   var activeMapCredit = "";
   var MAPLIBRE_CSS_URL = "./assets/fleet/maplibre-gl-5.24.0.css?v=ab1e70d59ec40465";
   var MAPLIBRE_CSS_INTEGRITY = "sha256-qx5w1Z7EBGW65+cDDaLzzPKBM/1QLmK9WY7vut/XpzI=";
@@ -45,6 +45,7 @@
   var fallbackBuildingRenderToken = null;
   var navControlSyncFrame = null;
   var retryFloodRecovery3d = null;
+  var focusLandmark;
   var syncPersistentNavControl = function () {};
 
   function schedulePersistentNavControlSync() {
@@ -57,7 +58,7 @@
 
   function setStatus(text) {
     var status = document.getElementById("map3dStatus");
-    if (status) status.textContent = text || "3D terrain ×4";
+    if (status) status.textContent = text || "3D terrain";
     updateDiagnostics();
   }
 
@@ -290,6 +291,7 @@
       document.getElementById("mapWrap")?.appendChild(strip);
     }
     // Only the fixed source credits above enter this HTML.
+    credit += ' · <a href="./assets/fleet/coast-landmarks.json" target="_blank" rel="noopener noreferrer">3D sources</a>';
     strip.innerHTML = credit.replace("OpenStreetMap contributors",
       '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>');
   }
@@ -1096,7 +1098,7 @@
     var floodLayerId = floodPlaneLayer?.id || "nw-flood-overlay";
     if (!glMap || !glMap.getLayer(floodLayerId)) return;
     // Only the verified municipal GeoJSON is ever extruded. Basemap buildings
-    // outside Highlands remain flat map context when Buildings is on.
+    // outside town remain flat map context when Buildings is on.
     var buildingLayerIds = ["nw-3d-buildings"];
     var styleLayers = glMap.getStyle().layers || [];
     var firstBuildingIndex = -1;
@@ -1745,86 +1747,6 @@
     return Number.isFinite(number) ? number : NaN;
   }
 
-  function prepareVisualBuildingGround(sourceFeatures) {
-    var cellSize = 0.001;
-    var known = [];
-    var centers = sourceFeatures.map(buildingFeatureCenter);
-    sourceFeatures.forEach(function (feature, index) {
-      var properties = feature && feature.properties ? feature.properties : {};
-      var localGround = finiteBuildingNumber(properties.localGroundNavd88Ft);
-      if (!Number.isFinite(localGround)) {
-        var firstFloor = finiteBuildingNumber(properties.modeledFirstFloorNavd88Ft);
-        var foundation = finiteBuildingNumber(properties.foundationHeightFt);
-        if (Number.isFinite(firstFloor) && Number.isFinite(foundation)) {
-          localGround = firstFloor - Math.max(0, foundation);
-        }
-      }
-      if (Number.isFinite(localGround) && centers[index]) {
-        known.push({ index: index, center: centers[index], ground: localGround });
-      }
-    });
-    var sortedGround = known.map(function (entry) { return entry.ground; }).sort(function (a, b) { return a - b; });
-    var medianGround = sortedGround.length
-      ? sortedGround[Math.floor(sortedGround.length / 2)]
-      : 5;
-    var grid = Object.create(null);
-    known.forEach(function (entry) {
-      var key = Math.floor(entry.center[0] / cellSize) + ":" + Math.floor(entry.center[1] / cellSize);
-      if (!grid[key]) grid[key] = [];
-      grid[key].push(entry);
-    });
-    var derivedCount = 0;
-    var medianCount = 0;
-    var result = sourceFeatures.map(function (feature, index) {
-      var properties = feature && feature.properties ? feature.properties : {};
-      var ground = finiteBuildingNumber(properties.localGroundNavd88Ft);
-      if (!Number.isFinite(ground)) {
-        var storedFloor = finiteBuildingNumber(properties.modeledFirstFloorNavd88Ft);
-        var storedFoundation = finiteBuildingNumber(properties.foundationHeightFt);
-        if (Number.isFinite(storedFloor) && Number.isFinite(storedFoundation)) {
-          ground = storedFloor - Math.max(0, storedFoundation);
-        }
-      }
-      if (Number.isFinite(ground)) {
-        return { value: ground, source: "2019 bare-earth LiDAR building reference" };
-      }
-      var center = centers[index];
-      var nearest = null;
-      if (center) {
-        var cellX = Math.floor(center[0] / cellSize);
-        var cellY = Math.floor(center[1] / cellSize);
-        for (var radius = 0; radius <= 12 && !nearest; radius += 1) {
-          var candidates = [];
-          for (var x = cellX - radius; x <= cellX + radius; x += 1) {
-            for (var y = cellY - radius; y <= cellY + radius; y += 1) {
-              if (radius > 0 && x > cellX - radius && x < cellX + radius && y > cellY - radius && y < cellY + radius) continue;
-              var entries = grid[x + ":" + y];
-              if (entries) candidates = candidates.concat(entries);
-            }
-          }
-          candidates.forEach(function (candidate) {
-            var dx = candidate.center[0] - center[0];
-            var dy = candidate.center[1] - center[1];
-            var distance = dx * dx + dy * dy;
-            if (!nearest || distance < nearest.distance) nearest = { distance: distance, ground: candidate.ground };
-          });
-        }
-      }
-      if (nearest) {
-        derivedCount += 1;
-        return { value: nearest.ground, source: "nearest 2019 bare-earth LiDAR building reference" };
-      }
-      medianCount += 1;
-      return { value: medianGround, source: "municipal 2019 bare-earth LiDAR building median" };
-    });
-    return {
-      values: result,
-      measuredCount: known.length,
-      derivedCount: derivedCount,
-      medianCount: medianCount
-    };
-  }
-
   function pointInsideRing(point, ring) {
     var x = Number(point && point[0]);
     var y = Number(point && point[1]);
@@ -1853,138 +1775,189 @@
     });
   }
 
-  function buildingInsideMunicipality(feature, boundaryFeature) {
-    var geometry = feature && feature.geometry;
-    var boundaryGeometry = boundaryFeature && boundaryFeature.geometry;
-    var coordinates = geometry && geometry.type === "Polygon"
-      ? geometry.coordinates.reduce(function (points, ring) { return points.concat(ring); }, [])
-      : geometry && geometry.type === "MultiPolygon"
-        ? geometry.coordinates.reduce(function (points, polygon) {
-            return points.concat(polygon.reduce(function (polygonPoints, ring) {
-              return polygonPoints.concat(ring);
-            }, []));
-          }, [])
-        : [];
-    return coordinates.length > 0 && coordinates.every(function (point) {
-      return pointInsideMunicipalGeometry(point, boundaryGeometry);
+  // Only load the optional geometry once an actual map or export needs it.
+  // A failed surface request leaves the town-specific height layer intact.
+  var rendererRequest = null;
+  var roofRequests = new WeakMap();
+  var surfacePickers = new WeakMap();
+  var retryRoofsAfter = 0;
+  var roofRetryTimer = 0;
+  var autoRetriedRoofs = false;
+
+  function districtRenderer() {
+    if (window.coastRenderer) return Promise.resolve(window.coastRenderer);
+    if (rendererRequest) return rendererRequest;
+    rendererRequest = new Promise(function (resolve, reject) {
+      var asset = window.coastalDistrict.renderer;
+      var script = document.createElement("script");
+      script.src = asset.url;
+      script.crossOrigin = "anonymous";
+      script.integrity = asset.integrity;
+      var timer = setTimeout(failed, 25000);
+      function finish() {
+        clearTimeout(timer);
+        script.onload = script.onerror = null;
+        script.remove();
+      }
+      function failed() {
+        finish();
+        reject(new Error("The building renderer could not load."));
+      }
+      script.onload = function () {
+        if (!window.coastRenderer) return failed();
+        finish();
+        resolve(window.coastRenderer);
+      };
+      script.onerror = failed;
+      document.head.appendChild(script);
+    }).catch(function (error) {
+      rendererRequest = null;
+      throw error;
+    });
+    return rendererRequest;
+  }
+
+  function loadBuildingData(warmOnly) {
+    if (buildingData) return Promise.resolve(buildingData);
+    if (!buildingDataPromise) {
+      buildingDataPromise = districtRenderer()
+        .then(function (renderer) { return renderer.footprints(window.coastalDistrict); })
+        .then(function (payload) {
+          buildingData = payload;
+          document.body.dataset.buildings3dVerticalScale = String(TERRAIN_EXAGGERATION);
+          document.body.dataset.buildings3dCount = String(payload.features.length);
+          document.body.dataset.buildings3dExcludedFallbacks = "0";
+          document.body.dataset.buildings3dExcludedOutsideMunicipality = "0";
+          return payload;
+        });
+    }
+    // A rejected prefetch belongs to this activation. Consume its result
+    // once instead of repeating the same failed download as the map opens.
+    var pending = buildingDataPromise;
+    return warmOnly ? pending : pending.catch(function (error) {
+      if (buildingDataPromise === pending) buildingDataPromise = null;
+      throw error;
     });
   }
 
-  async function loadBuildingData() {
-    if (buildingData) return buildingData;
-    if (!buildingDataPromise) {
-      // This script loads before applyTownConfig. Resolve the asset paths when
-      // loading starts, after the town settings are available, instead of
-      // permanently capturing empty URLs during script initialization.
-      var BUILDINGS_3D_URL = TOWN_CONFIG?.structures?.buildings3dPath ? new URL(TOWN_CONFIG.structures.buildings3dPath, APP_BASE).href : "";
-      var MUNICIPAL_BOUNDARY_3D_URL = TOWN_CONFIG?.boundary?.boundaryUrl ? new URL(TOWN_CONFIG.boundary.boundaryUrl, APP_BASE).href : "";
-      var loads = [
-        BUILDINGS_3D_URL ? fetch3dJson(BUILDINGS_3D_URL, "The configured 3D building asset could not be loaded.")
-          : Promise.resolve({ type: "FeatureCollection", features: [] }),
-        MUNICIPAL_BOUNDARY_3D_URL ? fetch3dJson(MUNICIPAL_BOUNDARY_3D_URL, "The municipal boundary could not be loaded for 3D clipping.")
-          : Promise.resolve({ type: "FeatureCollection", features: [] })
-      ];
-      var request = Promise.all(loads)
-        .then(function (resources) {
-          var payload = resources[0];
-          var boundaryFeature = resources[1];
-          if (payload && payload.metadata && !String(payload.metadata.schema || "").includes("3d-buildings")) {
-            console.warn("The configured 3D building asset uses an unrecognized schema.");
-          }
-          var sourceFeatures = Array.isArray(payload && payload.features) ? payload.features : [];
-          var municipalFeatures = sourceFeatures.filter(function (feature) {
-            return buildingInsideMunicipality(feature, boundaryFeature);
-          });
-          var excludedOutsideMunicipality = sourceFeatures.length - municipalFeatures.length;
-          var visualGround = prepareVisualBuildingGround(municipalFeatures);
-          var excludedFallbacks = 0;
-          var sanitizedFeatures = municipalFeatures.reduce(function (features, feature, sourceIndex) {
-            var properties = feature && feature.properties ? feature.properties : {};
-            if (String(properties.geometrySource || "") === "NSI modeled square") {
-              excludedFallbacks += 1;
-              return features;
-            }
-            var taggedHeight = String(properties.heightSource || "").indexOf("OpenStreetMap height") === 0
-              ? Number(properties.calculatedHeightM)
-              : NaN;
-            var rawStories = Number(properties.stories);
-            var stories = Number.isFinite(rawStories)
-              ? Math.max(1, Math.min(6, Math.round(rawStories)))
-              : 1;
-            var modeledHeight = stories * 3.05 + 1.2;
-            var renderHeightM = Number.isFinite(taggedHeight)
-              ? Math.max(3.2, Math.min(30, taggedHeight))
-              : Math.max(3.2, Math.min(19.5, modeledHeight));
-            features.push(Object.assign({}, feature, {
-              properties: Object.assign({}, properties, {
-                renderStories: stories,
-                renderHeightM: Number(renderHeightM.toFixed(2)),
-                renderHeightFt: Number((renderHeightM * 3.280839895).toFixed(1)),
-                renderHeightSource: Number.isFinite(taggedHeight)
-                  ? "OpenStreetMap tagged height"
-                  : String(properties.geometryMatch || "") === "point-in-footprint"
-                    ? "NSI story count, screened for local outliers"
-                    : "Screened one-story vector-footprint default",
-                visualGroundNavd88Ft: Number(visualGround.values[sourceIndex].value.toFixed(2)),
-                visualGroundSource: visualGround.values[sourceIndex].source,
-                groundReferenceSource: properties.groundReferenceSource || "2019 bare-earth LiDAR terrain surface"
-              })
-            }));
-            return features;
-          }, []);
-          buildingData = {
-            type: "FeatureCollection",
-            metadata: Object.assign({}, payload && payload.metadata, {
-              renderedFeatureCount: sanitizedFeatures.length,
-              excludedOutsideMunicipality: excludedOutsideMunicipality,
-              excludedModeledSquares: excludedFallbacks,
-              excludedLooseMatches: 0,
-              visualGroundMeasuredCount: visualGround.measuredCount,
-              visualGroundNearestDerivedCount: visualGround.derivedCount,
-              visualGroundMedianFallbackCount: visualGround.medianCount,
-              renderHeightModel: "OSM tagged height when available; otherwise 3.05 m per screened story plus 1.2 m roof. Crawlspace rise is not added to roof height. Stored heights remain real; the 3D renderer applies the same 4x vertical exaggeration as terrain and floodwater."
-            }),
-            features: sanitizedFeatures
-          };
-          document.body.dataset.buildings3dCount = String(sanitizedFeatures.length);
-          document.body.dataset.buildings3dExcludedOutsideMunicipality = String(excludedOutsideMunicipality);
-          document.body.dataset.buildings3dExcludedFallbacks = String(excludedFallbacks);
-          document.body.dataset.buildings3dExcludedLooseMatches = "0";
-          document.body.dataset.buildings3dGroundMeasured = String(visualGround.measuredCount);
-          document.body.dataset.buildings3dGroundNearestDerived = String(visualGround.derivedCount);
-          document.body.dataset.buildings3dGroundMedianFallback = String(visualGround.medianCount);
-          document.body.dataset.buildings3dVerticalScale = String(TERRAIN_EXAGGERATION);
-          document.body.dataset.buildings3dMaxHeightFt = String(sanitizedFeatures.reduce(function (maximum, feature) {
-            return Math.max(maximum, Number(feature.properties && feature.properties.renderHeightFt) || 0);
-          }, 0).toFixed(1));
-          return buildingData;
-        })
-        .catch(function (error) {
-          loads.forEach(function (load) { if (load.cancel) load.cancel(); });
-          if (buildingDataPromise === request) buildingDataPromise = null;
-          throw error;
-        });
-      request.cancel = function () { loads.forEach(function (load) { if (load.cancel) load.cancel(); }); };
-      buildingDataPromise = request;
-    }
-    return buildingDataPromise;
+  function requestBuildingLayer() {
+    var target = glMap;
+    if (!target || !layerVisible("buildingsToggle", false) || target.getLayer("nw-3d-buildings")) return;
+    var generation = buildingToggleGeneration;
+    syncBuildings3d().catch(function (error) {
+      if (target !== glMap || generation !== buildingToggleGeneration || target.getLayer("nw-3d-buildings")) return;
+      console.warn("The optional 3D buildings could not load.", error);
+      var toggle = document.getElementById("buildingsToggle");
+      toggle?.classList.remove("on");
+      toggle?.setAttribute("aria-checked", "false");
+      updateExportBuildingsLayer();
+      updateMapClickModeControl();
+      setStatus("3D terrain • buildings unavailable");
+    });
   }
 
-  async function syncBuildings3d(options) {
+  function deferRoofDetail(error, exportOnly) {
+    if (Date.now() < retryRoofsAfter) return;
+    retryRoofsAfter = Date.now() + 20000;
+    console.warn("The map is using footprint heights while roof details are unavailable.", error);
+    if (exportOnly) return;
+    document.body.dataset.nwRoofModels = "fallback";
+    // Retry once while the user is looking at the buildings. Continued
+    // failures wait for a new interaction, with the same cooldown.
+    if (autoRetriedRoofs || roofRetryTimer) return;
+    roofRetryTimer = window.setTimeout(function () {
+      roofRetryTimer = 0;
+      retryRoofsAfter = 0;
+      autoRetriedRoofs = true;
+      checkRoofDetail();
+    }, 20000);
+  }
+
+  function prepareDistrict(mapInstance, wants3d, current) {
+    if (buildingVisibilityPreference === false || !(wants3d || layerVisible("buildingsToggle", false))) return;
+    loadBuildingData(true).catch(function () { /* requestBuildingLayer consumes this result */ });
+    if (wants3d && mapInstance.getZoom() >= FLOOD_DEPTH_DETAIL_MIN_ZOOM - 1) {
+      districtRenderer().then(function (renderer) {
+        if (current() && buildingVisibilityPreference !== false)
+          return renderer.prepare(window.coastalDistrict).catch(function (error) {
+            if (current()) deferRoofDetail(error, false);
+          });
+      }).catch(function () { /* requestBuildingLayer reports a failed script */ });
+    }
+  }
+
+  function attachRoofSurfaces(target, payload, exportOnly, current) {
+    if (!target || !payload || target.getLayer("nw-measured-roofs") || Date.now() < retryRoofsAfter) return;
+    if (roofRequests.has(target)) return roofRequests.get(target);
+    var request = districtRenderer().then(function (renderer) {
+      if (!current()) return;
+      return renderer.install(target, window.coastalDistrict, payload, {
+        current: current,
+        exportOnly: exportOnly,
+        setPicker: function (picker) {
+          if (picker) surfacePickers.set(target, picker);
+          else surfacePickers.delete(target);
+        }
+      });
+    }).then(function () {
+      if (exportOnly || !current() || !target.getLayer("nw-measured-roofs")) return;
+      window.clearTimeout(roofRetryTimer);
+      roofRetryTimer = retryRoofsAfter = 0;
+      autoRetriedRoofs = false;
+    }).catch(function (error) {
+      if (current()) deferRoofDetail(error, exportOnly);
+    }).finally(function () {
+      if (roofRequests.get(target) === request) roofRequests.delete(target);
+    });
+    roofRequests.set(target, request);
+    return request;
+  }
+
+  function checkRoofDetail() {
+    var target = glMap;
+    if (!target || !buildingData || !glStyleReady || target.getZoom() < FLOOD_DEPTH_DETAIL_MIN_ZOOM - 1 ||
+        target.getPitch() <= 10 || !layerVisible("buildingsToggle", false) || !target.getLayer("nw-3d-buildings")) return;
+    attachRoofSurfaces(target, buildingData, false, function () {
+      return glStyleReady && target === glMap && layerVisible("buildingsToggle", false) && target.getPitch() > 10;
+    });
+  }
+
+  function selectBuildingSurface(event, layerId) {
+    var rendered = glMap.queryRenderedFeatures(event.point, { layers: [layerId] });
+    var pick = surfacePickers.get(glMap);
+    if (layerId !== "nw-3d-buildings" || !pick || !usesDetailedFloodDepth()) return rendered;
+    var index = pick(event.point);
+    // A roof edge can differ by a couple of CSS pixels from the extrusion.
+    // Accept a near hit only if all nearby triangles agree with its identity.
+    if (index == null && rendered.length) {
+      for (var radius of [2, 4, 6]) {
+        var nearby = new Set();
+        for (var k = 0; k < 8; k++) {
+          var angle = k * Math.PI / 4;
+          var hit = pick({ x: event.point.x + radius * Math.cos(angle), y: event.point.y + radius * Math.sin(angle) });
+          if (hit != null) nearby.add(hit);
+        }
+        if (!nearby.size) continue;
+        var projected = rendered[0]?.properties?.coastIndex;
+        if (nearby.size === 1 && nearby.has(projected)) index = projected;
+        break;
+      }
+      if (index == null) {
+        beginMapQuery();
+        toast("Select closer to the center of a roof.");
+        return null;
+      }
+    }
+    return index == null ? [] : [buildingData.features[index]];
+  }
+
+
+  async function syncBuildings3d() {
     if (!glMap || !glStyleReady) return;
     var requestedMap = glMap;
-    if (!TOWN_CONFIG?.structures?.buildings3dPath) {
-      await window.COUNTY_3D_BUILDINGS.sync(requestedMap, TERRAIN_EXAGGERATION);
-      if (glMap !== requestedMap || !glStyleReady) return;
-      syncBuildingVisibilityForCamera();
-      placeFloodForScaleDepthPass();
-      setStatus("3D buildings • schematic heights");
-      return;
-    }
-    var syncOptions = options || {};
     var enabled = layerVisible("buildingsToggle", false);
-    if (!enabled && !syncOptions.preload && !glMap.getSource("nw-buildings-source")) {
-      setStatus("3D terrain ×4");
+    if (!enabled && !glMap.getSource("nw-buildings-source")) {
+      setStatus("3D terrain");
       return;
     }
     if (!glMap.getSource("nw-buildings-source")) {
@@ -2017,11 +1990,7 @@
         minzoom: 11,
         paint: {
           "fill-extrusion-color": "#ddd7cb",
-          // renderHeightM remains the calculated real-world building height.
-          // Terrain elevation and the flat NAVD88 flood surface are both
-          // displayed at 4x. Apply that same visual scale to wall height so a
-          // real 5 ft water depth covers 5 ft of a real building, rather than
-          // consuming 20 ft of visible wall.
+          // Terrain, water and buildings all use the same true vertical scale.
           "fill-extrusion-height": ["*", ["to-number", ["get", "renderHeightM"], 3], TERRAIN_EXAGGERATION],
           "fill-extrusion-base": 0,
           // One continuous opaque extrusion per footprint gives the water
@@ -2064,37 +2033,44 @@
     syncBuildingVisibilityForCamera();
     placeFloodForScaleDepthPass();
     syncBuildingWaterComposite3d(getSelectedStageNavd88());
-    setStatus(enabled
-      ? "3D terrain ×4 • " + Number(buildingData.features.length).toLocaleString("en-US") + " buildings"
-      : "3D terrain ×4");
+    checkRoofDetail();
+    setStatus(layerVisible("buildingsToggle", false)
+      ? "3D terrain • " + Number(buildingData.features.length).toLocaleString("en-US") + " buildings"
+      : "3D terrain");
   }
 
   function buildBuildingPopupHtml(properties) {
     var p = properties || {};
-    var address = escapeTownAddressHtml(p.address || p.osmName || `${TOWN_CONFIG.site.name} building`);
+    var label = p.landmark || p.address || p.osmName || (TOWN_CONFIG.site.name + " building");
     var foundationHeight = finiteBuildingNumber(p.foundationHeightFt ?? p.nsi2026FoundationHeightFt);
     var firstFloor = getNsiFirstOccupiedFloorNavd88(p);
-    var stage = finiteBuildingNumber(getSelectedStageNavd88());
-    var difference = Number.isFinite(stage) && Number.isFinite(firstFloor) ? Number((stage - firstFloor).toFixed(7)) : NaN;
-    var status = !Number.isFinite(firstFloor)
-      ? ""
-      : !Number.isFinite(difference)
-        ? "Choose a water level to compare."
-        : Math.abs(difference) <= 0.1
-          ? "The selected gauge level is at the estimated occupied floor."
-          : difference > 0
-            ? "The selected gauge level is " + formatWaterDepth(difference, 1) + " above the estimated occupied floor."
-            : "The selected gauge level is " + formatWaterDepth(Math.abs(difference), 1) + " below the estimated occupied floor.";
-    return '<div class="nsi-structure-popup building-info-card">' +
+    var hasFloor = Number.isFinite(firstFloor);
+    var hasHeight = Number.isFinite(foundationHeight) && foundationHeight >= 0;
+    var facts = "";
+    if (hasHeight || hasFloor) {
+      var caption = hasHeight
+        ? '<span>Foundation height</span><strong>' + formatWaterDepth(foundationHeight, 1) + '</strong>'
+        : '<span>Occupied floor estimate</span>';
+      if (hasFloor) {
+        var stage = finiteBuildingNumber(getSelectedStageNavd88());
+        var difference = Number.isFinite(stage) ? Number((stage - firstFloor).toFixed(7)) : NaN;
+        var status = !Number.isFinite(difference) ? "Choose a water level to compare."
+          : Math.abs(difference) <= 0.1
+            ? "The selected gauge level is at the estimated occupied floor."
+            : "The selected gauge level is " + formatWaterDepth(Math.abs(difference), 1) +
+              (difference > 0 ? " above" : " below") + " the estimated occupied floor.";
+        facts = '<details class="building-info-facts coast-floor"><summary>' + caption +
+          '</summary><p>' + escapeTownAddressHtml(status) + '</p></details>';
+      } else {
+        facts = '<div class="building-info-facts coast-floor"><div>' + caption + '</div></div>';
+      }
+    }
+    return '<div class="nsi-structure-popup building-info-card" data-street="' + escapeTownAddressHtml(p.street || "") + '">' +
       '<span class="house-alert-kicker">Building</span>' +
-      '<h3>' + address + '</h3>' +
-      (typeof buildPointDepthActionHtml === "function" ? buildPointDepthActionHtml() : "") +
-      '<div class="building-info-facts">' +
-        '<div><span>Foundation height</span><strong>' + (Number.isFinite(foundationHeight) && foundationHeight >= 0 ? formatWaterDepth(foundationHeight, 1) : 'Not available') + '</strong></div>' +
-        (status ? '<p>' + escapeTownAddressHtml(status) + '</p>' : '') +
-      '</div>' +
-      '</div>';
+      '<h3>' + escapeTownAddressHtml(label) + '</h3>' +
+      (typeof buildPointDepthActionHtml === "function" ? buildPointDepthActionHtml() : "") + facts + '</div>';
   }
+
 
   function closeGlPopup() {
     if (!glPopup) return;
@@ -2190,7 +2166,7 @@
     var moved = false;
     var close = element.querySelector(".maplibregl-popup-close-button");
     if (close) close.setAttribute("aria-label", "Close popup");
-    var compact = isCompactFloodmapperLayout();
+    var compact = isCompactFloodmapperLayout() || needsDockedFloodCard();
     if (!compact && element.querySelector(".building-info-card, .nsi-structure-popup, .depth-query-popup")) {
       var controls = document.getElementById("nwDefaultNavControl")?.getBoundingClientRect();
       var panel = document.getElementById("leftPanel")?.getBoundingClientRect();
@@ -2320,8 +2296,7 @@
       });
     }
 
-    // NorthWildwoodBuildings3D.geojson contains the verified municipal
-    // footprints. Do not extrude basemap context outside North Wildwood.
+    // Extrude only the selected municipal outlines in the local catalog.
     document.body.dataset.buildings3dFallbackLayers = "0";
     document.body.dataset.buildings3dContextLayers = "0";
     document.body.dataset.buildings3dCoverage = TOWN_CONFIG.compatibility?.buildingsCoverage || "municipality-only";
@@ -2390,7 +2365,8 @@
       var buildingsEnabled = layerVisible("buildingsToggle", false);
       var buildingLayerId = glMap.getPitch() > 10 ? "nw-3d-buildings" : "nw-2d-buildings";
       if (buildingsEnabled && mapClickMode === "building" && glMap.getLayer(buildingLayerId)) {
-        var rendered = glMap.queryRenderedFeatures(event.point, { layers: [buildingLayerId] });
+        var rendered = selectBuildingSurface(event, buildingLayerId);
+        if (!rendered) return;
         if (rendered.length) {
           var queryGeneration = beginMapQuery();
           var queryMode = mapClickMode;
@@ -2399,9 +2375,19 @@
             return queryGeneration === mapQueryGeneration && queryMode === mapClickMode &&
               queryRenderToken === lastRenderToken && layerVisible("buildingsToggle", false);
           };
-          var selectedBuilding = { feature: rendered[0], point: null, parcel: null };
+          // Vector tiles may clip the source. Use a full interior point even
+          // if the selected landmark has no unique structure/parcel record.
+          var sourceFeature = buildingData?.features[rendered[0]?.properties?.coastIndex] || rendered[0];
+          var props = sourceFeature.properties || {};
+          var anchor = [props.landmarkLng, props.landmarkLat];
+          var sourcePoint = props.landmark && anchor.every(Number.isFinite) &&
+            buildingGeometryContainsPoint3d(sourceFeature.geometry, anchor, false)
+              ? anchor : buildingInteriorPoint3d(sourceFeature.geometry);
+          var selectedBuilding = { feature: sourceFeature, point: sourcePoint, parcel: null };
           try {
-            selectedBuilding = await resolveClickedBuildingParcel3d(rendered[0]);
+            if (sourceFeature.properties?.footprintId && !sourceFeature.properties?.landmark) {
+              selectedBuilding = await resolveClickedBuildingParcel3d(sourceFeature);
+            }
             if (!isCurrentQuery()) return;
             var footprintId = selectedBuilding.feature.properties?.footprintId;
             // A shared parcel carries flood facts for only its associated NSI
@@ -2552,7 +2538,7 @@
     });
   }
 
-  async function ensure3dMap() {
+  async function ensure3dMap(prepareRoofs) {
     if (glMapPromise) return glMapPromise;
     if (glMap && glStyleReady) return glMap;
     var initialization = { map: null, cancelled: false, cancelRenderer: null };
@@ -2560,6 +2546,7 @@
     function current() { return glMapInitialization === initialization && !initialization.cancelled; }
     function requireCurrent() { if (!current()) throw new Error("The 3D initialization was superseded."); }
     var startup = (async function () {
+      if (map && prepareRoofs) prepareDistrict(map, true, current);
       await loadMapLibreRuntime();
       requireCurrent();
       var container = document.getElementById("map3d");
@@ -2615,6 +2602,8 @@
       });
       glMap.on("pitch", syncFloodPresentationMode);
       glMap.on("zoom", syncFloodPresentationMode);
+      glMap.on("zoom", checkRoofDetail);
+      glMap.on("moveend", checkRoofDetail);
       glMap.on("moveend", syncPersistentNavControl);
       syncPersistentNavControl();
       glMap.on("error", function (event) {
@@ -2625,7 +2614,7 @@
           var source = glMap.getSource("esri");
           if (source) failedEsriVectorSources.add(source);
         }
-        console.warn("North Wildwood 3D renderer warning.", event && event.error ? event.error : event);
+        console.warn("3D renderer warning.", event && event.error ? event.error : event);
       });
       wire3dContextRecovery(glMap);
       await new Promise(function (resolve, reject) {
@@ -2649,6 +2638,7 @@
         mapInstance.once("load", loaded);
       });
       requireCurrent();
+      if (!prepareRoofs || !map) prepareDistrict(glMap, prepareRoofs, current);
       addCore3dLayers();
       wire3dInteractions();
       syncBoundary3d();
@@ -2696,18 +2686,7 @@
       document.body.dataset.map3dPitch = String(glMap.getPitch());
       updateDiagnostics();
       suspendLeafletVisualLayers();
-      var preloadGeneration = buildingToggleGeneration;
-      syncBuildings3d({ preload: true }).catch(function (error) {
-        if (!current() || glMap !== initialization.map || buildingToggleGeneration !== preloadGeneration) return;
-        console.warn("The optional 3D building layer could not load.", error);
-        if (glMap.getLayer("nw-3d-buildings")) return;
-        var toggle = document.getElementById("buildingsToggle");
-        toggle?.classList.remove("on");
-        toggle?.setAttribute("aria-checked", "false");
-        updateExportBuildingsLayer();
-        updateMapClickModeControl();
-        setStatus("3D terrain ×4 • buildings unavailable");
-      });
+      if (!prepareRoofs) requestBuildingLayer();
       requestAnimationFrame(function () { if (current() && glMap === initialization.map) glMap.resize(); });
       return glMap;
     })();
@@ -2722,7 +2701,6 @@
       initialization.cancelled = true;
       if (initialization.cancelRenderer) initialization.cancelRenderer();
       if (mapStylePromise && mapStylePromise.cancel) mapStylePromise.cancel();
-      if (buildingDataPromise && buildingDataPromise.cancel) buildingDataPromise.cancel();
       document.body.classList.remove("map-3d-ready");
       syncMapCredits3d(false);
       document.body.dataset.map3d = "fallback";
@@ -2769,8 +2747,7 @@
     var preloadOptions = options || {};
     await Promise.all([
       loadMapLibreRuntime(),
-      load3dStyle(),
-      loadBuildingData()
+      load3dStyle()
     ]);
     document.body.dataset.map3dPreloaded = "true";
     if (preloadOptions.initialize) {
@@ -2908,7 +2885,11 @@
       // Apply the user's requested view in one update instead of animating
       // through intermediate pitches and rebuilding terrain on every frame.
       glMap.jumpTo(camera);
-      if (desired3dMode) enableDefaultBuildings3d();
+      if (desired3dMode) {
+        enableDefaultBuildings3d();
+        requestBuildingLayer();
+        checkRoofDetail();
+      }
       syncFloodPresentationMode();
       if (modeTransitionTimer) window.clearTimeout(modeTransitionTimer);
       modeTransitionTimer = window.setTimeout(finishModeTransition, 120);
@@ -2964,7 +2945,7 @@
       desired3dMode = true;
       setModeBusy(true);
       syncPersistentNavControl();
-      var nextMap = await ensure3dMap();
+      var nextMap = await ensure3dMap(true);
       if (nextMap) {
         transitionMode(true, Number.isFinite(pendingBearing) ? pendingBearing : nextMap.getBearing());
         return;
@@ -2976,6 +2957,31 @@
       resetDefaultWheel();
       toast("3D terrain could not load. The 2D map is still available.");
     }
+
+    focusLandmark = async function (lng, lat, bearing, zoom, pitch) {
+      const generation = townAddressSearchGeneration;
+      // Explicit View in 3D requests walls even if an earlier camera hid them.
+      buildingVisibilityPreference = true;
+      try {
+        // A second selection during startup shares the in-flight renderer.
+        // Only the most recent search can move the camera or replace a popup.
+        if (!map3dReady()) {
+          if (glMapPromise) await glMapPromise;
+          else await activate3d(bearing);
+        }
+        if (generation !== townAddressSearchGeneration || !map3dReady() || !glStyleReady) return false;
+        pendingBearing = bearing;
+        if (!actual3dMode() || !layerVisible("buildingsToggle", false)) transitionMode(true, bearing);
+        if (layerVisible("buildingsToggle", false)) setMapClickMode("building");
+        glMap.jumpTo({ center:[lng,lat], bearing, zoom:Math.min(zoom,MAP_MAX_ZOOM), pitch:pitch || THREE_D_PITCH });
+        checkRoofDetail();
+        return true;
+      } catch (error) {
+        console.warn("Could not display the selected building.",error);
+        toast("The building view could not load. Choose 3D to retry.");
+        return false;
+      }
+    };
 
     function flushQueuedViewpoint() {
       viewpointAnimationFrame = 0;
@@ -3306,7 +3312,6 @@
     container.style.height = Math.round(camera.height) + "px";
     // Match enableDefaultBuildings3d on a first visit from the flat map,
     // without turning on the interactive layer or overriding an opt-out.
-    const municipalBuildings = Boolean(TOWN_CONFIG?.structures?.buildings3dPath);
     const buildings = layerVisible("buildingsToggle", false) ||
       (buildingVisibilityPreference !== false && !(glMap?.getPitch() > 10));
     const impacts = layerVisible("nsiStructuresToggle", false);
@@ -3491,7 +3496,7 @@
       const ready = Promise.all([
         snapshot ? glMap.getStyle() : load3dStyle(),
         loadMapLibreRuntime(),
-        !snapshot && municipalBuildings && buildings ? loadBuildingData() : null,
+        buildings ? loadBuildingData() : null,
         exportLayers.optionalLayers(true)
       ]);
       const [style, , buildingPayload, frameLayers] = await Promise.race([
@@ -3557,7 +3562,7 @@
         delete sources["county-building-footprints"];
         style.layers = style.layers.filter(l => l.source !== "county-building-footprints");
       }
-      if (municipalBuildings && buildings && !layer("nw-3d-buildings")) {
+      if (buildings && !layer("nw-3d-buildings")) {
         const data = buildingPayload || await loadBuildingData();
         check();
         sources["nw-buildings-source"] = { ...geojson(data), generateId: true, maxzoom: 18, buffer: 256, tolerance: 0 };
@@ -3602,13 +3607,14 @@
       await waitFor("load");
       check();
       if (!scene.getTerrain()) scene.setTerrain(style.terrain);
-      if (!municipalBuildings && buildings && !scene.getLayer("nw-3d-buildings")) {
-        await window.COUNTY_3D_BUILDINGS.sync(scene, TERRAIN_EXAGGERATION);
-        check();
-        scene.setLayoutProperty("nw-3d-buildings", "visibility", "visible");
-        // The provider clips the source features at the first idle event.
-        await waitFor("idle");
-        check();
+      if (buildings && scene.getLayer("nw-3d-buildings")) {
+        // Snapshot styles may contain the interactive cutover expression but
+        // never the WebGL custom layer. Restore the low-detail fallback first.
+        scene.setPaintProperty("nw-3d-buildings", "fill-extrusion-opacity", 1);
+        if (detailed) {
+          await attachRoofSurfaces(scene, buildingPayload, true, () => !!scene && !failure && !signal?.aborted);
+          check();
+        }
       }
       await waitFor("idle");
       check();
@@ -3872,6 +3878,7 @@ function installPerspectiveExport() {
 document.addEventListener("DOMContentLoaded", installPerspectiveExport, { once: true });
 
   window.NORTH_WILDWOOD_3D = {
+    focusLandmark,
     ensure: ensure3dMap,
     preload: preload3dAssets,
     getMap: function () { return glMap; },

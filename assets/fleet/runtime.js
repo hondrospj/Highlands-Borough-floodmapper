@@ -36,7 +36,7 @@
 
     const OPTIONAL_SCRIPT_URLS = {
       html2canvas: new URL("./assets/fleet/html2canvas-1.4.1.min.js?v=e87e550794322e57", APP_BASE).href,
-      geotiff: "https://cdn.jsdelivr.net/npm/geotiff@2.1.3/dist-browser/geotiff.js"
+      geotiff: new URL("./assets/fleet/vendor/geotiff@2.1.3/geotiff.js?v=cb5c9731bfee1f8b", APP_BASE).href
     };
     const optionalScriptPromises = new Map();
     const OPTIONAL_SCRIPT_TIMEOUT_MS = 12000;
@@ -62,6 +62,7 @@
         script.src = url;
         script.async = true;
         script.dataset.optionalLibrary = key;
+        if (key === "geotiff") script.integrity = "sha256-y1yXMb/uH4v/FyjlTkQ2rageoyWLF4o9ZgPGG1jZnmw=";
         if (key === "html2canvas") script.integrity = "sha256-6H5VB5QyLldKH9oMFUmjxw2uWpPZETQXpCkBaDjquMs=";
         script.onload = () => finish(isReady() ? null : new Error(`${key} loaded without exposing its browser API.`));
         script.onerror = () => finish(new Error(`${key} could not be loaded.`));
@@ -563,9 +564,9 @@
       syncExportBrandLogos(config);
 
       const addressTitle = document.getElementById("townAddressTitle");
-      if (addressTitle) addressTitle.textContent = presentationName ? `Find a ${presentationName} Address` : decodeHtmlText(config.addressLookup?.title || `Find a ${config.site?.name || "Town"} Address`);
+      if (addressTitle) addressTitle.textContent = "Find a location";
       const addressInput = document.getElementById("townAddressInput");
-      if (addressInput) addressInput.placeholder = config.addressLookup?.placeholder || "Example: 3100 Main St";
+      if (addressInput) addressInput.placeholder = "Start typing a name or address";
       const addressSearchBtn = document.getElementById("townAddressSearchBtn");
       if (addressSearchBtn) addressSearchBtn.textContent = presentationName ? `Search ${presentationName}` : config.addressLookup?.buttonText || `Search ${config.site?.name || "Town"}`;
 
@@ -1288,7 +1289,8 @@ function cloneStyleObject(value) {
           notice.setAttribute("role", "status");
           banner.after(notice);
         }
-        const label = [title, meta].filter(Boolean).join(" • ");
+        const label = !count && title === "Flood alert status unavailable"
+          ? meta : [title, meta].filter(Boolean).join(" • ");
         if (notice.textContent !== label) notice.textContent = label;
         notice.hidden = false;
       }
@@ -1331,8 +1333,10 @@ function cloneStyleObject(value) {
 
     function setOpacityText() {
       const percent = Math.round(overlayOpacity * 100);
+      const slider = document.getElementById("opacitySlider");
       document.getElementById("opacityText").textContent = `${percent}%`;
-      document.getElementById("opacitySlider").setAttribute("aria-valuetext", `${percent} percent`);
+      slider.setAttribute("aria-valuetext", `${percent} percent`);
+      slider.style.setProperty("--opacity-fill", `${percent}%`);
     }
 
     function getDatumLabel() {
@@ -4171,6 +4175,8 @@ function setDatumHelpOpen(isOpen) {
     }
 
     function getVerticalBathtubPenalty(stageValue) {
+      // The calibrated hydraulic knot can differ from the public major flood threshold.
+      const upperKnotFt = globalThis.floodMapperSite?.coastal?.hydraulicUpperKnotFt ?? MAJOR_FLOOD_FT;
       const stage = Number(stageValue);
       if (!Number.isFinite(stage)) return null;
       const configured = TOWN_CONFIG?.overlays?.depthPenalty;
@@ -4181,8 +4187,8 @@ function setDatumHelpOpen(isOpen) {
         const lowPenalty = Number.isFinite(low) ? low : 0;
         const highPenalty = Number.isFinite(high) ? high : 0;
         if (stage <= MINOR_FLOOD_FT) return lowPenalty;
-        if (stage >= MAJOR_FLOOD_FT) return highPenalty;
-        const progress = (stage - MINOR_FLOOD_FT) / (MAJOR_FLOOD_FT - MINOR_FLOOD_FT);
+        if (stage >= upperKnotFt) return highPenalty;
+        const progress = (stage - MINOR_FLOOD_FT) / (upperKnotFt - MINOR_FLOOD_FT);
         if (Number.isFinite(decay) && decay > 0) {
           const residual = Math.exp(-decay);
           const normalized = (Math.exp(-decay * progress) - residual) / (1 - residual);
@@ -4191,10 +4197,10 @@ function setDatumHelpOpen(isOpen) {
         return lowPenalty + (highPenalty - lowPenalty) * progress;
       }
       if (stage < MINOR_FLOOD_FT) return 0;
-      if (stage >= MAJOR_FLOOD_FT) return MAJOR_VERTICAL_PENALTY_FT;
+      if (stage >= upperKnotFt) return MAJOR_VERTICAL_PENALTY_FT;
       const x0 = MINOR_FLOOD_FT;
       const x1 = MODERATE_FLOOD_FT;
-      const x2 = MAJOR_FLOOD_FT;
+      const x2 = upperKnotFt;
       const l0 = ((stage - x1) * (stage - x2)) / ((x0 - x1) * (x0 - x2));
       const l1 = ((stage - x0) * (stage - x2)) / ((x1 - x0) * (x1 - x2));
       const l2 = ((stage - x0) * (stage - x1)) / ((x2 - x0) * (x2 - x1));
@@ -4255,7 +4261,7 @@ function setDatumHelpOpen(isOpen) {
       };
     }
 
-    function getDepthTimelineColor(stageValue) {
+    function getTimelineStageColor(stageValue) {
       const n = Number(stageValue);
       if (!Number.isFinite(n)) return "rgba(121,221,90,.92)";
       if (n < MINOR_FLOOD_FT) return "rgba(121,221,90,.92)";
@@ -4264,21 +4270,8 @@ function setDatumHelpOpen(isOpen) {
       return "rgba(124,92,224,.92)";
     }
 
-    function getImpactTimelineColor(stageValue) {
-      const n = Number(stageValue);
-      if (!Number.isFinite(n)) return "rgba(121,221,90,.92)";
-      if (n < MINOR_FLOOD_FT) return "rgba(121,221,90,.92)";
-      if (n < MODERATE_FLOOD_FT) return "rgba(213,138,0,.92)";
-      if (n < MAJOR_FLOOD_FT) return "rgba(216,75,103,.92)";
-      return "rgba(124,92,224,.92)";
-    }
-
-    function getTimelineHourColor(entry) {
-      const rawStage = getStageValue(entry);
-      if (currentOverlayMode === "dynamic") {
-        return getImpactTimelineColor(rawStage);
-      }
-      return getDepthTimelineColor(rawStage);
+    function getTimelineHourColor(entry, stage = getStageValue(entry)) {
+      return getTimelineStageColor(stage);
     }
 
     function buildTimelineGroupGradient(startIndex, endIndex, sampleCenters = false) {
@@ -4289,10 +4282,14 @@ function setDatumHelpOpen(isOpen) {
       const firstEdge = sampleCenters ? startIndex : Math.max(0, startIndex - 0.5);
       const lastEdge = sampleCenters ? endIndex : Math.min(currentSeriesHours.length - 1, endIndex + 0.5);
       const span = lastEdge - firstEdge;
-      if (span <= 0) return `linear-gradient(90deg, ${getTimelineHourColor(entries[0])}, ${getTimelineHourColor(entries[0])})`;
+      if (span <= 0) {
+        const color = getTimelineHourColor(entries[0]);
+        return `linear-gradient(90deg, ${color}, ${color})`;
+      }
       const stops = [];
       entries.forEach((entry, idx) => {
-        const color = getStageValue(entry) == null ? "#94a3b8" : getTimelineHourColor(entry);
+        const stage = getStageValue(entry);
+        const color = stage == null ? "#94a3b8" : getTimelineHourColor(entry, stage);
         const startPct = 100 * (Math.max(firstEdge, startIndex + idx - 0.5) - firstEdge) / span;
         const endPct = 100 * (Math.min(lastEdge, startIndex + idx + 0.5) - firstEdge) / span;
         stops.push(`${color} ${startPct.toFixed(3)}%`, `${color} ${endPct.toFixed(3)}%`);
@@ -4369,6 +4366,8 @@ function setDatumHelpOpen(isOpen) {
     }
 
     function inferHydraulicPhaseForIndex(series = [], index = 0) {
+      // The calibrated hydraulic knot can differ from the public major flood threshold.
+      const upperKnotFt = globalThis.floodMapperSite?.coastal?.hydraulicUpperKnotFt ?? MAJOR_FLOOD_FT;
       const rows = Array.isArray(series) ? series : [];
       const resolvedIndex = Math.max(0, Math.min(Number(index) || 0, rows.length - 1));
       if (resolvedIndex < 0) return "slack";
@@ -4396,7 +4395,7 @@ function setDatumHelpOpen(isOpen) {
         const crestIndex = findHydraulicCrestIndex(rows, resolvedIndex);
         const crestStage = getStageValue(rows[crestIndex]);
         const minutesSinceCrest = getHydraulicElapsedMinutes(rows, crestIndex, resolvedIndex);
-        if (crestStage < MINOR_FLOOD_FT || crestStage >= MAJOR_FLOOD_FT) return "draining";
+        if (crestStage < MINOR_FLOOD_FT || crestStage >= upperKnotFt) return "draining";
         if (crestStage >= MODERATE_FLOOD_FT) {
           return minutesSinceCrest <= 15 ? "draining-release-15" : "draining";
         }
@@ -6857,15 +6856,19 @@ function normalizeBoundaryRingsFromArcGIS(rings, sourceWkid = 3857) {
     function positionMapClickModeControl() {
       const control = document.getElementById("mapClickModeControl");
       const title = document.getElementById("mapTitleBadge");
-      if (!control || !title || control.hidden) return;
+      if (!control || !title) return;
       const titleRect = title.getBoundingClientRect();
       if (!Number.isFinite(titleRect.bottom) || titleRect.height < 2) return;
+      // Long town names may wrap. Recompute both controls on resize.
+      document.body.style.setProperty("--coast-header-end", Math.ceil(titleRect.bottom + 7) + "px");
+      if (control.hidden) return;
       control.style.setProperty("--map-click-mode-top", `${Math.ceil(titleRect.bottom + 7)}px`);
-      if (isCompactFloodmapperLayout()) {
-        const dock = document.getElementById("timelineDock")?.getBoundingClientRect();
-        if (dock?.height) control.style.setProperty("--map-click-mode-bottom", `${Math.ceil(innerHeight - dock.top + 10)}px`);
-      } else {
-        control.style.setProperty("--map-click-mode-left", `${(titleRect.left + titleRect.right) / 2}px`);
+      // The time label moves across the map above the slider. Anchor the
+      // compact mode buttons to the title instead, including after rotation.
+      const compact = isCompactFloodmapperLayout();
+      const left = compact ? titleRect.left : (titleRect.left + titleRect.right) / 2;
+      control.style.setProperty("--map-click-mode-left", `${left}px`);
+      if (!compact) {
         control.style.setProperty("--map-click-mode-width", title.style.maxWidth || `${titleRect.width}px`);
       }
     }
@@ -10911,14 +10914,12 @@ function getEntryESTDate(entry) {
       if (!est) return "--";
       const parts = getNyParts(est);
       if (!parts) return "--";
+      const minuteText = parts.minute === "00" ? "" : `:${parts.minute}`;
+      const time = `${parts.hour}${minuteText} ${parts.dayPeriod || ""}`.trim();
       if (isMobileTimeline()) {
-        const time = new Intl.DateTimeFormat("en-US", {
-          timeZone: "America/New_York", hour: "numeric", minute: "2-digit", timeZoneName: "short"
-        }).format(est).replace(":00", "");
         return `<span class="timeline-sr-date">${formatTimelineDayLabel(entry)} · </span>${time}`;
       }
-      const minuteText = parts.minute === "00" ? "" : `:${parts.minute}`;
-      return `${parts.weekday} ${Number(parts.day)} · ${parts.hour}${minuteText} ${parts.dayPeriod || ""}`.replace(/\s+/g, " ").trim();
+      return `${parts.weekday} ${Number(parts.day)} · ${time}`.replace(/\s+/g, " ").trim();
     }
 
     function formatTimelineDayLabel(entry) {
@@ -11001,8 +11002,9 @@ function getEntryESTDate(entry) {
     function getTimelineDaySelection(start, end) {
       // Compare the same local clock time across days, clamping partial days
       // to their nearest available sample. Daily maxima keep their own peak.
-      if (currentHourIndex >= start && currentHourIndex <= end) return currentHourIndex;
-      const minute = getTimelineClockMinutes(currentSeriesHours[currentHourIndex]);
+      const selectedIndex = getTimelineNavigationIndex();
+      if (selectedIndex >= start && selectedIndex <= end) return selectedIndex;
+      const minute = getTimelineClockMinutes(currentSeriesHours[selectedIndex]);
       if (minute == null || !Number.isFinite(minute)) return start;
       let selected = start, distance = Infinity;
       for (let index = start; index <= end; index++) {
@@ -11032,20 +11034,23 @@ function getEntryESTDate(entry) {
     function renderTimelineDays() {
       const wrap = document.getElementById("timelineDayTabs");
       if (!wrap) return;
-      const cacheKey = `${currentDataMode}:${currentOverlayMode}:${isMobileTimeline()}`;
+      const compact = isMobileTimeline();
+      const cacheKey = `${currentDataMode}:${currentOverlayMode}:${compact}`;
       if (timelineDayCache?.series === currentSeriesHours && timelineDayCache.key === cacheKey) {
+        const timeChanged = timelineDayCache.hour !== currentHourIndex;
+        timelineDayCache.hour = currentHourIndex;
         for (const {button, start, end} of timelineDayCache.groups) {
           const active = currentHourIndex >= start && currentHourIndex <= end;
           if (button.classList.contains("active") !== active) {
             button.classList.toggle("active", active);
             button.setAttribute("aria-current", String(active));
-            if (active) revealTimelineDay(button, wrap);
           }
+          if (active && compact && timeChanged) revealTimelineDay(button, wrap);
         }
         return;
       }
       wrap.innerHTML = "";
-      timelineDayCache = {series: currentSeriesHours, key: cacheKey, groups: []};
+      timelineDayCache = {series: currentSeriesHours, key: cacheKey, hour: currentHourIndex, groups: []};
       if (!currentSeriesHours.length) return;
 
       const groups = [];
@@ -11062,41 +11067,33 @@ function getEntryESTDate(entry) {
         }
       }
 
+      const lastFrame = currentSeriesHours.length - 1;
       groups.forEach(group => {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "timeline-day";
         const gaugeInoperable = currentDataMode === "observed" && hasDisplayedLongGaugeOutage(currentSeriesHours, group.start, group.end);
         btn.classList.toggle("gauge-inoperable", gaugeInoperable);
-        btn.textContent = gaugeInoperable ? "Gauge inoperable" : group.label;
-        const label = !gaugeInoperable && /^(\w{3}) (\d{1,2})$/.exec(group.label);
-        if (label) {
-          // Keep proportional day bands on the same scale as the actual
-          // slider, shortening only the text when the first or last day is short.
-          btn.setAttribute("aria-label", group.label);
-          btn.title = group.label;
-          const prefix = document.createElement("span");
-          prefix.className = "day-prefix";
-          prefix.textContent = label[1] + " ";
-          const caption = document.createElement("span");
-          caption.className = "day-caption";
-          caption.append(prefix, label[2]);
-          btn.replaceChildren(caption);
-        }
+        const label = document.createElement("span");
+        label.className = "timeline-day-label";
+        label.textContent = gaugeInoperable ? "Gauge inoperable" : group.label;
+        btn.append(label);
+        btn.setAttribute("aria-label",label.textContent);
         if (gaugeInoperable) {
           const outageHours = getDisplayedGaugeOutageHours(currentSeriesHours, group.start, group.end);
           btn.setAttribute("aria-label", `Gauge inoperable for more than ${GAUGE_OUTAGE_THRESHOLD_HOURS} hours`);
           btn.title = `${outageHours.toFixed(0)} consecutive hours without a usable ${TOWN_CONFIG.observed?.gaugeOutageLabel ?? TOWN_CONFIG.site.gaugeName} gauge level`;
         }
         // The first and last frames occupy half a slider interval.
-        const timelineFrameWeight = currentSeriesHours.length <= 1 ? 1
-          : Math.min(currentSeriesHours.length - 1, group.end + 0.5) - Math.max(0, group.start - 0.5);
+        const timelineFrameWeight = lastFrame
+          ? Math.min(lastFrame, group.end + 0.5) - Math.max(0, group.start - 0.5) : 1;
         btn.dataset.start = String(group.start);
         btn.dataset.end = String(group.end);
         btn.style.setProperty("--shorely-timeline-frame-weight", String(timelineFrameWeight));
+        if (lastFrame) btn.style.setProperty("--day-center", String((group.start + group.end) / (2 * lastFrame)));
         // Inline priority survives the town/reference styles' equal-flex rules.
         btn.style.setProperty("flex", "var(--shorely-timeline-day-flex, 1) 1 0", "important");
-        const tideGradient = gaugeInoperable ? null : buildTimelineGroupGradient(group.start, group.end, isMobileTimeline());
+        const tideGradient = gaugeInoperable ? null : buildTimelineGroupGradient(group.start, group.end, compact);
         if (tideGradient) {
           btn.style.setProperty("--timeline-day-gradient", tideGradient);
           btn.style.backgroundImage = `linear-gradient(180deg, rgba(10,18,32,.18), rgba(10,18,32,.18)), ${tideGradient}`;
@@ -15887,7 +15884,7 @@ function populateCalendarSelectors() {
       const time = Number.isFinite(ends) ? `Ends ${formatLocalBannerTime(ends)}`
         : Number.isFinite(expires) ? `Message expires ${formatLocalBannerTime(expires)}` : "";
       const meta = unavailable
-        ? `Alert updates unavailable${checked ? "; last checked " + formatLocalBannerTime(checked) : ". Please check weather.gov"}`
+        ? `Flood alerts unavailable${checked ? ". Last checked " + formatLocalBannerTime(checked) : ". Please check weather.gov"}`
         : [primary.severity, time].filter(Boolean).join(" • ");
       setBanner(unavailable || shown.length > 0, primary.event || (unavailable ? "Flood alert status unavailable" : "No active flood alerts"), meta, shown.length,
         shown.map(feature => nwsAlertIds(feature)[0] || feature.properties.sent || "").sort());
@@ -15986,6 +15983,22 @@ function populateCalendarSelectors() {
     const PARCEL_PROJECTION_SHARES = [25, 50, 75];
     const pendingPropertyGestureUpdates = new WeakSet();
 
+    function compactDepthPopupPadding(bottom) {
+      const credits = map.attributionControl?.getContainer()?.getBoundingClientRect();
+      if (credits?.height) {
+        const top = credits.bottom - Math.max(credits.height, 40);
+        bottom = Math.max(bottom, Math.ceil(window.innerHeight - top + 6));
+      }
+      const available = window.innerHeight - bottom;
+      const alert = document.querySelector("#topBanner.alert:not([hidden]),#nwsMapStatus:not([hidden])");
+      const top = Math.ceil((alert?.getBoundingClientRect().bottom || 0) + 8);
+      return [Math.max(top, Math.min(126, Math.max(70, available - 254))), bottom];
+    }
+
+    function needsDockedFloodCard() {
+      return window.innerHeight < 760 || (!isCompactFloodmapperLayout() && window.innerWidth < 1240);
+    }
+
     function openPersistentFloodPopup(latlng, html, maxWidth = 360) {
       if (!map) ensureMap();
       persistentDepthQueryContext = null;
@@ -15999,24 +16012,22 @@ function populateCalendarSelectors() {
         : Math.ceil(document.getElementById("rightRail")?.getBoundingClientRect().width || 0);
       const isHouseAlertPopup = String(html).includes("house-alert-popup");
       const isDepthQueryPopup = String(html).includes("depth-query-popup");
-      const isPropertyOrDepthPopup = isHouseAlertPopup || isDepthQueryPopup || String(html).includes("nsi-structure-popup");
+      const isPropertyOrDepthPopup = isHouseAlertPopup || isDepthQueryPopup || /nsi-structure-popup|town-address-popup/.test(html);
       const requestedPopupWidth = compactLandscapePopup && isHouseAlertPopup ? 520 : maxWidth;
       const viewportPopupWidth = mobilePopup
         ? Math.max(240, Math.min(requestedPopupWidth, window.innerWidth - 28))
         : requestedPopupWidth;
       let topPadding = mobilePopup ? 126 : 16;
-      const bottomPadding = mobilePopup
+      let bottomPadding = mobilePopup
         ? Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--shorely-mobile-timeline-height")) + 16 || 140
         : 16;
       let rightPadding = mobilePopup ? 10 : desktopRightRailWidth + 30;
-      if (isPropertyOrDepthPopup) {
+      const dockCard = isPropertyOrDepthPopup && needsDockedFloodCard();
+      if (isPropertyOrDepthPopup && mobilePopup) [topPadding,bottomPadding] = compactDepthPopupPadding(bottomPadding);
+      if (isPropertyOrDepthPopup && !mobilePopup) {
         const directionControl = document.getElementById("nwDefaultNavControl")?.getBoundingClientRect();
         if (directionControl?.width && directionControl.left >= viewportPopupWidth + 36) {
           rightPadding = Math.max(rightPadding, Math.ceil(window.innerWidth - directionControl.left + 12));
-        } else if (mobilePopup && directionControl?.height &&
-          directionControl.bottom + 64 <= window.innerHeight - bottomPadding) {
-          // A wide card cannot fit to the left of the controls on a phone.
-          topPadding = Math.max(topPadding, Math.ceil(directionControl.bottom + 12));
         }
       }
       const popup = L.popup({
@@ -16027,7 +16038,7 @@ function populateCalendarSelectors() {
         closeOnClick: false,
         closeButton: true,
         keepInView: !document.body.classList.contains("map-3d-ready"),
-        autoPan: !document.body.classList.contains("map-3d-ready"),
+        autoPan: !dockCard && !document.body.classList.contains("map-3d-ready"),
         autoPanPaddingTopLeft: L.point(mobilePopup ? 10 : 16, topPadding),
         autoPanPaddingBottomRight: L.point(rightPadding, bottomPadding)
       })
@@ -16064,8 +16075,7 @@ function populateCalendarSelectors() {
       const element = popup.getElement();
       const pane = element.parentElement;
       const app = document.getElementById("app");
-      const shortLayout = window.matchMedia("(orientation:landscape) and (max-height:420px)");
-      const autoPan = popup.options.autoPan;
+      const autoPan = !document.body.classList.contains("map-3d-ready");
       const content = element.querySelector(".leaflet-popup-content");
       function reveal(control) {
         if (!element.classList.contains("nw-short-leaflet-popup") || !content.contains(control) ||
@@ -16089,6 +16099,13 @@ function populateCalendarSelectors() {
         popup.options.autoPanPaddingBottomRight = compact
           ? L.point(10, dock?.height ? innerHeight - dock.top + 8 : 140)
           : L.point(right, 16);
+        if (compact) {
+          [popup.options.autoPanPaddingTopLeft.y, popup.options.autoPanPaddingBottomRight.y] =
+            compactDepthPopupPadding(popup.options.autoPanPaddingBottomRight.y);
+        }
+        // Remeasure in place after rotation, keeping focus and the open dialog.
+        popup._autopanning = false;
+        popup._updateLayout();
         popup.options.autoPan = autoPan;
         popup.setLatLng(popup.getLatLng());
       }
@@ -16099,7 +16116,7 @@ function populateCalendarSelectors() {
           cancelAnimationFrame(anchorFrame);
           return;
         }
-        const short = innerHeight <= 420 && innerWidth > innerHeight;
+        const short = needsDockedFloodCard();
         const parent = short ? app : pane;
         if (short || event) {
           // Leaflet's moveend can run before the surrounding controls finish
@@ -16125,7 +16142,6 @@ function populateCalendarSelectors() {
       }
       element.addEventListener("focusin", event => reveal(event.target));
       window.addEventListener("resize", sync, true);
-      shortLayout.addEventListener("change", sync);
       const rendererObserver = new MutationObserver(() => {
         const ready = document.body.classList.contains("map-3d-ready");
         if (ready === renderer3d) return;
@@ -16138,7 +16154,6 @@ function populateCalendarSelectors() {
         rendererObserver.disconnect();
         cancelAnimationFrame(anchorFrame);
         window.removeEventListener("resize", sync, true);
-        shortLayout.removeEventListener("change", sync);
       });
       sync();
     }
@@ -17638,41 +17653,33 @@ function populateCalendarSelectors() {
         image.naturalHeight <= 0 ||
         !floodLatLngBounds
       ) return null;
-      const imageUrl = image.currentSrc || image.src;
       try {
-        if (
-          !renderedFloodPixelCache ||
-          renderedFloodPixelCache.url !== imageUrl ||
-          renderedFloodPixelCache.width !== image.naturalWidth ||
-          renderedFloodPixelCache.height !== image.naturalHeight
-        ) {
+        // A depth query needs one native cell, never a full-size second bitmap.
+        if (!renderedFloodPixelCache) {
           const canvas = document.createElement("canvas");
-          canvas.width = image.naturalWidth;
-          canvas.height = image.naturalHeight;
-          const context = canvas.getContext("2d", { willReadFrequently: true });
-          if (!context) return null;
-          context.drawImage(image, 0, 0);
-          renderedFloodPixelCache = {
-            url: imageUrl,
-            width: image.naturalWidth,
-            height: image.naturalHeight,
-            context
-          };
+          canvas.width = canvas.height = 1;
+          renderedFloodPixelCache = canvas.getContext("2d", { willReadFrequently:true });
+          if (!renderedFloodPixelCache) return null;
         }
-        const pixel = currentFloodLayer?._worldFileAffine
-          ? latLngToWorldFilePixel(lat, lon, image.naturalWidth, image.naturalHeight)
+        const pixel = currentFloodLayer._worldFileAffine
+          ? latLngToWorldFilePixel(lat,lon,image.naturalWidth,image.naturalHeight)
           : (() => {
-            const west = floodLatLngBounds.getWest();
-            const east = floodLatLngBounds.getEast();
-            const south = floodLatLngBounds.getSouth();
-            const north = floodLatLngBounds.getNorth();
-            const x = Math.floor(((lon - west) / (east - west)) * image.naturalWidth);
-            const y = Math.floor(((north - lat) / (north - south)) * image.naturalHeight);
-            return x >= 0 && y >= 0 && x < image.naturalWidth && y < image.naturalHeight ? { x, y } : null;
+            // Leaflet displays this image in Web Mercator. Query grids may
+            // use a different projection, so read these bounds directly.
+            const crs = L.CRS.EPSG3857;
+            const nw = crs.project(floodLatLngBounds.getNorthWest());
+            const se = crs.project(floodLatLngBounds.getSouthEast());
+            const here = crs.project(L.latLng(lat,lon));
+            const x = Math.floor((here.x-nw.x)/(se.x-nw.x)*image.naturalWidth);
+            const y = Math.floor((here.y-nw.y)/(se.y-nw.y)*image.naturalHeight);
+            return x>=0 && y>=0 && x<image.naturalWidth && y<image.naturalHeight ? {x,y} : null;
           })();
         if (!pixel) return null;
-        const { x, y } = pixel;
-        const rgba = renderedFloodPixelCache.context.getImageData(x, y, 1, 1).data;
+        const {x,y} = pixel;
+        const context = renderedFloodPixelCache;
+        context.clearRect(0,0,1,1);
+        context.drawImage(image,x,y,1,1,0,0,1,1);
+        const rgba = context.getImageData(0,0,1,1).data;
         const visible = rgba[3] > 0;
         const green = isDisconnectedRasterPixel(rgba, 0);
         const displayedMode = currentFloodLayer?._floodmapperFrame?.overlayMode || currentOverlayMode;
@@ -17744,12 +17751,21 @@ function populateCalendarSelectors() {
         '<span class="depth-query-unit">' + parts[2] + '</span>';
     }
 
-    function buildDepthQueryPopupHtml(depth) {
-      const value = formatDepthQueryValue(depth);
+    function buildDepthQueryPopupHtml(depth, latlng, physicsNote = "", variants = "") {
+      const value = physicsNote && Number.isFinite(depth) ? formatWaterDepth(depth) : formatDepthQueryValue(depth);
+      const mode = currentFloodLayer?._floodmapperFrame?.dataMode || currentDataMode;
+      const visualize = mode === "forecast" || mode === "observed";
+      // Carry the actual reading, including sub-inch depths, without parsing a rounded label.
+      const snapshot = visualize && Number.isFinite(depth) && depth >= 0 && typeof lastRenderToken === "number"
+        ? ` data-depth-ft="${depth}" data-depth-frame="${lastRenderToken}"` : "";
+      const reading = '<span class="point-depth-inline"' + snapshot + '><span class="depth-query-value">' +
+        buildDepthQueryValueHtml(value) + '</span></span>';
+      const action = buildPointDepthActionHtml(visualize ? reading : "");
       return '<div class="depth-query-popup" role="status" aria-live="polite">' +
-        '<h3>' + getDepthQueryPopupHeading() + '</h3><div class="depth-query-value">' +
-        buildDepthQueryValueHtml(value) + '</div>' +
-        buildPointDepthActionHtml() + '</div>';
+        (mode === "observed" ? '<h3 class="depth-reanalysis">' : '<h3>') + (physicsNote ? "Physics Water Depth" : getDepthQueryPopupHeading()) + '</h3>' +
+        (latlng && typeof buildPointDepthStreetHtml === "function" ? buildPointDepthStreetHtml(latlng) : "") +
+        (visualize && action ? action : reading + action) +
+        (physicsNote ? '<div class="house-alert-note">' + escapeTownAddressHtml(physicsNote) + '</div>' : '') + variants + '</div>';
     }
 
     function readDisplayedPointDepth(latlng, sample, { useRenderedFlood = true } = {}) {
@@ -17788,13 +17804,13 @@ function populateCalendarSelectors() {
         return;
       }
       const depth = readDisplayedPointDepth(context.latlng, context.sample, options);
-      popup.setContent(buildDepthQueryPopupHtml(depth));
+      popup.setContent(buildDepthQueryPopupHtml(depth, context.latlng));
       popup.update();
     }
 
     function openDepthQueryPopup(latlng, sample) {
       const depth = readDisplayedPointDepth(latlng, sample);
-      const popup = openPersistentFloodPopup(latlng, buildDepthQueryPopupHtml(depth), 300);
+      const popup = openPersistentFloodPopup(latlng, buildDepthQueryPopupHtml(depth, latlng), 300);
       if (sample) {
         persistentDepthQueryContext = { popup, latlng, sample };
       }
@@ -17852,14 +17868,11 @@ function populateCalendarSelectors() {
           const queryToken = lastRenderToken;
           const result = await samplePhysicsDepth(physicsAsset, event.latlng.lat, event.latlng.lng);
           if (!isCurrentQuery() || queryToken !== lastRenderToken || entry !== currentSeriesHours[currentHourIndex] || floodFrameState !== "ready") return;
-          const depthFt = result?.depthM == null ? null : result.depthM / 0.3048;
-          const html = '<div class="depth-query-popup" role="status" aria-live="polite">' +
-            '<h3>Physics Water Depth</h3><div class="depth-query-value">' +
-            buildDepthQueryValueHtml(result == null ? "N/A" : formatWaterDepth(depthFt == null ? 0 : depthFt)) +
-            '</div><div class="house-alert-note">' +
-            (result == null ? 'Outside modeled coverage' : result.wet ? 'Hydraulically connected modeled flooding' : 'Dry in this exact time step') +
-            ' • cycle ' + escapeTownAddressHtml(getActivePhysicsManifest()?.cycleId || '—') +
-            '</div></div>';
+          const depthFt = !result || (result.wet && !Number.isFinite(result.depthM)) ? null : result.wet ? result.depthM / 0.3048 : 0;
+          const detail = !result ? "Outside modeled coverage" : depthFt == null ? "Depth unavailable" : result.wet
+            ? "Hydraulically connected modeled flooding" : "Dry at the selected time";
+          const html = buildDepthQueryPopupHtml(depthFt, event.latlng,
+            detail + " • cycle " + (getActivePhysicsManifest()?.cycleId || "—"));
           const popup = openPersistentFloodPopup(event.latlng, html, 330);
           persistentDepthQueryContext = { popup, kind: "physics" };
           return;
@@ -18027,7 +18040,6 @@ function populateCalendarSelectors() {
       const toggle = document.getElementById("mobileControlsToggle");
       if (toggle) {
         toggle.setAttribute("aria-expanded", String(open));
-        toggle.innerHTML = '<span class="mobile-controls-icon" aria-hidden="true"><i></i><i></i><i></i></span>';
         toggle.setAttribute("aria-label", open ? "Close controls" : "Open controls");
         toggle.setAttribute("title", open ? "Close controls" : "Open controls");
       }
@@ -18173,7 +18185,7 @@ function populateCalendarSelectors() {
     }
 
     function clearTownAddressLookup() {
-      cancelPendingTownAddressLookup();
+      if (!cancelPendingTownAddressLookup()) ++townAddressSearchGeneration;
       const input = document.getElementById("townAddressInput");
       if (input) input.value = "";
       setTownAddressStatus("");
@@ -18523,6 +18535,118 @@ function populateCalendarSelectors() {
       });
     }
 
+    // Look up a named local model before asking an external address service.
+    // The name index is small and contains no private address records.
+    function findTownLandmark(value) {
+      const key = text => String(text).normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+        .toLowerCase().replace(/&/g,"and").replace(/[^a-z0-9]/g,"");
+      const requested = key(value);
+      if (!requested) return null;
+      const places = window.coastalDistrict?.places || [];
+      const exact = places.find(place => key(place[0]) === requested ||
+        place[9]?.some(alias => key(alias) === requested));
+      if (exact) return exact;
+      // Resolve a unique partial name without redirecting numbered addresses,
+      // incomplete street names, or an ambiguous word to a local attraction.
+      const text = String(value).trim().replace(/^the\s+/i,"");
+      const prefix = key(text);
+      if (/^\d|\b(?:st|street|ave|avenue|rd|road|dr|drive|blvd|boulevard|way|lane|ct|court)\.?$/i.test(text) ||
+          prefix.length<6 || !/\s/.test(text)) return null;
+      const matches = places.filter(([name]) => key(name.replace(/^the\s+/i,"")).startsWith(prefix));
+      return matches.length===1 ? matches[0] : null;
+    }
+
+    function landmarkZoom(place) {
+      const [, ,lat, ,across,vertical,near] = place;
+      const compact = isCompactFloodmapperLayout();
+      const w = window.innerWidth, h = window.innerHeight;
+      const side = compact ? Math.max(100,w/2-22) : Math.max(108,w/2-342);
+      const top = Math.max(68,h/2-(compact ? 134 : 164));
+      const bottom = Math.max(68,h/2-(compact ? (h<460 ? 162 : 210) : 168));
+      // Perspective magnification at the nearest point of a pitched model.
+      const scale = 1/(Math.max(across/side, vertical/Math.min(top,bottom)) + near/(1.5*h));
+      const circumference = 40030229 * Math.cos(lat*Math.PI/180);
+      return Math.min(19.5, Math.max(15.5, Math.log2(scale*circumference/512)));
+    }
+
+    function showTownLandmark(place) {
+      const [title,lng,lat,bearing] = place;
+      const latlng = L.latLng(lat,lng);
+      townAddressPopup?.remove();
+      if (townAddressMarker && map.hasLayer(townAddressMarker)) map.removeLayer(townAddressMarker);
+      townAddressMarker=null;
+      window.NORTH_WILDWOOD_3D?.setAddressMarker?.(null);
+      const compact = isCompactFloodmapperLayout();
+      if (compact) {
+        document.getElementById("townAddressInput")?.blur();
+        setMobileControlsOpen(false);
+      }
+      const zoom = landmarkZoom(place);
+      map.setView(latlng, zoom, {animate:false});
+      setTownAddressStatus(title, "success");
+      const renderer = window.NORTH_WILDWOOD_3D;
+      const focusModel = () => renderer?.focusLandmark?.(lng,lat,bearing,zoom,place[7]);
+      if (renderer?.state?.().ready && renderer.getMap()?.getPitch()>10) {
+        focusModel();
+        return;
+      }
+      const link = renderer?.focusLandmark
+        ? '<button type="button" class="coast-view-model">View in 3D</button>' : '';
+      const popup = openPersistentFloodPopup(latlng,
+        '<div class="depth-query-popup coast-location"><h3>'+escapeTownAddressHtml(title)+'</h3>' +
+        '<div class="point-street"><b>'+escapeTownAddressHtml(place[8])+'</b></div>' + link + '</div>',330);
+      // On short screens the location card is docked away from its anchor.
+      // Keep the selected point visible across rotations until the card closes.
+      const locator = L.marker(latlng, {
+        icon:L.divIcon({className:"coast-location-pin",iconSize:[16,16]}),
+        interactive:false, keyboard:false
+      }).addTo(map);
+      townAddressPopup = popup;
+      const wrapper = popup.getElement()?.querySelector(".leaflet-popup-content-wrapper");
+      let frame;
+      const align = () => {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() => {
+          if (popup !== townAddressPopup || !needsDockedFloodCard() || renderer?.state?.().ready) return;
+          const rect = wrapper?.getBoundingClientRect();
+          if (!rect?.width) return;
+          const x = (rect.left+rect.right)/2;
+          let bottom = innerHeight;
+          for (const el of document.querySelectorAll("#timelineDock,#timelineBubble,#floodFrameStatus,#map .leaflet-control-attribution")) {
+            const b = el.getBoundingClientRect();
+            if (b.left < x+12 && b.right > x-12 && b.top > rect.bottom && getComputedStyle(el).visibility !== "hidden")
+              bottom = Math.min(bottom,b.top);
+          }
+          if (bottom-rect.bottom < 20) return;
+          const p = map.latLngToContainerPoint(latlng);
+          const y = (rect.bottom+bottom)/2;
+          map.panBy([p.x-x,p.y-y],{animate:false});
+        });
+      };
+      const observer = new ResizeObserver(align);
+      if (wrapper) observer.observe(wrapper);
+      window.addEventListener("resize",align);
+      const visit = event => {
+        const btn = event.target.closest?.(".coast-view-model");
+        if (!btn || townAddressPopup !== popup) return;
+        event.preventDefault();
+        event.stopPropagation();
+        popup.remove();
+        focusModel();
+      };
+      // The active popup may be a Leaflet popup or its WebGL mirror.
+      document.addEventListener("click",visit,true);
+      popup.once("remove", () => {
+        observer.disconnect();
+        window.removeEventListener("resize",align);
+        cancelAnimationFrame(frame);
+        locator.remove();
+        document.removeEventListener("click",visit,true);
+        if (townAddressPopup === popup) townAddressPopup = null;
+      });
+    }
+
+
     async function searchTownAddress(rawValue) {
       const generation = ++townAddressSearchGeneration;
       townAddressLookupController?.abort();
@@ -18534,7 +18658,7 @@ function populateCalendarSelectors() {
       if (!clean) {
         townAddressLookupController = null;
         if (button) button.disabled = false;
-        setTownAddressStatus(`Enter a ${townName} address or street first.`, "error");
+        setTownAddressStatus(`Enter an address, street or landmark.`, "error");
         return;
       }
       if (!map) ensureMap();
@@ -18545,6 +18669,11 @@ function populateCalendarSelectors() {
       setTownAddressStatus(`Finding the closest ${townName} match…`);
 
       try {
+        const place = findTownLandmark(rawValue);
+        if (place) {
+          showTownLandmark(place);
+          return;
+        }
         const candidateSets = await Promise.allSettled([
           fetchArcgisTownCandidates(clean, controller.signal),
           fetchNominatimTownCandidates(clean, controller.signal)
@@ -18553,7 +18682,7 @@ function populateCalendarSelectors() {
         const candidates = candidateSets.flatMap(result => result.status === "fulfilled" && Array.isArray(result.value) ? result.value : []);
         const match = pickBestTownAddressCandidate(candidates, clean);
         if (!match) {
-          setTownAddressStatus(`No close ${townName} match found. Try a street number and street name.`, "error");
+          setTownAddressStatus(`No close ${townName} match found. Try a street address or choose a local landmark.`, "error");
           return;
         }
 
@@ -18621,6 +18750,15 @@ function populateCalendarSelectors() {
       const input = document.getElementById("townAddressInput");
       const clearBtn = document.getElementById("townAddressClearBtn");
       if (!form || !input || form.dataset.wired === "1") return;
+      const list = document.createElement("datalist");
+      list.id = "townLandmarks";
+      for (const [name] of window.coastalDistrict?.places || []) {
+        const entry = document.createElement("option");
+        entry.value = name;
+        list.appendChild(entry);
+      }
+      input.setAttribute("list",list.id);
+      form.appendChild(list);
       form.dataset.wired = "1";
       form.addEventListener("submit", e => {
         e.preventDefault();
@@ -20023,9 +20161,13 @@ document.querySelectorAll("#downloadExtentControl button[data-extent]").forEach(
       return start;
     }
 
-    function buildPointDepthActionHtml() {
-      return '<button class="point-forecast-action" type="button" aria-haspopup="dialog" data-focus-restore-key="point-forecast">' +
-        window.crestPointDepthTitle() + ' <span aria-hidden="true">↗</span></button>';
+    function buildPointDepthActionHtml(reading = "") {
+      if (typeof getPointDepthChartTitle !== "function") return "";
+      const label = escapeTownAddressHtml(getPointDepthChartTitle());
+      // One focus target lets the numeric reading and the action open the same point.
+      return '<button class="point-forecast-action' + (reading ? ' point-visualize-entry' : '') +
+        '" type="button" aria-haspopup="dialog" data-focus-restore-key="point-forecast">' + reading +
+        '<span class="point-forecast-label">' + label + ' <span aria-hidden="true">→</span></span></button>';
     }
 
     // A chart can contain 573 time steps. Read only the active hydraulic group's

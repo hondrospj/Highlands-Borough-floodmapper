@@ -1,0 +1,2023 @@
+{
+  "town": "Highlands-Borough",
+  "method": [
+    "These are exterior interpretations of public survey data. Window bays, floors, roof edges, color, signs and ornament include estimates. Some sites and occupants may have changed.",
+    "The search location is a point on the selected footprint. It may differ from the entrance or postal address. A business can occupy part of a larger building.",
+    "Street labels use the public address when matched to a local road or a published site address. Where a reliable address is unavailable, the closest named street provides context.",
+    "Geometry is for orientation only. It never supplies water levels, foundation heights or parcel boundaries. The underlying mapper and gauge retain their own sources.",
+    "Where a building changed after the elevation survey, its exterior may follow newer site plans or imagery. A zero return count indicates estimated height. Elevation remains the modeled ground datum.",
+    "Heights are in meters. Elevation is the model base in NAVD88. The top is relative to that base. Coordinates are longitude and latitude."
+  ],
+  "sources": [
+    [
+      "© OpenStreetMap contributors, New Jersey extract via Geofabrik",
+      "https://www.openstreetmap.org/copyright"
+    ],
+    [
+      "Overture Maps Foundation, December 2026. Building parts include OSM and Microsoft ML Buildings.",
+      "https://docs.overturemaps.org/attribution/"
+    ],
+    [
+      "Overture places, with providers listed on each record",
+      "https://docs.overturemaps.org/guides/places/"
+    ],
+    [
+      "FEMA and Oak Ridge National Laboratory, USA Structures",
+      "https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/USA_Structures_View/FeatureServer/0"
+    ],
+    [
+      "New Jersey Office of GIS, 2020 orthophotography, roof palette reference",
+      "https://maps.nj.gov/arcgis/rest/services/Basemap/Orthos_Natural_2020_NJ_WM/MapServer"
+    ],
+    [
+      "New Jersey Office of GIS, 2025 orthophotography. Roof outline review and color samples.",
+      "https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/ArcGIS/rest/services/NJ_Statewide_Ortho_Grid_2025_6in_AWS/FeatureServer/0"
+    ],
+    [
+      "USACE, National Structure Inventory. Structure properties only when a unique match is available.",
+      "https://www.hec.usace.army.mil/confluence/nsi/"
+    ],
+    [
+      "NOAA Digital Coast, USGS LiDAR NJ 2014, 4921",
+      "https://coast.noaa.gov/dataviewer/#/lidar/search/"
+    ],
+    [
+      "USGS 3DEP, NJ NE6County B23, 2023 coverage where available",
+      "https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/NJ_NE6County_B23/NJ_NE6Co_2_B23/LAZ/"
+    ]
+  ],
+  "dataTerms": {
+    "geographicDatabase": "Open Data Commons Open Database License v1.0. Includes changes to source footprints, matching and derived geometry.",
+    "databaseFiles": [
+      "coast-footprints.bin",
+      "coast-surfaces.bin"
+    ],
+    "license": "https://opendatacommons.org/licenses/odbl/1-0/",
+    "places": [
+      "https://cdla.dev/permissive-2-0/",
+      "https://www.apache.org/licenses/LICENSE-2.0"
+    ]
+  },
+  "buildings": [
+    {
+      "id": "F8729470-0",
+      "name": "Twin Lights South Tower and Keepers’ Quarters",
+      "sourceId": "w1004922604",
+      "source": "osm",
+      "footprint": "ORNL",
+      "year": 2023,
+      "style": "lighthouse",
+      "palette": "brick",
+      "levels": 2,
+      "area": 550.8,
+      "returns": 8185,
+      "elevationM": 62.26,
+      "topM": 22.09,
+      "vertexCount": 3676,
+      "triangles": 3790,
+      "elements": [
+        "crenellations",
+        "entrance",
+        "gallery rail",
+        "lantern room",
+        "openings",
+        "roof",
+        "square beacon",
+        "walls"
+      ],
+      "coordinates": [
+        -73.9857178,
+        40.3962589
+      ],
+      "street": "Light House Road",
+      "streetMatch": "published",
+      "alsoKnownAs": [
+        "Twin Lights",
+        "Navesink Light Station"
+      ],
+      "exteriorSources": [
+        "https://www.history.uscg.mil/Browse-by-Topic/Assets/Land/All/Article/1963532/navesink-twin-lights/",
+        "https://dep.nj.gov/parksandforests/state-park/twin-lights/",
+        "https://www.historic-structures.com/nj/highlands/twin_lights2.php"
+      ],
+      "providers": [
+        "OpenStreetMap"
+      ]
+    },
+    {
+      "id": "Ow1004922602-4",
+      "name": "Twin Lights North Tower",
+      "sourceId": "w1004922602",
+      "source": "osm",
+      "footprint": "OSM",
+      "year": 2023,
+      "style": "lantern",
+      "palette": "brick",
+      "levels": 4,
+      "area": 33.7,
+      "returns": 1030,
+      "elevationM": 62.27,
+      "topM": 22.09,
+      "vertexCount": 1658,
+      "triangles": 1360,
+      "elements": [
+        "crenellations",
+        "gallery rail",
+        "lantern room",
+        "octagonal beacon"
+      ],
+      "coordinates": [
+        -73.98586,
+        40.3965798
+      ],
+      "street": "Light House Road",
+      "streetMatch": "published",
+      "exteriorSources": [
+        "https://www.history.uscg.mil/Browse-by-Topic/Assets/Land/All/Article/1963532/navesink-twin-lights/",
+        "https://dep.nj.gov/parksandforests/state-park/twin-lights/",
+        "https://www.historic-structures.com/nj/highlands/twin_lights2.php"
+      ],
+      "providers": [
+        "OpenStreetMap"
+      ]
+    },
+    {
+      "id": "F8729454-3",
+      "name": "Twin Lights Power House",
+      "sourceId": "w423922694",
+      "source": "osm",
+      "footprint": "ORNL",
+      "year": 2023,
+      "style": "heritage",
+      "palette": "brick",
+      "levels": 2,
+      "area": 146.8,
+      "returns": 1600,
+      "elevationM": 62.1,
+      "topM": 7.5,
+      "vertexCount": 577,
+      "triangles": 524,
+      "elements": [
+        "entrance",
+        "fascia",
+        "gallery",
+        "openings",
+        "pediment",
+        "ridge caps",
+        "roof",
+        "roof returns",
+        "walls"
+      ],
+      "coordinates": [
+        -73.9857021,
+        40.3959921
+      ],
+      "street": "Light House Road",
+      "streetMatch": "published",
+      "exteriorSources": [
+        "https://dep.nj.gov/parksandforests/state-park/twin-lights/"
+      ],
+      "providers": [
+        "OpenStreetMap"
+      ]
+    },
+    {
+      "id": "F1615272-16",
+      "name": "Twin Lights Life-Saving Station",
+      "sourceId": "w1004922605",
+      "source": "osm",
+      "footprint": "ORNL",
+      "year": 2023,
+      "style": "heritage",
+      "palette": "red",
+      "levels": 1,
+      "area": 49.0,
+      "returns": 329,
+      "elevationM": 59.32,
+      "topM": 5.71,
+      "vertexCount": 327,
+      "triangles": 341,
+      "elements": [
+        "entrance",
+        "fascia",
+        "gallery",
+        "openings",
+        "pediment",
+        "roof",
+        "walls"
+      ],
+      "coordinates": [
+        -73.9861282,
+        40.396614
+      ],
+      "street": "Light House Road",
+      "streetMatch": "published",
+      "exteriorSources": [
+        "https://dep.nj.gov/parksandforests/state-park/twin-lights/"
+      ],
+      "providers": [
+        "OpenStreetMap"
+      ]
+    },
+    {
+      "id": "F8732980-1",
+      "name": "Henry Hudson Regional School",
+      "sourceId": "w265345130",
+      "source": "osm",
+      "footprint": "ORNL",
+      "year": 2023,
+      "style": "school",
+      "palette": "red",
+      "levels": 1,
+      "area": 7971.1,
+      "returns": 156709,
+      "elevationM": 69.89,
+      "topM": 9.89,
+      "vertexCount": 2562,
+      "triangles": 1462,
+      "elements": [
+        "canopy",
+        "entrance",
+        "lettering",
+        "openings",
+        "portico",
+        "roof",
+        "rooftop housings",
+        "spandrels",
+        "stepped roof",
+        "walls"
+      ],
+      "coordinates": [
+        -73.9852048,
+        40.3923992
+      ],
+      "street": "Grand Tour",
+      "streetMatch": "matched",
+      "providers": [
+        "OpenStreetMap"
+      ]
+    },
+    {
+      "id": "F8729087-2",
+      "name": "Highlands Municipal Building",
+      "sourceId": "w1560611897",
+      "source": "osm",
+      "footprint": "NJ 2025 orthophotography / revised exterior",
+      "year": 2023,
+      "style": "civic",
+      "palette": "sand",
+      "levels": 2,
+      "area": 880.9,
+      "returns": 19313,
+      "elevationM": 19.06,
+      "topM": 12.94,
+      "vertexCount": 1127,
+      "triangles": 958,
+      "elements": [
+        "daylit foyer",
+        "entrance",
+        "fascia",
+        "lettering",
+        "openings",
+        "raised entry",
+        "ridge caps",
+        "roof",
+        "roof returns",
+        "screened mechanical well",
+        "service bays",
+        "skylights",
+        "walls"
+      ],
+      "coordinates": [
+        -73.9888237,
+        40.3996567
+      ],
+      "street": "Navesink Avenue",
+      "streetMatch": "published",
+      "alsoKnownAs": [
+        "Highlands Borough Hall"
+      ],
+      "method": "Two-storey municipal complex. Deck, gables, crossing ridge and screened rooftop equipment follow the 2023 survey. The raised entrance and daylighting are interpreted from the site and architect description.",
+      "exteriorSources": [
+        "https://www.nj.gov/njgin/edata/imagery/",
+        "https://www.settembrino.com/municipal-state-projects/borough-of-highlands-new-municipal-building",
+        "https://highlandsnj.gov/projects/highlands-municipal-complex/"
+      ],
+      "providers": [
+        "OpenStreetMap"
+      ]
+    },
+    {
+      "id": "F8736773-5",
+      "name": "Highlands Elementary School",
+      "sourceId": "af426e42-eb72-4a51-b1bb-abffd3a8d625",
+      "source": "overture",
+      "footprint": "ORNL",
+      "year": 2023,
+      "style": "school",
+      "palette": "brick",
+      "levels": 2,
+      "area": 2301.5,
+      "returns": 42615,
+      "elevationM": 28.89,
+      "topM": 16.4,
+      "vertexCount": 3373,
+      "triangles": 2593,
+      "elements": [
+        "canopy",
+        "entrance",
+        "fascia",
+        "lettering",
+        "openings",
+        "portico",
+        "ridge caps",
+        "roof",
+        "roof returns",
+        "spandrels",
+        "walls"
+      ],
+      "coordinates": [
+        -73.9968093,
+        40.40328
+      ],
+      "street": "Navesink Avenue",
+      "streetMatch": "published",
+      "providers": [
+        "Overture",
+        "Overture-signals",
+        "meta"
+      ]
+    },
+    {
+      "id": "F8733204-8",
+      "name": "Highlands First Aid Squad",
+      "sourceId": "7ba731ed-64ec-49cf-b893-2ca899927d10",
+      "source": "overture",
+      "footprint": "OpenStreetMap via Overture",
+      "outlineId": "6d5dc45d-c9aa-463e-9d14-cbbc6fb32cb0",
+      "year": 2023,
+      "style": "station",
+      "palette": "chalk",
+      "levels": 1,
+      "area": 141.3,
+      "returns": 3079,
+      "elevationM": 1.43,
+      "topM": 6.92,
+      "vertexCount": 213,
+      "triangles": 137,
+      "elements": [
+        "entrance",
+        "lettering",
+        "openings",
+        "roof",
+        "service bays",
+        "stepped roof",
+        "walls"
+      ],
+      "coordinates": [
+        -73.9877377,
+        40.402732
+      ],
+      "street": "Valley Street",
+      "streetMatch": "matched",
+      "providers": [
+        "Overture",
+        "Overture-signals",
+        "meta"
+      ]
+    },
+    {
+      "id": "F8729009-9",
+      "name": "Highlands Fire Department",
+      "sourceId": "n367688662",
+      "source": "osm",
+      "footprint": "OpenStreetMap via Overture",
+      "outlineId": "33f7f316-aedd-480b-8585-6279658bd543",
+      "year": 2023,
+      "style": "station",
+      "palette": "brick",
+      "levels": 2,
+      "area": 544.0,
+      "returns": 11785,
+      "elevationM": 2.64,
+      "topM": 7.52,
+      "vertexCount": 224,
+      "triangles": 190,
+      "elements": [
+        "cornices",
+        "entrance",
+        "lettering",
+        "openings",
+        "roof",
+        "service bays",
+        "walls"
+      ],
+      "coordinates": [
+        -73.9868493,
+        40.4006039
+      ],
+      "street": "Miller Street",
+      "streetMatch": "matched",
+      "providers": [
+        "OpenStreetMap"
+      ]
+    },
+    {
+      "id": "F1617872-10",
+      "name": "Eastpointe",
+      "sourceId": "w638920162",
+      "source": "osm",
+      "footprint": "ORNL",
+      "year": 2023,
+      "style": "tower",
+      "palette": "pale",
+      "levels": 13,
+      "area": 2067.1,
+      "returns": 49044,
+      "elevationM": 66.3,
+      "topM": 44.29,
+      "vertexCount": 1635,
+      "triangles": 1057,
+      "elements": [
+        "balconies",
+        "canopy",
+        "entrance",
+        "openings",
+        "pilasters",
+        "roof",
+        "rooftop housings",
+        "stepped roof",
+        "walls"
+      ],
+      "coordinates": [
+        -74.0025776,
+        40.4069542
+      ],
+      "street": "Scenic Drive",
+      "streetMatch": "matched",
+      "providers": [
+        "OpenStreetMap"
+      ]
+    },
+    {
+      "id": "F8732475-11",
+      "name": "Our Lady of Perpetual Help",
+      "sourceId": "w890408486",
+      "source": "osm",
+      "footprint": "ORNL",
+      "year": 2023,
+      "style": "church",
+      "palette": "cream",
+      "levels": 1,
+      "area": 698.6,
+      "returns": 12428,
+      "elevationM": 20.24,
+      "topM": 12.05,
+      "vertexCount": 794,
+      "triangles": 564,
+      "elements": [
+        "arched lights",
+        "canopy",
+        "entrance",
+        "fascia",
+        "openings",
+        "pediment",
+        "portico",
+        "ridge caps",
+        "roof",
+        "roof returns",
+        "walls"
+      ],
+      "coordinates": [
+        -73.9884093,
+        40.3992578
+      ],
+      "street": "Navesink Avenue",
+      "streetMatch": "matched",
+      "providers": [
+        "OpenStreetMap"
+      ]
+    },
+    {
+      "id": "F8732448-12",
+      "name": "Our Lady of Perpetual Help Parish Center",
+      "sourceId": "b6469179-9606-4fa4-bdb9-9a73b4b9a171",
+      "source": "overture",
+      "footprint": "ORNL",
+      "year": 2023,
+      "style": "school",
+      "palette": "sand",
+      "levels": 1,
+      "area": 1269.6,
+      "returns": 28018,
+      "elevationM": 20.78,
+      "topM": 13.87,
+      "vertexCount": 920,
+      "triangles": 679,
+      "elements": [
+        "canopy",
+        "entrance",
+        "fascia",
+        "lettering",
+        "openings",
+        "portico",
+        "ridge caps",
+        "roof",
+        "roof returns",
+        "spandrels",
+        "walls"
+      ],
+      "coordinates": [
+        -73.9884021,
+        40.3989021
+      ],
+      "street": "Miller Street",
+      "streetMatch": "matched",
+      "providers": [
+        "Overture",
+        "Overture-signals",
+        "meta"
+      ]
+    },
+    {
+      "id": "F8736305-13",
+      "name": "Robert D. Wilson Community Center",
+      "sourceId": "5ed19141-beba-481e-848c-8cce9ee83336",
+      "source": "overture",
+      "footprint": "ORNL",
+      "year": 2023,
+      "style": "hall",
+      "palette": "blue",
+      "levels": 2,
+      "area": 343.1,
+      "returns": 12481,
+      "elevationM": 1.92,
+      "topM": 9.0,
+      "vertexCount": 631,
+      "triangles": 447,
+      "elements": [
+        "canopy",
+        "entrance",
+        "fascia",
+        "lettering",
+        "openings",
+        "portico",
+        "ridge caps",
+        "roof",
+        "roof returns",
+        "walls"
+      ],
+      "coordinates": [
+        -73.9936383,
+        40.4068471
+      ],
+      "street": "Snug Harbor Avenue",
+      "streetMatch": "published",
+      "providers": [
+        "Overture",
+        "Overture-signals",
+        "meta"
+      ]
+    },
+    {
+      "id": "F8729023-14",
+      "name": "Highlands Post Office",
+      "sourceId": "6733b6df-bc8d-41dd-8f3a-57ec8c592b38",
+      "source": "overture",
+      "footprint": "OpenStreetMap via Overture",
+      "outlineId": "5e60f3eb-08b4-4568-9dc3-0b13a8add690",
+      "year": 2023,
+      "style": "civic",
+      "palette": "brick",
+      "levels": 1,
+      "area": 319.3,
+      "returns": 6353,
+      "elevationM": 1.24,
+      "topM": 6.35,
+      "vertexCount": 695,
+      "triangles": 522,
+      "elements": [
+        "canopy",
+        "entrance",
+        "fascia",
+        "lettering",
+        "openings",
+        "pediment",
+        "portico",
+        "ridge caps",
+        "roof",
+        "roof returns",
+        "walls"
+      ],
+      "coordinates": [
+        -73.9870125,
+        40.4018769
+      ],
+      "street": "Bay Avenue",
+      "streetMatch": "matched",
+      "providers": [
+        "Overture",
+        "Overture-signals",
+        "meta"
+      ]
+    },
+    {
+      "id": "F8728778-15",
+      "name": "New Life Christian Church",
+      "sourceId": "e0652246-4026-4566-8c3d-bbe2dbc0b758",
+      "source": "overture",
+      "footprint": "OpenStreetMap via Overture",
+      "outlineId": "c08dec52-7b47-4cbd-928e-8cc7f6bba30e",
+      "year": 2023,
+      "style": "church",
+      "palette": "white",
+      "levels": 1,
+      "area": 224.4,
+      "returns": 4763,
+      "elevationM": 1.55,
+      "topM": 10.05,
+      "vertexCount": 342,
+      "triangles": 247,
+      "elements": [
+        "arched lights",
+        "canopy",
+        "entrance",
+        "fascia",
+        "openings",
+        "pediment",
+        "portico",
+        "ridge caps",
+        "roof",
+        "walls"
+      ],
+      "coordinates": [
+        -73.9857555,
+        40.4003662
+      ],
+      "street": "Bay Avenue",
+      "streetMatch": "matched",
+      "providers": [
+        "Overture",
+        "Overture-signals",
+        "meta"
+      ]
+    },
+    {
+      "id": "F8735042-17",
+      "name": "Baker’s Marina on the Bay",
+      "sourceId": "44a3cd37-0340-4612-8fd3-0f65b464da30",
+      "source": "overture",
+      "footprint": "ORNL",
+      "year": 2023,
+      "style": "marina",
+      "palette": "navy",
+      "levels": 2,
+      "area": 180.0,
+      "returns": 4756,
+      "elevationM": 2.36,
+      "topM": 6.22,
+      "vertexCount": 556,
+      "triangles": 536,
+      "elements": [
+        "entrance",
+        "fascia",
+        "gallery",
+        "openings",
+        "pediment",
+        "ridge caps",
+        "roof",
+        "roof returns",
+        "walls"
+      ],
+      "coordinates": [
+        -73.9890536,
+        40.4055503
+      ],
+      "street": "Marina Bay Court",
+      "streetMatch": "published",
+      "providers": [
+        "Overture",
+        "Overture-signals",
+        "meta"
+      ]
+    },
+    {
+      "id": "F1615388-19",
+      "name": "Bahrs Landing",
+      "sourceId": "n2574953216",
+      "source": "osm",
+      "footprint": "ORNL",
+      "year": 2023,
+      "style": "yacht",
+      "palette": "white",
+      "levels": 1,
+      "area": 794.6,
+      "returns": 13320,
+      "elevationM": 2.55,
+      "topM": 9.61,
+      "vertexCount": 2010,
+      "triangles": 1608,
+      "elements": [
+        "entrance",
+        "fascia",
+        "gable vent",
+        "gallery",
+        "lettering",
+        "openings",
+        "pediment",
+        "ridge caps",
+        "roof",
+        "roof returns",
+        "walls"
+      ],
+      "coordinates": [
+        -73.9814373,
+        40.3974137
+      ],
+      "street": "Bay Avenue",
+      "streetMatch": "matched",
+      "providers": [
+        "OpenStreetMap"
+      ]
+    },
+    {
+      "id": "F8729548-21",
+      "name": "Moby’s Lobster Deck",
+      "sourceId": "f874fcb2-7443-42dc-80d2-e691467b2fec",
+      "source": "overture",
+      "footprint": "ORNL",
+      "year": 2023,
+      "style": "beach",
+      "palette": "red",
+      "levels": 1,
+      "area": 327.9,
+      "returns": 6101,
+      "elevationM": 3.53,
+      "topM": 7.47,
+      "vertexCount": 962,
+      "triangles": 880,
+      "elements": [
+        "entrance",
+        "fascia",
+        "gallery",
+        "openings",
+        "pediment",
+        "ridge caps",
+        "roof",
+        "roof returns",
+        "walls"
+      ],
+      "coordinates": [
+        -73.9812968,
+        40.3968431
+      ],
+      "street": "South Bay Avenue",
+      "streetMatch": "matched",
+      "providers": [
+        "Overture",
+        "Overture-signals",
+        "meta"
+      ]
+    },
+    {
+      "id": "F1615526-22",
+      "name": "Gateway National Marina",
+      "sourceId": "80f60337-7d09-4a6a-bce4-fa4ca61dc5ac",
+      "source": "overture",
+      "footprint": "ORNL",
+      "year": 2023,
+      "style": "marina",
+      "palette": "pale",
+      "levels": 1,
+      "area": 183.8,
+      "returns": 2698,
+      "elevationM": 2.04,
+      "topM": 4.84,
+      "vertexCount": 740,
+      "triangles": 630,
+      "elements": [
+        "entrance",
+        "fascia",
+        "gallery",
+        "openings",
+        "pediment",
+        "roof",
+        "roof returns",
+        "walls"
+      ],
+      "coordinates": [
+        -73.9825707,
+        40.3982348
+      ],
+      "street": "Bay Avenue",
+      "streetMatch": "matched",
+      "providers": [
+        "Overture",
+        "Overture-signals",
+        "meta"
+      ]
+    },
+    {
+      "id": "F8728668-23",
+      "name": "Twin Lights Marina",
+      "sourceId": "5d43114d-1294-44b7-8577-10983f9a113e",
+      "source": "overture",
+      "footprint": "ORNL",
+      "year": 2023,
+      "style": "marina",
+      "palette": "cream",
+      "levels": 2,
+      "area": 617.6,
+      "returns": 8748,
+      "elevationM": 1.53,
+      "topM": 11.26,
+      "vertexCount": 2143,
+      "triangles": 1644,
+      "elements": [
+        "entrance",
+        "fascia",
+        "gallery",
+        "openings",
+        "pediment",
+        "ridge caps",
+        "roof",
+        "roof returns",
+        "walls"
+      ],
+      "coordinates": [
+        -73.9829848,
+        40.40173
+      ],
+      "street": "Shrewsbury Avenue",
+      "streetMatch": "matched",
+      "providers": [
+        "Overture",
+        "Overture-signals",
+        "meta"
+      ]
+    },
+    {
+      "id": "F8736834-25",
+      "name": "Ferry Landing",
+      "sourceId": "n6022431566",
+      "source": "osm",
+      "footprint": "ORNL",
+      "year": 2023,
+      "style": "condo",
+      "palette": "sand",
+      "levels": 2,
+      "area": 551.0,
+      "returns": 11127,
+      "elevationM": 2.71,
+      "topM": 5.95,
+      "vertexCount": 725,
+      "triangles": 535,
+      "elements": [
+        "balconies",
+        "canopy",
+        "entrance",
+        "openings",
+        "roof",
+        "stepped roof",
+        "walls"
+      ],
+      "coordinates": [
+        -73.9969427,
+        40.4057828
+      ],
+      "street": "Shore Drive",
+      "streetMatch": "matched",
+      "providers": [
+        "OpenStreetMap"
+      ]
+    },
+    {
+      "id": "F8735069-26",
+      "name": "The Seafarer",
+      "sourceId": "8feeea5b-6393-4549-9c48-70ee0d5fbe15",
+      "source": "overture",
+      "footprint": "OpenStreetMap via Overture",
+      "outlineId": "b31683a0-fc29-4277-89e6-8672b6d08c8b",
+      "year": 2023,
+      "style": "beach",
+      "palette": "blue",
+      "levels": 1,
+      "area": 95.8,
+      "returns": 3177,
+      "elevationM": 2.38,
+      "topM": 5.38,
+      "vertexCount": 236,
+      "triangles": 220,
+      "elements": [
+        "entrance",
+        "fascia",
+        "gallery",
+        "openings",
+        "ridge caps",
+        "roof",
+        "walls"
+      ],
+      "coordinates": [
+        -73.9885061,
+        40.4053274
+      ],
+      "street": "Atlantic Street",
+      "streetMatch": "matched",
+      "providers": [
+        "Overture",
+        "Overture-signals",
+        "Uberall"
+      ]
+    },
+    {
+      "id": "Ow638916091-27",
+      "name": "The Sandbox at Seastreak Beach",
+      "sourceId": "w638916091",
+      "source": "osm",
+      "footprint": "OSM",
+      "year": 2023,
+      "style": "beach",
+      "palette": "sky",
+      "levels": 1,
+      "area": 67.1,
+      "returns": 1626,
+      "elevationM": 2.39,
+      "topM": 4.96,
+      "vertexCount": 329,
+      "triangles": 323,
+      "elements": [
+        "entrance",
+        "fascia",
+        "gallery",
+        "openings",
+        "pediment",
+        "ridge caps",
+        "roof",
+        "walls"
+      ],
+      "coordinates": [
+        -73.9965136,
+        40.4087589
+      ],
+      "street": "Shore Drive",
+      "streetMatch": "published",
+      "providers": [
+        "OpenStreetMap"
+      ]
+    },
+    {
+      "id": "F8735102-28",
+      "name": "Marina on the Bay",
+      "sourceId": "450497b1-1d9e-4b28-8dbb-e5aad0179f54",
+      "source": "overture",
+      "footprint": "ORNL",
+      "year": 2023,
+      "style": "condo",
+      "palette": "linen",
+      "levels": 3,
+      "area": 573.7,
+      "returns": 11575,
+      "elevationM": 2.54,
+      "topM": 10.83,
+      "vertexCount": 2932,
+      "triangles": 2154,
+      "elements": [
+        "balconies",
+        "canopy",
+        "entrance",
+        "fascia",
+        "openings",
+        "ridge caps",
+        "roof",
+        "roof returns",
+        "walls"
+      ],
+      "coordinates": [
+        -73.9903503,
+        40.4038399
+      ],
+      "street": "Bay Avenue",
+      "streetMatch": "matched",
+      "providers": [
+        "Overture",
+        "meta"
+      ]
+    },
+    {
+      "id": "F1615479-29",
+      "name": "The Chubby Pickle",
+      "sourceId": "n6019915947",
+      "source": "osm",
+      "footprint": "OpenStreetMap via Overture",
+      "outlineId": "a0adae12-ab9d-4661-8cac-e18e282fd480",
+      "year": 2023,
+      "style": "pub",
+      "palette": "green",
+      "levels": 1,
+      "area": 202.3,
+      "returns": 2862,
+      "elevationM": 2.61,
+      "topM": 5.08,
+      "vertexCount": 374,
+      "triangles": 256,
+      "elements": [
+        "awning",
+        "entrance",
+        "fascia",
+        "lettering",
+        "openings",
+        "roof",
+        "roof returns",
+        "shopfront",
+        "walls"
+      ],
+      "coordinates": [
+        -73.9827763,
+        40.3979857
+      ],
+      "street": "Bay Avenue",
+      "streetMatch": "matched",
+      "providers": [
+        "OpenStreetMap"
+      ]
+    },
+    {
+      "id": "F8732460-31",
+      "name": "Ptak Towers",
+      "sourceId": "96e6ebf6-d4c5-4554-8898-44ce54fdadd7",
+      "source": "overture",
+      "footprint": "ORNL",
+      "year": 2023,
+      "style": "tower",
+      "palette": "brick",
+      "levels": 5,
+      "area": 1827.0,
+      "returns": 37714,
+      "elevationM": 3.11,
+      "topM": 15.66,
+      "vertexCount": 1232,
+      "triangles": 1198,
+      "elements": [
+        "balconies",
+        "canopy",
+        "entrance",
+        "openings",
+        "roof",
+        "rooftop housings",
+        "stepped roof",
+        "walls"
+      ],
+      "coordinates": [
+        -73.9898807,
+        40.4017772
+      ],
+      "street": "Shore Drive",
+      "streetMatch": "matched",
+      "providers": [
+        "Foursquare",
+        "Overture"
+      ]
+    },
+    {
+      "id": "F8728699-32",
+      "name": "Bay Avenue Bakery",
+      "sourceId": "0a4d7208-d837-4be0-af0a-1f1deeac9928",
+      "source": "overture",
+      "footprint": "OpenStreetMap via Overture",
+      "outlineId": "0fb595e1-48a1-4a93-a43a-51d555bd0df3",
+      "year": 2023,
+      "style": "cafe",
+      "palette": "sand",
+      "levels": 2,
+      "area": 522.7,
+      "returns": 8426,
+      "elevationM": 1.58,
+      "topM": 7.3,
+      "vertexCount": 158,
+      "triangles": 122,
+      "elements": [
+        "awning",
+        "cornices",
+        "entrance",
+        "lettering",
+        "openings",
+        "roof",
+        "shopfront",
+        "walls"
+      ],
+      "coordinates": [
+        -73.9849368,
+        40.4000716
+      ],
+      "street": "Bay Avenue",
+      "streetMatch": "matched",
+      "providers": [
+        "Foursquare",
+        "Overture",
+        "Overture-signals"
+      ]
+    },
+    {
+      "id": "F8735141-33",
+      "name": "Casa Giunta",
+      "sourceId": "554daf05-de65-4945-bbf1-cea545d75e22",
+      "source": "overture",
+      "footprint": "OpenStreetMap via Overture",
+      "outlineId": "fa6b2002-9648-40f8-b068-36c12c3be874",
+      "year": 2023,
+      "style": "inn",
+      "palette": "chalk",
+      "levels": 3,
+      "area": 110.2,
+      "returns": 2517,
+      "elevationM": 1.13,
+      "topM": 13.26,
+      "vertexCount": 885,
+      "triangles": 723,
+      "elements": [
+        "entrance",
+        "fascia",
+        "gallery",
+        "lettering",
+        "openings",
+        "ridge caps",
+        "roof",
+        "roof returns",
+        "walls"
+      ],
+      "coordinates": [
+        -73.988175,
+        40.4021218
+      ],
+      "street": "Bay Avenue",
+      "streetMatch": "matched",
+      "providers": [
+        "Foursquare",
+        "Overture"
+      ]
+    },
+    {
+      "id": "F8736918-35",
+      "name": "Girls Cafe",
+      "sourceId": "a76e075b-674c-4a64-8b6b-5a5c4ca2480f",
+      "source": "overture",
+      "footprint": "ORNL",
+      "year": 2023,
+      "style": "cafe",
+      "palette": "blue",
+      "levels": 1,
+      "area": 634.6,
+      "returns": 19004,
+      "elevationM": 1.55,
+      "topM": 5.42,
+      "vertexCount": 259,
+      "triangles": 159,
+      "elements": [
+        "awning",
+        "entrance",
+        "lettering",
+        "openings",
+        "roof",
+        "shopfront",
+        "stepped roof",
+        "walls"
+      ],
+      "coordinates": [
+        -73.992813,
+        40.404772
+      ],
+      "street": "Bay Avenue",
+      "streetMatch": "matched",
+      "providers": [
+        "Foursquare",
+        "Overture",
+        "Overture-signals"
+      ]
+    },
+    {
+      "id": "F1616427-36",
+      "name": "Proving Ground",
+      "sourceId": "4fc61f22-60b9-40d6-a499-7b0ab6428103",
+      "source": "overture",
+      "footprint": "ORNL",
+      "year": 2023,
+      "style": "yacht",
+      "palette": "slate",
+      "levels": 2,
+      "area": 634.0,
+      "returns": 10020,
+      "elevationM": 1.54,
+      "topM": 12.43,
+      "vertexCount": 1028,
+      "triangles": 878,
+      "elements": [
+        "entrance",
+        "fascia",
+        "gable vent",
+        "gallery",
+        "lettering",
+        "openings",
+        "pediment",
+        "ridge caps",
+        "roof",
+        "roof returns",
+        "walls"
+      ],
+      "coordinates": [
+        -73.9836062,
+        40.4026084
+      ],
+      "street": "Shrewsbury Avenue",
+      "streetMatch": "matched",
+      "providers": [
+        "Overture",
+        "Overture-signals",
+        "meta"
+      ]
+    },
+    {
+      "id": "F8736226-38",
+      "name": "Chilangos",
+      "sourceId": "19dd188a-d0d8-480f-a2f2-01b8da890755",
+      "source": "overture",
+      "footprint": "OpenStreetMap via Overture",
+      "outlineId": "7f454db9-fe35-4882-97ab-de23241896ee",
+      "year": 2023,
+      "style": "dining",
+      "palette": "ochre",
+      "levels": 2,
+      "area": 150.1,
+      "returns": 3505,
+      "elevationM": 1.48,
+      "topM": 7.94,
+      "vertexCount": 627,
+      "triangles": 412,
+      "elements": [
+        "awning",
+        "entrance",
+        "fascia",
+        "lettering",
+        "openings",
+        "roof",
+        "roof returns",
+        "shopfront",
+        "walls"
+      ],
+      "coordinates": [
+        -73.9910881,
+        40.4040157
+      ],
+      "street": "Bay Avenue",
+      "streetMatch": "matched",
+      "providers": [
+        "Overture",
+        "Overture-signals",
+        "meta"
+      ]
+    },
+    {
+      "id": "F1618019-39",
+      "name": "Bayview",
+      "sourceId": "b3670868-c516-4b83-9c6d-e21f98fb4e99",
+      "source": "overture",
+      "footprint": "ORNL",
+      "year": 2023,
+      "style": "condo",
+      "palette": "sand",
+      "levels": 2,
+      "area": 1197.3,
+      "returns": 32998,
+      "elevationM": 2.5,
+      "topM": 6.93,
+      "vertexCount": 516,
+      "triangles": 648,
+      "elements": [
+        "balconies",
+        "canopy",
+        "cornices",
+        "entrance",
+        "openings",
+        "roof",
+        "walls"
+      ],
+      "coordinates": [
+        -73.998656,
+        40.4075054
+      ],
+      "street": "Shore Drive",
+      "streetMatch": "matched",
+      "providers": [
+        "Overture",
+        "Overture-signals",
+        "meta"
+      ]
+    },
+    {
+      "id": "F8735166-40",
+      "name": "Sea & Sand",
+      "sourceId": "5e2a2763-7a08-4a88-b727-05731ec6903c",
+      "source": "overture",
+      "footprint": "ORNL",
+      "year": 2023,
+      "style": "dining",
+      "palette": "white",
+      "levels": 2,
+      "area": 259.4,
+      "returns": 3889,
+      "elevationM": 1.55,
+      "topM": 10.29,
+      "vertexCount": 589,
+      "triangles": 394,
+      "elements": [
+        "awning",
+        "entrance",
+        "fascia",
+        "lettering",
+        "openings",
+        "ridge caps",
+        "roof",
+        "roof returns",
+        "shopfront",
+        "walls"
+      ],
+      "coordinates": [
+        -73.9895362,
+        40.4027853
+      ],
+      "street": "Bay Avenue",
+      "streetMatch": "matched",
+      "providers": [
+        "Overture",
+        "Overture-signals",
+        "meta"
+      ]
+    },
+    {
+      "id": "F8728740-41",
+      "name": "Andy’s Shore Bar",
+      "sourceId": "3d94438f-4975-41e6-bdb8-016f8a3bae36",
+      "source": "overture",
+      "footprint": "ORNL",
+      "year": 2023,
+      "style": "pub",
+      "palette": "navy",
+      "levels": 2,
+      "area": 281.2,
+      "returns": 5133,
+      "elevationM": 1.16,
+      "topM": 10.01,
+      "vertexCount": 735,
+      "triangles": 525,
+      "elements": [
+        "awning",
+        "entrance",
+        "fascia",
+        "lettering",
+        "openings",
+        "ridge caps",
+        "roof",
+        "roof returns",
+        "shopfront",
+        "walls"
+      ],
+      "coordinates": [
+        -73.986376,
+        40.4015138
+      ],
+      "street": "Bay Avenue",
+      "streetMatch": "matched",
+      "providers": [
+        "Overture",
+        "Overture-signals",
+        "meta"
+      ]
+    },
+    {
+      "id": "F8735397-42",
+      "name": "China Sea",
+      "sourceId": "w889953653",
+      "source": "osm",
+      "footprint": "OpenStreetMap via Overture",
+      "outlineId": "f9756d49-b5f0-42c4-bd9a-21b0025ff366",
+      "year": 2023,
+      "style": "dining",
+      "palette": "red",
+      "levels": 2,
+      "area": 113.8,
+      "returns": 2498,
+      "elevationM": 1.29,
+      "topM": 9.01,
+      "vertexCount": 195,
+      "triangles": 123,
+      "elements": [
+        "awning",
+        "entrance",
+        "fascia",
+        "lettering",
+        "openings",
+        "roof",
+        "shopfront",
+        "walls"
+      ],
+      "coordinates": [
+        -73.9885727,
+        40.4027345
+      ],
+      "street": "Bay Avenue",
+      "streetMatch": "matched",
+      "providers": [
+        "OpenStreetMap"
+      ]
+    },
+    {
+      "id": "F8729017-43",
+      "name": "Fresh",
+      "sourceId": "0c68e6a8-792d-4384-a2a1-b2705fc36e44",
+      "source": "overture",
+      "footprint": "OpenStreetMap via Overture",
+      "outlineId": "b2e1e924-fd39-4d10-b346-b5ad2555acb8",
+      "year": 2023,
+      "style": "dining",
+      "palette": "chalk",
+      "levels": 2,
+      "area": 65.4,
+      "returns": 1406,
+      "elevationM": 1.02,
+      "topM": 9.76,
+      "vertexCount": 246,
+      "triangles": 195,
+      "elements": [
+        "awning",
+        "entrance",
+        "fascia",
+        "lettering",
+        "openings",
+        "ridge caps",
+        "roof",
+        "roof returns",
+        "shopfront",
+        "walls"
+      ],
+      "coordinates": [
+        -73.9861192,
+        40.4012475
+      ],
+      "street": "Bay Avenue",
+      "streetMatch": "matched",
+      "providers": [
+        "Overture",
+        "Overture-signals",
+        "meta"
+      ]
+    },
+    {
+      "id": "F8736277-45",
+      "name": "Highlands on the Bay",
+      "sourceId": "84580eba-5163-471a-9543-73b0ea3f7c0a",
+      "source": "overture",
+      "footprint": "ORNL",
+      "year": 2023,
+      "style": "condo",
+      "palette": "pale",
+      "levels": 3,
+      "area": 904.1,
+      "returns": 28598,
+      "elevationM": 1.85,
+      "topM": 11.72,
+      "vertexCount": 2580,
+      "triangles": 2022,
+      "elements": [
+        "balconies",
+        "canopy",
+        "entrance",
+        "fascia",
+        "openings",
+        "ridge caps",
+        "roof",
+        "roof returns",
+        "walls"
+      ],
+      "coordinates": [
+        -73.9941996,
+        40.4076511
+      ],
+      "street": "Beach Boulevard",
+      "streetMatch": "matched",
+      "providers": [
+        "Overture",
+        "Overture-signals",
+        "meta"
+      ]
+    },
+    {
+      "id": "F8733148-47",
+      "name": "Franny’s Pizzeria",
+      "sourceId": "w639075182",
+      "source": "osm",
+      "footprint": "ORNL",
+      "year": 2023,
+      "style": "diner",
+      "palette": "red",
+      "levels": 1,
+      "area": 234.0,
+      "returns": 4402,
+      "elevationM": 1.61,
+      "topM": 4.45,
+      "vertexCount": 666,
+      "triangles": 495,
+      "elements": [
+        "entrance",
+        "fascia",
+        "lettering",
+        "metal fascia",
+        "openings",
+        "ridge caps",
+        "roof",
+        "roof returns",
+        "shopfront",
+        "walls"
+      ],
+      "coordinates": [
+        -73.9918221,
+        40.4039043
+      ],
+      "street": "Bay Avenue",
+      "streetMatch": "matched",
+      "providers": [
+        "OpenStreetMap"
+      ]
+    },
+    {
+      "id": "F8736723-48",
+      "name": "Havana Tropical Cafe",
+      "sourceId": "c9facb75-d591-4da9-987a-a3326aa7dbbf",
+      "source": "overture",
+      "footprint": "ORNL",
+      "year": 2023,
+      "style": "dining",
+      "palette": "coral",
+      "levels": 1,
+      "area": 79.4,
+      "returns": 2480,
+      "elevationM": 1.9,
+      "topM": 6.08,
+      "vertexCount": 572,
+      "triangles": 380,
+      "elements": [
+        "awning",
+        "entrance",
+        "fascia",
+        "lettering",
+        "openings",
+        "ridge caps",
+        "roof",
+        "roof returns",
+        "shopfront",
+        "walls"
+      ],
+      "coordinates": [
+        -73.996181,
+        40.4057445
+      ],
+      "street": "Bay Avenue",
+      "streetMatch": "matched",
+      "providers": [
+        "Foursquare",
+        "Overture"
+      ]
+    },
+    {
+      "id": "F8728714-53",
+      "name": "The Lusty Lobster",
+      "sourceId": "n6019918417",
+      "source": "osm",
+      "footprint": "OpenStreetMap via Overture",
+      "outlineId": "49e98239-1026-4e0d-9cc1-7e2724e42873",
+      "year": 2023,
+      "style": "market",
+      "palette": "red",
+      "levels": 2,
+      "area": 340.7,
+      "returns": 5502,
+      "elevationM": 1.43,
+      "topM": 9.7,
+      "vertexCount": 400,
+      "triangles": 314,
+      "elements": [
+        "canopy",
+        "entrance",
+        "fascia",
+        "lettering",
+        "openings",
+        "ridge caps",
+        "roof",
+        "roof returns",
+        "shopfront",
+        "walls"
+      ],
+      "coordinates": [
+        -73.9840219,
+        40.4000301
+      ],
+      "street": "Bay Avenue",
+      "streetMatch": "matched",
+      "providers": [
+        "OpenStreetMap"
+      ]
+    },
+    {
+      "id": "F8732523-54",
+      "name": "GrandLady by the Sea",
+      "sourceId": "4cb3c7b7-e761-491b-89dd-f915d19ff3bd",
+      "source": "overture",
+      "footprint": "OpenStreetMap via Overture",
+      "outlineId": "0a554925-20c6-43cd-ae29-a94dcf90b577",
+      "year": 2023,
+      "style": "victorian",
+      "palette": "cream",
+      "levels": 2,
+      "area": 152.4,
+      "returns": 5775,
+      "elevationM": 30.17,
+      "topM": 9.22,
+      "vertexCount": 944,
+      "triangles": 771,
+      "elements": [
+        "dormers",
+        "entrance",
+        "fascia",
+        "gallery",
+        "openings",
+        "pediment",
+        "ridge caps",
+        "roof",
+        "roof returns",
+        "walls"
+      ],
+      "coordinates": [
+        -73.9919,
+        40.4020794
+      ],
+      "street": "Route 36",
+      "streetMatch": "published",
+      "providers": [
+        "Microsoft",
+        "Overture",
+        "Overture-signals"
+      ]
+    },
+    {
+      "id": "F8729031-57",
+      "name": "Hinlickity’s",
+      "sourceId": "55c32185-92fc-4cfd-aedc-0a36bc9c9e3e",
+      "source": "overture",
+      "footprint": "OpenStreetMap via Overture",
+      "outlineId": "5a08d913-b5aa-4677-8b5a-7728e14e45f8",
+      "year": 2023,
+      "style": "cafe",
+      "palette": "aqua",
+      "levels": 1,
+      "area": 167.5,
+      "returns": 3453,
+      "elevationM": 1.37,
+      "topM": 5.14,
+      "vertexCount": 269,
+      "triangles": 218,
+      "elements": [
+        "awning",
+        "entrance",
+        "fascia",
+        "lettering",
+        "openings",
+        "ridge caps",
+        "roof",
+        "roof returns",
+        "shopfront",
+        "walls"
+      ],
+      "coordinates": [
+        -73.9852354,
+        40.4007531
+      ],
+      "street": "Bay Avenue",
+      "streetMatch": "matched",
+      "providers": [
+        "Overture",
+        "Overture-signals",
+        "meta"
+      ]
+    },
+    {
+      "id": "F8728739-61",
+      "name": "Feed and Seed",
+      "sourceId": "f722a6fe-07e4-4ae1-af1d-043806010530",
+      "source": "overture",
+      "footprint": "OpenStreetMap via Overture",
+      "outlineId": "4776c70c-0b0e-447e-a635-6b5944073e45",
+      "year": 2023,
+      "style": "shop",
+      "palette": "green",
+      "levels": 1,
+      "area": 119.0,
+      "returns": 1106,
+      "elevationM": 1.2,
+      "topM": 4.62,
+      "vertexCount": 134,
+      "triangles": 102,
+      "elements": [
+        "awning",
+        "cornices",
+        "entrance",
+        "lettering",
+        "openings",
+        "roof",
+        "shopfront",
+        "walls"
+      ],
+      "coordinates": [
+        -73.9866108,
+        40.4016004
+      ],
+      "street": "Bay Avenue",
+      "streetMatch": "matched",
+      "providers": [
+        "Overture",
+        "Overture-signals",
+        "meta"
+      ]
+    },
+    {
+      "id": "F8736680-63",
+      "name": "Valley Bank",
+      "sourceId": "de582c6e-b501-40f2-bde2-22a09688e63e",
+      "source": "overture",
+      "footprint": "ORNL",
+      "year": 2023,
+      "style": "bank",
+      "palette": "cream",
+      "levels": 1,
+      "area": 270.6,
+      "returns": 5892,
+      "elevationM": 3.16,
+      "topM": 5.2,
+      "vertexCount": 439,
+      "triangles": 363,
+      "elements": [
+        "canopy",
+        "cornices",
+        "entrance",
+        "lettering",
+        "openings",
+        "pediment",
+        "portico",
+        "roof",
+        "shopfront",
+        "walls"
+      ],
+      "coordinates": [
+        -73.9945493,
+        40.4044674
+      ],
+      "street": "Shore Drive",
+      "streetMatch": "matched",
+      "providers": [
+        "Overture",
+        "meta"
+      ]
+    },
+    {
+      "id": "F8728733-67",
+      "name": "Not 2 Shabby",
+      "sourceId": "f18d2dff-d98b-4c49-8cd7-048c18e3112d",
+      "source": "overture",
+      "footprint": "OpenStreetMap via Overture",
+      "outlineId": "049d7099-3528-49db-8ece-2ca626c81696",
+      "year": 2023,
+      "style": "shop",
+      "palette": "blue",
+      "levels": 2,
+      "area": 126.5,
+      "returns": 2749,
+      "elevationM": 1.31,
+      "topM": 8.7,
+      "vertexCount": 273,
+      "triangles": 186,
+      "elements": [
+        "canopy",
+        "entrance",
+        "fascia",
+        "lettering",
+        "openings",
+        "ridge caps",
+        "roof",
+        "roof returns",
+        "shopfront",
+        "walls"
+      ],
+      "coordinates": [
+        -73.9868451,
+        40.4014243
+      ],
+      "street": "Bay Avenue",
+      "streetMatch": "matched",
+      "providers": [
+        "Overture",
+        "Overture-signals",
+        "meta"
+      ]
+    },
+    {
+      "id": "F8728280-71",
+      "name": "CVS Pharmacy",
+      "sourceId": "n631411141",
+      "source": "osm",
+      "footprint": "ORNL",
+      "year": 2023,
+      "style": "market",
+      "palette": "red",
+      "levels": 2,
+      "area": 1453.0,
+      "returns": 14565,
+      "elevationM": 52.08,
+      "topM": 8.95,
+      "vertexCount": 1585,
+      "triangles": 1045,
+      "elements": [
+        "canopy",
+        "entrance",
+        "fascia",
+        "lettering",
+        "openings",
+        "roof",
+        "roof returns",
+        "shopfront",
+        "walls"
+      ],
+      "coordinates": [
+        -74.0041713,
+        40.4056511
+      ],
+      "street": "Route 36",
+      "streetMatch": "published",
+      "providers": [
+        "OpenStreetMap"
+      ]
+    },
+    {
+      "id": "F8729030-73",
+      "name": "Highlands Business Partnership",
+      "sourceId": "13fafab1-e46a-4017-ae04-fcf6f08ab030",
+      "source": "overture",
+      "footprint": "OpenStreetMap via Overture",
+      "outlineId": "99b36e66-06c3-46bb-9d98-40c2c183d502",
+      "year": 2023,
+      "style": "civic",
+      "palette": "chalk",
+      "levels": 2,
+      "area": 190.7,
+      "returns": 4216,
+      "elevationM": 1.08,
+      "topM": 7.49,
+      "vertexCount": 402,
+      "triangles": 310,
+      "elements": [
+        "canopy",
+        "entrance",
+        "fascia",
+        "lettering",
+        "openings",
+        "pediment",
+        "portico",
+        "roof",
+        "walls"
+      ],
+      "coordinates": [
+        -73.9858953,
+        40.401162
+      ],
+      "street": "Bay Avenue",
+      "streetMatch": "matched",
+      "providers": [
+        "Overture",
+        "Overture-signals",
+        "meta"
+      ]
+    },
+    {
+      "id": "F8736614-74",
+      "name": "Highlands VFW Post 6902",
+      "sourceId": "0cae5a6e-3c3a-4516-b4d7-9b3d28ab9277",
+      "source": "overture",
+      "footprint": "ORNL",
+      "year": 2023,
+      "style": "hall",
+      "palette": "sand",
+      "levels": 1,
+      "area": 375.7,
+      "returns": 8777,
+      "elevationM": 1.81,
+      "topM": 6.68,
+      "vertexCount": 585,
+      "triangles": 462,
+      "elements": [
+        "canopy",
+        "entrance",
+        "fascia",
+        "lettering",
+        "openings",
+        "portico",
+        "ridge caps",
+        "roof",
+        "roof returns",
+        "walls"
+      ],
+      "coordinates": [
+        -73.9949611,
+        40.4051501
+      ],
+      "street": "Bay Avenue",
+      "streetMatch": "matched",
+      "providers": [
+        "Overture",
+        "Overture-signals",
+        "meta"
+      ]
+    },
+    {
+      "id": "F8729131-75",
+      "name": "Shoreside Veterinary Care",
+      "sourceId": "402f13e5-fd7f-43a8-9410-0e125f1f808b",
+      "source": "overture",
+      "footprint": "OpenStreetMap via Overture",
+      "outlineId": "7e60c41c-a1b7-4b91-84dc-7d9788c79379",
+      "year": 2023,
+      "style": "shop",
+      "palette": "teal",
+      "levels": 2,
+      "area": 66.7,
+      "returns": 1523,
+      "elevationM": 1.23,
+      "topM": 8.08,
+      "vertexCount": 284,
+      "triangles": 199,
+      "elements": [
+        "awning",
+        "entrance",
+        "fascia",
+        "lettering",
+        "openings",
+        "ridge caps",
+        "roof",
+        "roof returns",
+        "shopfront",
+        "walls"
+      ],
+      "coordinates": [
+        -73.9873787,
+        40.4020175
+      ],
+      "street": "Bay Avenue",
+      "streetMatch": "matched",
+      "providers": [
+        "Overture",
+        "Overture-signals",
+        "meta"
+      ]
+    },
+    {
+      "id": "F8728289-79",
+      "name": "QuickChek",
+      "sourceId": "803f4d9b-4dd7-4e85-9516-c39881648a46",
+      "source": "overture",
+      "footprint": "ORNL",
+      "year": 2023,
+      "style": "market",
+      "palette": "green",
+      "levels": 1,
+      "area": 468.4,
+      "returns": 9697,
+      "elevationM": 48.3,
+      "topM": 4.96,
+      "vertexCount": 916,
+      "triangles": 1224,
+      "elements": [
+        "canopy",
+        "columns",
+        "fuel islands",
+        "lettering",
+        "pumps"
+      ],
+      "coordinates": [
+        -74.0030205,
+        40.4053629
+      ],
+      "street": "Navesink Avenue",
+      "streetMatch": "published",
+      "providers": [
+        "Overture",
+        "Overture-signals",
+        "meta"
+      ]
+    }
+  ]
+}

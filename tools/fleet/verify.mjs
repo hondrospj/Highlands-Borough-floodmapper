@@ -60,7 +60,7 @@ for (const [, element, tag] of tags) {
 assert(count > 12);
 for (const file of ["runtime.js","road-impacts.js","elevation-contours.js","point-depth-forecast.js",
   "export-controls.js","export-area.js","export-preview.js","export-date-time-picker.js",
-  "mapper-export-3d.js","site.js"]) {
+  "mapper-export-3d.js","site.js","coast-data.js","coast-controls.js","coast-streets.js"]) {
   assert.equal(html.split('src="./assets/fleet/' + file + "?").length - 1,1,file);
 }
 const local = config.coastal;
@@ -84,8 +84,9 @@ for (const m of html.matchAll(/(?:src|href)="(?:\.\/)?(assets\/[^"?#]+)(?:[?#][^
 // The worker, high-resolution renderer and 3D libraries load after the
 // initial render. No stale lazy URLs or integrity attributes may survive.
 const members = new Map([
-  ["runtime.js",["gif.worker.js","html2canvas-1.4.1.min.js"]],
+  ["runtime.js",["gif.worker.js","html2canvas-1.4.1.min.js","vendor/geotiff@2.1.3/geotiff.js"]],
   ["mapper-export-3d.js",["maplibre-gl-5.24.0.js","maplibre-gl-5.24.0.css"]],
+  ["coast-data.js",["coast-3d.js","coast-decode.js","coast-footprints.bin","coast-surfaces.bin"]],
   ["site.js",local?["ground-contours.json"]:[]]
 ]);
 for (const [source,deps] of members) {
@@ -102,6 +103,12 @@ for (const m of html.matchAll(/(assets\/fleet\/[A-Za-z0-9@._/-]+)\?v=([a-f0-9]{1
   assert.equal(m[2],release.files[m[1]]?.slice(0,16), "Incorrect asset revision " + m[1]);
 }
 if (release.site==="avalon") {
+  // The public stage bands differ from the original hydraulic calibration.
+  assert.equal(local.hydraulicUpperKnotFt,5.22);
+  const ranges = "assets/fleet/avalon-avln4-ranges.json";
+  const reader = files.get("assets/fleet/coastal-reader.js").toString("utf8");
+  assert(reader.includes(ranges+"?v="+hash(files.get(ranges)).slice(0,16)));
+  assert(reader.includes("sha256-"+hash(files.get(ranges),"base64")));
   const script = "assets/avalon-foreground.js";
   assert(html.includes(script+"?v="+hash(read(script)).slice(0,16)), "Stale startup task queue");
 }
@@ -119,8 +126,11 @@ const external = new Map([...html.matchAll(/(?:src|href)="(?:\.\/)?(assets\/mapp
 assert(external.size >= 20, "Shared controls, styles or fonts are missing");
 const shared = new Map([...files].map(([name,bytes]) => [name,hash(bytes)]));
 for (const [name,sha] of external) shared.set(name,sha);
-const localOnly = /^assets\/fleet\/(?:site\.js|ground-contours\.json)$/;
+const localOnly = /^assets\/fleet\/(?:site\.js|ground-contours\.json|avalon-avln4-ranges\.json|coast-(?:data\.js|streets\.js|landmarks\.json|footprints\.bin|surfaces\.bin))$/;
 const optional = /^assets\/fleet\/(?:app\/(?:town-config|raster-readers|hydraulic-catalog)\.js|coastal-reader\.js|native-feature-data\.js|highlands-rasters\.js|observed-gauge-replay\.js|vendor\/proj4@.+)$/;
+// The calibrated Avalon reader has an additional range table. Compare
+// readers across the other coastal towns, including when Avalon is the base.
+if (release.site === "avalon") shared.delete("assets/fleet/coastal-reader.js");
 for (const name of shared.keys()) if (localOnly.test(name)) shared.delete(name);
 const core = [...shared].filter(([name]) => !optional.test(name)).sort(([a],[b]) => a<b?-1:a>b?1:0);
 console.log("Shared mapper",core.length,"files, SHA-256",hash(JSON.stringify(core)));
@@ -139,7 +149,7 @@ if (process.argv.length > 2) {
     assert(result.includes("SHA-256 "+hash(JSON.stringify(core))),"Core mapper files differ in "+dir);
     const other = JSON.parse(readFileSync(join(base,"tools/fleet/release.json"),"utf8"));
     for (const [name,sha] of Object.entries(other.files)) {
-      if (localOnly.test(name)) continue;
+      if (localOnly.test(name) || (other.site === "avalon" && name === "assets/fleet/coastal-reader.js")) continue;
       if (shared.has(name)) assert.equal(sha,shared.get(name),dir+" "+name);
       else {
         assert(optional.test(name),dir+" has unexpected file "+name);

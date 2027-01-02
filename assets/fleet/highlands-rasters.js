@@ -219,21 +219,17 @@
       }
     };
     const originalPopup = buildDepthQueryPopupHtml;
-    buildDepthQueryPopupHtml = function (result) {
-      if (!result?.uncertain) return originalPopup(result);
-      return (
-        '<div class="depth-query-popup" role="status"><h3>Modeled Water Depths</h3>' +
-        "<dl><dt>Mapped depth including possible grate backup</dt><dd>" +
-        formatWaterDepth(result.model) +
-        "</dd><dt>Surface flow alone</dt><dd>" +
-        formatWaterDepth(result.surface) +
-        "</dd><dt>Directional pipe scenario</dt><dd>" +
-        formatWaterDepth(result.possible) +
-        "</dd><dt>Directional pipes with Jones Creek gate stuck open</dt><dd>" +
-        formatWaterDepth(result.gateOpen) +
-        "</dd></dl>" + buildPointDepthActionHtml() + "</div>"
-      );
+    buildDepthQueryPopupHtml = function (result, latlng, physicsNote) {
+      if (!result?.uncertain) return originalPopup(result,latlng,physicsNote);
+      const variants = '<div class="depth-variants">' +
+        '<p>Mapped depth includes possible grate backup.</p><dl>' +
+        '<dt>Surface flow alone</dt><dd>' + formatWaterDepth(result.surface) + '</dd>' +
+        '<dt>Directional pipes</dt><dd>' + formatWaterDepth(result.possible) + '</dd>' +
+        '<dt>Directional pipes with Jones Creek gate stuck open</dt><dd>' + formatWaterDepth(result.gateOpen) + '</dd>' +
+        '</dl></div>';
+      return originalPopup(result.model,latlng,physicsNote,variants);
     };
+
 
     const parcelPopup = buildParcelAreaPopup;
     buildParcelAreaPopup = function (feature, metrics, wait) {

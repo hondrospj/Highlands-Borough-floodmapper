@@ -12,7 +12,7 @@ try {
   page.setDefaultTimeout(5000);
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
-  await page.setContent('<div class="leaflet-popup"><button class="point-forecast-action">Point chart</button></div>');
+  await page.setContent('<div class="leaflet-popup"><div class="building-info-card" data-street="Ocean Avenue"><button class="point-forecast-action">Visualize flood</button></div></div>');
   await page.addStyleTag({path:fileURLToPath(new URL("../assets/fleet/point-depth-forecast.css",import.meta.url))});
   await page.evaluate(() => {
     const start = Date.parse("2026-11-26T14:00:00Z");
@@ -39,7 +39,11 @@ try {
         return date.toLocaleDateString("en-US",{...options,month:"short",day:"numeric",year:includeYear?"numeric":undefined})
           + ", " + date.toLocaleTimeString("en-US",{...options,hour:"numeric",minute:"2-digit",timeZoneName:"short"});
       },
-      surrogateStationId:()=>"8557380",
+      surrogateStationId:()=>"8557380",surrogateStationShort:()=>"Lewes",
+      floodFrameState:"ready",getForecastFreshness:()=>({state:""}),
+      formatDepthQueryValue:v=>v.toFixed(2)+" ft",
+      formatSelectedObservedDate:d=>d,
+      readDisplayedPointDepth:()=>window.currentFloodLayer._floodmapperFrame.entry.depth,
       forecastRequests:0, archiveDates:[],
       fetchJson:()=>{window.forecastRequests++; throw new Error("Unexpected fresh issuance");},
       ensureObservedArchiveForDate:async date=>{window.archiveDates.push(date);},
@@ -50,8 +54,21 @@ try {
   });
   const asset = fileURLToPath(new URL("../assets/fleet/point-depth-forecast.js",import.meta.url));
   await page.addScriptTag({content:loader[0]});
+  await page.addScriptTag({path:fileURLToPath(new URL("../assets/fleet/coast-streets.js",import.meta.url))});
   await page.addScriptTag({path:asset});
-  const open = () => page.locator(".point-forecast-action").click();
+  async function open() {
+    const mode = await page.evaluate(()=>currentFloodLayer._floodmapperFrame.dataMode);
+    await page.locator(".point-forecast-action").click();
+    if (mode === "return-interval") return;
+    const dialog = page.getByRole("dialog",{name:"Visualize flood"});
+    await dialog.locator(".point-scene").waitFor();
+    assert.equal(await dialog.locator(".point-street").textContent(),"Ocean Avenue");
+    assert.equal(await dialog.locator("strong").textContent(),
+      await page.evaluate(()=>formatDepthQueryValue(currentFloodLayer._floodmapperFrame.entry.depth)));
+    const series = dialog.getByRole("button",{name:mode==="observed"?"Depth Reanalysis":"Depth Forecast"});
+    await series.click();
+    await page.locator("dialog.point-forecast-dialog:not(.point-outlook)[open]").waitFor();
+  }
   const close = () => page.keyboard.press("Escape");
   const dialog = page.getByRole("dialog");
 
@@ -98,6 +115,19 @@ try {
   await slider.press("ArrowRight");
   assert.equal(await dialog.locator("small").textContent(),"Lewes hourly backup");
   assert.deepEqual(await chartBounds(),boundsBefore, "Changing back to a depth keeps the same chart geometry");
+  await close();
+
+  // The backup label follows the local station even when a shared reader
+  // serves a different municipality.
+  await page.evaluate(()=>{
+    window.surrogateStationId=()=>"8531680";
+    window.surrogateStationShort=()=>"Sandy Hook";
+    window.recorded[1].sourceStationId="8531680";
+    window.recorded[1].sourceResolutionMinutes=60;
+  });
+  await open();
+  await dialog.locator("svg").waitFor();
+  assert.equal(await dialog.locator("small").textContent(),"Sandy Hook hourly backup");
   await close();
 
   // The ordering anchors used by the calendar must never be reported as observed peak times.
